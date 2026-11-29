@@ -25,11 +25,11 @@ export const FOREVER_OBSERVATIONS: ForeverObservation[] = [
     source: 'Blizzard US forums and Blue Tracker, read November 7',
   },
   {
-    id: 'v2423-changelog',
-    date: '2026-11-05',
+    id: 'v2424-current',
+    date: '2026-11-29',
     status: 'reported',
-    text: 'v2.4.23 is the current release, and its changelog fixes two v2.4.22 problems that showed up on Forever: the Regions must have a frame parent error when you open a second sequence, and two characters whose names share a first part sharing one record. We have not run v2.4.23 on the live client ourselves, so the changelog is the only evidence for those fixes.',
-    source: 'GRIP-EMS v2.4.23 changelog',
+    text: 'v2.4.24, released November 28, is the current release, and it is identical on the Retail and Forever installs. Its notes list no Forever fix. The two v2.4.22 problems that showed up on Forever, the Regions must have a frame parent error when you open a second sequence and two characters whose names share a first part sharing one record, were fixed in v2.4.23 according to its changelog. We have not run v2.4.23 or v2.4.24 on the live client ourselves, so the changelogs are the only evidence for those fixes.',
+    source: 'GRIP-EMS v2.4.23 and v2.4.24 changelogs, addon files read November 29',
   },
   {
     id: 'loads-on-live',
@@ -108,6 +108,18 @@ export function foreverLaunchLine(now: Date = new Date()): string {
   return isForeverLaunched(now) ? 'Launched Nov 4' : 'Launches Nov 4'
 }
 
+// The homepage pill's wording. Before launch it says when it launches, after launch it counts down to
+// raids (the next date Blizzard has put in writing) and then says they are open, so it moves by itself
+// as the days go by and nobody edits it. Raids use daysUntil below, which runs on Pacific time.
+export function foreverStatusLine(now: Date = new Date()): string {
+  if (!isForeverLaunched(now)) return foreverLaunchLine(now)
+  const days = daysUntil(FOREVER_RAIDS_DATE, now)
+  if (days > 1) return `Live now · raids open in ${days} days`
+  if (days === 1) return 'Live now · raids open tomorrow'
+  if (days === 0) return 'Live now · raids open today'
+  return 'Live now · raids are open'
+}
+
 // The interface number Forever declares, shown in the /forever stat tiles. It was read from a shipped
 // addon under the Forever flavor and from the live client on launch night, so change it only when
 // Blizzard changes it, and never carry one over from retail. The other two tiles are not typed in
@@ -132,6 +144,7 @@ export const FOREVER_TIMELINE: ForeverTimelineEntry[] = [
   { date: '2026-11-01', title: 'v2.4.22', detail: 'More Forever fixes, including a Class tab that lists your spells.', kind: 'addon' },
   { date: '2026-11-04', title: 'Forever goes live', detail: 'Sataana loads GRIP-EMS on the live client and logs the first launch-night readings.', kind: 'game' },
   { date: '2026-11-05', title: 'v2.4.23', detail: 'Fixes two v2.4.22 problems seen on Forever.', kind: 'addon' },
+  { date: '2026-11-28', title: 'v2.4.24', detail: 'Adds the 12.1.7 interface number and new spell warnings. Its notes list no Forever fix.', kind: 'addon' },
   { date: FOREVER_RAIDS_DATE, title: 'Raids open', detail: 'Barrow Deeps, Hyjal Summit and Onyxia\'s Lair, per Blizzard\'s launch posts. Blizzard can move it.', kind: 'game' },
 ]
 

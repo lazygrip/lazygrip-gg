@@ -10,7 +10,7 @@ import StatBlock from '@/components/ui/StatBlock'
 import SequenceMark from '@/components/ui/SequenceMark'
 import ChangelogButton from '@/components/home/ChangelogButton'
 import { EMS_RELEASES } from '@/lib/changelog/ems-archive'
-import { foreverLaunchLine, isForeverLaunched } from '@/data/forever-observations'
+import { foreverStatusLine, isForeverLaunched } from '@/data/forever-observations'
 
 // Rendered per request, like every page: the root layout needs a fresh CSP nonce on each
 // response (see src/lib/csp.ts), so this page is no longer statically cached. The stat
@@ -361,7 +361,7 @@ export default async function HomePage() {
             </div>
             {/* WoW: Forever entry point. Forever sequences are kept out of every retail surface on
                 this page, so this is the one way in from the front door. It says what is true
-                (a launch date and that the page tracks what has been confirmed) and links to the
+                (that it is live and how long until raids open, which counts down by itself, and that the page tracks what has been confirmed) and links to the
                 page that carries the dated evidence. */}
             <Link
               prefetch={false}
@@ -376,7 +376,7 @@ export default async function HomePage() {
               }}
             >
               <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>WoW: Forever</span>
-              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c8963c' }}>{foreverLaunchLine()} · what works so far</span>
+              <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c8963c' }}>{foreverStatusLine()} · what works so far</span>
             </Link>
             {/* Keyed on the newest release in the changelog archive, not on the version string
                 above, so it only says New when there is actually a new changelog to read. */}
