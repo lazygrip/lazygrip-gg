@@ -174,7 +174,7 @@ body {
 @keyframes forever-pulse { 0%, 100% { opacity: 0.6; } 50% { opacity: 1; } }
 .forever-loop-run { stroke-dasharray: 10 14; animation: forever-run 3.4s linear infinite; }
 .forever-node-pulse { animation: forever-pulse 2.6s ease-in-out infinite; }
-.forever-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.forever-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .forever-board { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .forever-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .forever-seq-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
@@ -192,8 +192,34 @@ body {
 @media (max-width: 520px) {
   .forever-steps { grid-template-columns: minmax(0, 1fr); }
 }
+/* Forever page: jump links, the launch-to-raids track, the timeline legend and the status chips. */
+.forever-anchor { scroll-margin-top: 88px; }
+.forever-jump { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 20px; margin: 0 0 26px; }
+.forever-jump a { color: var(--text-secondary); font-size: var(--text-sm); text-decoration: none; border-bottom: 1px solid var(--border-strong); padding-bottom: 1px; }
+.forever-jump a:hover { color: var(--accent-text); border-bottom-color: var(--accent); }
+.forever-jump a:focus-visible, .forever-chip:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 3px; }
+.forever-track { max-width: 520px; margin: 0 auto 22px; }
+.forever-track-bar { position: relative; height: 6px; border-radius: 999px; background: var(--bg-tertiary); border: 1px solid var(--border-strong); }
+.forever-track-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--accent), #8f86ff); }
+.forever-track-dot { position: absolute; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--accent-text); box-shadow: 0 0 0 4px rgba(45, 212, 160, 0.25); animation: forever-pulse 2.6s ease-in-out infinite; }
+.forever-track-labels { display: flex; justify-content: space-between; align-items: baseline; gap: 4px 12px; margin-top: 12px; font-size: var(--text-xs); color: var(--text-muted); }
+.forever-track-now { color: var(--text-primary); font-weight: 600; text-align: center; }
+.forever-legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 16px; font-size: var(--text-xs); color: var(--text-muted); }
+.forever-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.forever-legend i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.forever-chip { transition: border-color 0.15s ease, background 0.15s ease; }
+.forever-chip:hover { border-color: var(--accent); }
+@media (max-width: 640px) {
+  .forever-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 520px) {
+  .forever-track-labels { flex-wrap: wrap; }
+  .forever-track-now { order: -1; flex-basis: 100%; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .forever-loop-run, .forever-node-pulse { animation: none; }
+  .forever-loop-run, .forever-node-pulse, .forever-track-dot { animation: none; }
+  .forever-chip { transition: none; }
   .forever-card { transition: none; }
   .forever-card:hover { transform: none; }
 }
