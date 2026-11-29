@@ -1,5 +1,5 @@
 import { Metadata } from 'next'
-import { notFound, redirect } from 'next/navigation'
+import { notFound, permanentRedirect } from 'next/navigation'
 import { createPublicClient } from '@/lib/supabase/public'
 import SequencePageClient from './SequencePageClient'
 import { fetchSequencePage } from '@/lib/sequence-server'
@@ -189,8 +189,10 @@ export default async function SequencePage(props: Props) {
   // backfill) redirects here rather than rendering a not-found page. Next's
   // redirect() throws internally and is caught by the framework -- this is
   // the standard pattern, not an unhandled exception.
+  // permanentRedirect (308), not redirect (307): an alias means the sequence moved
+  // for good, and a temporary redirect tells Google to keep indexing the old URL.
   if (initial.status === 'redirect') {
-    redirect(`/sequences/${initial.slug}`)
+    permanentRedirect(`/sequences/${initial.slug}`)
   }
 
   // A slug that resolves nowhere (no published row, no alias) must answer 404.

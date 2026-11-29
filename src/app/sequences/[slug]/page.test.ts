@@ -53,7 +53,7 @@ vi.mock("next/navigation", async (importOriginal) => ({
   notFound: () => {
     throw new Error("NEXT_NOT_FOUND");
   },
-  redirect: (to: string) => {
+  permanentRedirect: (to: string) => {
     throw new Error(`NEXT_REDIRECT:${to}`);
   },
 }));

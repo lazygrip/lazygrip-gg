@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 const SECTIONS = [
   {
     title: 'Overview',
-    body: <p>LazyGrip.net runs on Supabase for the database and authentication, and Vercel for hosting. This page covers what data we collect, what we do with it, and what rights you have. We do not sell your information.</p>,
+    body: <p>LazyGrip.net runs on Supabase for the database and authentication, Vercel for hosting, and Google Analytics for visitor statistics. This page covers what data we collect, what we do with it, and what rights you have. We do not sell your information.</p>,
   },
   {
     title: 'What We Collect',
@@ -38,7 +38,7 @@ const SECTIONS = [
   },
   {
     title: 'Third-Party Services',
-    body: <p>Supabase handles the database and authentication. Your account data and content live there. Vercel handles hosting and deployment and may collect anonymized request logs. When a private message is reported, an alert goes to a private Discord channel that only the site owner can see. The alert has the usernames involved and the reason the reporter gave, and it does not include the text of the message.</p>,
+    body: <p>Supabase handles the database and authentication. Your account data and content live there. Vercel handles hosting and deployment and may collect anonymized request logs. Google Analytics counts visits to the site and receives the visit data described under Cookies below. When a private message is reported, an alert goes to a private Discord channel that only the site owner can see. The alert has the usernames involved and the reason the reporter gave, and it does not include the text of the message.</p>,
   },
   {
     title: 'Private Messages',
@@ -51,7 +51,12 @@ const SECTIONS = [
   },
   {
     title: 'Cookies',
-    body: <p>The only cookies we use are for keeping you logged in. No ad tracking, no third-party tracking cookies.</p>,
+    body: (
+      <>
+        <p>We use two kinds of cookies. The first keeps you logged in, and members can't use the site without it. The second comes from Google Analytics, which we run so we can see how many people visit and which pages actually get read, and it sets a couple of cookies in your browser (their names start with _ga) and sends the visit data to Google, so that part is a third-party service and we're not going to pretend it isn't.</p>
+        <p style={{ marginTop: 12 }}>We don't run ads, we don't sell anything about you, and the analytics aren't tied to your account on our side. If you'd rather skip it you can block those cookies in your browser or use Google's opt-out browser add-on, and the site works exactly the same either way.</p>
+      </>
+    ),
   },
   {
     title: 'Your Rights',
@@ -90,7 +95,7 @@ const SECTIONS = [
 export default function PrivacyPage() {
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 24px' }}>
-      <PageHeader title="Privacy Policy" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: October 22, 2026</span>} />
+      <PageHeader title="Privacy Policy" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: November 29, 2026</span>} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
         {SECTIONS.map(section => (
