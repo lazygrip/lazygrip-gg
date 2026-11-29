@@ -21,18 +21,21 @@ import { foreverStatusLine, isForeverLaunched } from '@/data/forever-observation
 // than a string/object literal so it can never collide with real sequence data.
 const TICKER_LABEL = Symbol('ticker-label')
 
-// Inserts a TICKER_LABEL marker every `every` real items — a label card dropped into the
-// scroll periodically, like a radio station ID between songs, instead of pinned to one
-// fixed spot. Always ends on a marker so the loop seam (this array gets duplicated for the
-// seamless marquee trick) reads cleanly no matter how many items are in the list.
+// Inserts a TICKER_LABEL marker between groups of real items, a label card dropped into the
+// scroll periodically, like a radio station ID between songs, instead of pinned to one fixed
+// spot. The items are split into the fewest groups of at most `every`, as evenly as possible, and
+// every group ends on a marker, so the labels are evenly spaced and the last one sits on the loop
+// seam (this array gets duplicated for the seamless marquee trick). A plain "every Nth item" rule
+// put two labels two cards apart whenever the list was a little longer than N (10 items, every 8).
 function withLabelCards<T>(items: T[], every: number): (T | typeof TICKER_LABEL)[] {
   if (items.length === 0) return []
+  const groups = Math.ceil(items.length / every)
+  const size = Math.ceil(items.length / groups)
   const out: (T | typeof TICKER_LABEL)[] = []
   items.forEach((item, i) => {
     out.push(item)
-    if ((i + 1) % every === 0) out.push(TICKER_LABEL)
+    if ((i + 1) % size === 0 || i === items.length - 1) out.push(TICKER_LABEL)
   })
-  if (out[out.length - 1] !== TICKER_LABEL) out.push(TICKER_LABEL)
   return out
 }
 
