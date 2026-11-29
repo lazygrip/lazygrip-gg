@@ -7,7 +7,7 @@ name: Update EMS-Changelog
 
 on:
   schedule:
-    - cron: '20 10 * * *'
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -40,7 +40,7 @@ jobs:
           commit-message: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           title: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           body: |
-            Automated update from the daily EMS-Changelog sync.
+            Automated update from the EMS-Changelog sync, which runs every three hours.
 
             - Added: ${{ steps.sync.outputs.added || 'none' }}
             - Reworded by the author since last time: ${{ steps.sync.outputs.refreshed || 'none' }}
