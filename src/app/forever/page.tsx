@@ -2,11 +2,12 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import { formatDistanceToNow } from 'date-fns'
-import { CalendarDays, Download, FlaskConical, Library, MessageCircle } from 'lucide-react'
+import { Download, FlaskConical, Library, MessageCircle } from 'lucide-react'
 import { createPublicClient } from '@/lib/supabase/public'
 import { getClassColor } from '@/lib/wow-data'
 import { EMS_RELEASES } from '@/lib/changelog/ems-archive'
 import ForeverMark from '@/components/forever/ForeverMark'
+import ForeverFieldNotes, { type FieldNote } from '@/components/forever/ForeverFieldNotes'
 import {
   FOREVER_FACTS,
   FOREVER_LAUNCH_DATE,
@@ -14,8 +15,6 @@ import {
   FOREVER_RAIDS_DATE,
   FOREVER_TIMELINE,
   daysUntil,
-  type ForeverObservation,
-  type ForeverObservationStatus,
 } from '@/data/forever-observations'
 
 // Only the cookie-free public client is used here, so the route stays cacheable. The sequence list
@@ -37,20 +36,6 @@ export const metadata: Metadata = {
     siteName: 'LazyGrip.net',
     type: 'website',
   },
-}
-
-const STATUS_LABEL: Record<ForeverObservationStatus, string> = {
-  confirmed: 'Confirmed',
-  reported: 'Reported',
-  unsettled: 'Unsettled',
-  untested: 'Untested',
-}
-
-const STATUS_COLOR: Record<ForeverObservationStatus, string> = {
-  confirmed: '#1D9E75',
-  reported: '#5a8dee',
-  unsettled: '#e0a020',
-  untested: '#888',
 }
 
 const CONTENT_LABELS: Record<string, string> = {
@@ -98,16 +83,6 @@ function authorName(a: ForeverSequenceCard['author']): string | null {
   return row?.username ?? null
 }
 
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split('-').map(Number)
-  return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-    timeZone: 'UTC',
-  })
-}
-
 function formatShortDate(iso: string): string {
   const [y, m, d] = iso.split('-').map(Number)
   return new Date(Date.UTC(y, m - 1, d)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
@@ -121,47 +96,11 @@ const cardBase = {
   borderRadius: 'var(--radius-lg)',
 } as const
 
-function SectionHeading({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
+function SectionHeading({ id, title, children }: { id: string; title: string; children?: ReactNode }) {
   return (
     <div style={{ marginBottom: 20 }}>
-      <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--accent)', letterSpacing: '.08em', textTransform: 'uppercase', margin: '0 0 6px' }}>
-        {eyebrow}
-      </p>
-      <h2 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em', margin: 0 }}>{title}</h2>
+      <h2 id={id} className="forever-anchor" style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.01em', margin: 0 }}>{title}</h2>
       {children ? <p style={{ ...body, margin: '8px 0 0', maxWidth: 680 }}>{children}</p> : null}
-    </div>
-  )
-}
-
-function StatusChip({ status }: { status: ForeverObservationStatus }) {
-  return (
-    <span
-      style={{
-        fontSize: 'var(--text-xs)',
-        fontWeight: 600,
-        padding: '2px 8px',
-        borderRadius: 'var(--radius-sm)',
-        color: STATUS_COLOR[status],
-        border: `0.5px solid ${STATUS_COLOR[status]}55`,
-        background: `${STATUS_COLOR[status]}18`,
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {STATUS_LABEL[status]}
-    </span>
-  )
-}
-
-function ObservationCard({ o }: { o: ForeverObservation }) {
-  return (
-    <div style={{ ...cardBase, borderRadius: 'var(--radius-md)', padding: '14px 16px' }}>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginBottom: 6 }}>
-        <StatusChip status={o.status} />
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-          {formatDate(o.date)} · {o.source}
-        </span>
-      </div>
-      <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.65, margin: 0 }}>{o.text}</p>
     </div>
   )
 }
@@ -213,6 +152,11 @@ export default async function ForeverPage() {
   const raidsLine =
     raidsIn > 1 ? `Raids open Dec 9, in ${raidsIn} days` : raidsIn === 1 ? 'Raids open tomorrow' : raidsIn === 0 ? 'Raids open today' : 'Raids are open'
 
+  const launchedFor = -daysUntil(FOREVER_LAUNCH_DATE)
+  const launchToRaids = daysUntil(FOREVER_RAIDS_DATE) - daysUntil(FOREVER_LAUNCH_DATE)
+  const trackPct = Math.max(0, Math.min(100, Math.round((launchedFor / launchToRaids) * 100)))
+  const today = new Date().toISOString().slice(0, 10)
+
   const live = FOREVER_OBSERVATIONS.filter(o => o.date >= FOREVER_LAUNCH_DATE || o.status === 'untested')
   const beta = FOREVER_OBSERVATIONS.filter(o => !live.includes(o))
 
@@ -223,6 +167,7 @@ export default async function ForeverPage() {
     { value: count === null ? 'n/a' : String(count), label: 'Forever sequences on the site' },
     { value: `v${EMS_RELEASES[0].version}`, label: 'Current GRIP-EMS release' },
     { value: FOREVER_FACTS.interfaceNumber, label: 'Interface number Forever declares' },
+    { value: `${live.filter(o => o.status === 'confirmed').length} of ${live.length}`, label: 'Field notes confirmed on live Forever' },
   ]
 
   return (
@@ -234,11 +179,16 @@ export default async function ForeverPage() {
             <ForeverMark width={290} />
           </div>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginBottom: 18 }}>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 12px', borderRadius: 999, background: 'var(--bg-tertiary)', border: '0.5px solid var(--border-strong)', color: 'var(--text-secondary)', fontSize: 'var(--text-xs)', fontWeight: 500 }}>
-              <CalendarDays size={12} />
-              {raidsLine}
-            </span>
+          <div className="forever-track" role="img" aria-label={`${raidsLine}. Forever went live ${formatShortDate(FOREVER_LAUNCH_DATE)}, ${trackPct} percent of the way to raids.`}>
+            <div className="forever-track-bar">
+              <div className="forever-track-fill" style={{ width: `${trackPct}%` }} />
+              <span className="forever-track-dot" style={{ left: `${trackPct}%` }} />
+            </div>
+            <div className="forever-track-labels">
+              <span>Live {formatShortDate(FOREVER_LAUNCH_DATE)}</span>
+              <span className="forever-track-now">{raidsLine}</span>
+              <span>Raids {formatShortDate(FOREVER_RAIDS_DATE)}</span>
+            </div>
           </div>
 
           <h1 style={{ fontSize: 'clamp(2rem, 5vw, 3rem)', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1.1, letterSpacing: '-0.02em', margin: '0 0 16px' }}>
@@ -248,7 +198,7 @@ export default async function ForeverPage() {
             Forever is live, and this page keeps score on what GRIP-EMS has actually been seen doing on it, which sequences are already up, and what nobody has proven yet, with every claim dated so you can tell when it&apos;s gone stale.
           </p>
 
-          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginBottom: 34 }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10, marginBottom: 22 }}>
             <Link href="/browse?game_version=forever" style={{ display: 'inline-flex', alignItems: 'center', padding: '10px 20px', borderRadius: 'var(--radius-md)', background: 'var(--accent)', color: 'white', textDecoration: 'none', fontWeight: 600, fontSize: 'var(--text-base)' }}>
               Browse Forever sequences
             </Link>
@@ -257,7 +207,15 @@ export default async function ForeverPage() {
             </Link>
           </div>
 
-          <div className="forever-tiles" style={{ maxWidth: 660, margin: '0 auto' }}>
+          <nav aria-label="On this page" className="forever-jump">
+            <a href="#sequences">Sequences</a>
+            <a href="#get-going">Get going</a>
+            <a href="#timeline">Timeline</a>
+            <a href="#field-notes">Field notes</a>
+            <a href="#posting">Posting one</a>
+          </nav>
+
+          <div className="forever-tiles" style={{ maxWidth: 860, margin: '0 auto' }}>
             {tiles.map(t => (
               <div key={t.label} style={{ ...cardBase, padding: '16px 12px', background: 'var(--bg-secondary)' }}>
                 <div style={{ fontSize: 'clamp(0.95rem, 4.2vw, 1.25rem)', fontWeight: 700, color: 'var(--text-primary)', fontFamily: 'var(--font-mono)', letterSpacing: '-0.02em', whiteSpace: 'nowrap' }}>{t.value}</div>
@@ -271,7 +229,7 @@ export default async function ForeverPage() {
       <div style={{ maxWidth: 1040, margin: '0 auto', padding: '56px 24px 64px' }}>
         {/* Sequences */}
         <section style={{ marginBottom: 56 }}>
-          <SectionHeading eyebrow="On the site now" title="Forever sequences">
+          <SectionHeading id="sequences" title="Forever sequences">
             {count === null
               ? 'Forever sequences are listed separately from retail, and you can browse them with the Game filter.'
               : count === 0
@@ -319,11 +277,16 @@ export default async function ForeverPage() {
               })}
             </div>
           ) : null}
+          {forever && count !== null && count > forever.sequences.length ? (
+            <p style={{ margin: '16px 0 0' }}>
+              <Link href="/browse?game_version=forever" style={link}>See all {count} Forever sequences on Browse</Link>
+            </p>
+          ) : null}
         </section>
 
         {/* How to get going */}
         <section style={{ marginBottom: 56 }}>
-          <SectionHeading eyebrow="Get going" title="Four steps from retail habits to Forever" />
+          <SectionHeading id="get-going" title="Four steps from retail habits to Forever" />
           <div className="forever-steps">
             {STEPS.map((s, i) => (
               <div key={s.title} style={{ ...cardBase, padding: '18px 18px 16px', background: 'var(--bg-secondary)' }}>
@@ -342,9 +305,13 @@ export default async function ForeverPage() {
 
         {/* Timeline */}
         <section style={{ marginBottom: 56, maxWidth: 820 }}>
-          <SectionHeading eyebrow="The road so far" title="From the beta to the raids">
+          <SectionHeading id="timeline" title="From the beta to the raids">
             The game&apos;s dates and the addon&apos;s releases on one line, so you can see which fixes landed before or after the thing you&apos;re troubleshooting.
           </SectionHeading>
+          <p className="forever-legend">
+            <span><i style={{ background: 'var(--accent)' }} />GRIP-EMS release</span>
+            <span><i style={{ background: '#8f86ff' }} />Game date</span>
+          </p>
           <ol className="forever-tl">
             {FOREVER_TIMELINE.map((t, i) => {
               const done = daysUntil(t.date) <= 0
@@ -380,30 +347,15 @@ export default async function ForeverPage() {
 
         {/* Field notes */}
         <section style={{ marginBottom: 56, maxWidth: 820 }}>
-          <SectionHeading eyebrow="Field notes" title="What has been observed">
+          <SectionHeading id="field-notes" title="What has been observed">
             One entry per claim, with the date it was last confirmed and who it came from. Check the dates before you trust any of it as still current, because a Forever patch can change any of it.
           </SectionHeading>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 16 }}>
-            {live.map(o => <ObservationCard key={o.id} o={o} />)}
-          </div>
-          {beta.length > 0 ? (
-            <details style={{ ...cardBase, padding: '12px 16px' }}>
-              <summary style={{ cursor: 'pointer', fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-primary)' }}>
-                Beta history ({beta.length})
-              </summary>
-              <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-muted)', lineHeight: 1.6, margin: '10px 0 12px' }}>
-                These are from before launch, so they describe the beta client and earlier addon releases and may no longer apply.
-              </p>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {beta.map(o => <ObservationCard key={o.id} o={o} />)}
-              </div>
-            </details>
-          ) : null}
+          <ForeverFieldNotes live={live as FieldNote[]} beta={beta as FieldNote[]} today={today} />
         </section>
 
         {/* Posting */}
         <section style={{ marginBottom: 0, maxWidth: 820 }}>
-          <SectionHeading eyebrow="Contribute" title="Posting one" />
+          <SectionHeading id="posting" title="Posting one" />
           <p style={{ ...body, margin: '0 0 12px' }}>
             Post it the way you post any sequence, then open it and set Game version to WoW: Forever. That control is only visible to you as the author, and until you set it the sequence is listed under retail. The post form still asks for a retail class and spec, because that is the model the site knows, and Forever may not fit it, so that part will change once it is measured and not before.
           </p>
