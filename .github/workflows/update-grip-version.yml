@@ -2,7 +2,7 @@ name: Update GRIP-EMS Version
 
 on:
   schedule:
-    - cron: '0 10 * * *'
+    - cron: '43 */3 * * *'
   workflow_dispatch:
 
 permissions:
