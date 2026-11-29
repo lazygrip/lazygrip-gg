@@ -122,7 +122,7 @@ function buildSequencePayload(sequence: LooseRecord, meta: LooseRecord, warnings
     description: sequence.description || exportMeta.description || "",
     help: String(sequence.help || "").trim(),
     helplink: String(sequenceMeta.Helplink || sequenceMeta.helplink || exportMeta.helplink || "").trim(),
-    provenanceSource: "legacy-import",
+    provenanceSource: "gse-legacy",
     classID: sequence.classId || meta.classId || 0,
     specID: sequence.specId || meta.specId || null,
     defaultVersion: sequence.defaultVersion || 1,

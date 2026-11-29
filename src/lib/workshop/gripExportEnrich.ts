@@ -281,7 +281,8 @@ function buildSequenceProvenanceFields(model: LooseRecord, sequence: LooseRecord
     if (privacyMode === "public" && originalAuthorRealm) {
       fields.originalAuthorRealm = originalAuthorRealm;
     }
-    fields.provenanceSource = exportMeta.authorLocked ? "native" : "lazygrip";
+    // GRIP-EMS reads "native" with no signature as damaged, so a site export is always "lazygrip".
+    fields.provenanceSource = "lazygrip";
     fields.signatureAlgorithm = "ALG_V0_DJB2";
   }
 
