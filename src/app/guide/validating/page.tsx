@@ -60,6 +60,9 @@ export default function ValidatingPage() {
         <GuideInfoBox>
           Run /gems repairall after every game patch that touches your spec. Blizzard renames and reshuffles spells with some patches and sequences that were working silently stop working because a spell name no longer resolves. The Repair module catches these and fixes most of them automatically.
         </GuideInfoBox>
+        <p style={{ marginTop: 12 }}>
+          Two checks arrived in v2.4.24 (released November 28, 2026, per the addon&apos;s own notes). A step that names a talent spell you haven&apos;t taken now shows Spell not learned, and a proc or form spell written outside its proc or form, such as Devour outside Metamorphosis, gets a warning of its own that names the spell to write instead. So if a step you imported lights up with either message, that is the editor telling you the build the sequence was written for and the build you are playing don&apos;t match, which is worth sorting out before you read anything into a log. We read those notes and have not run either check on a live character ourselves.
+        </p>
       </GuideSection>
 
       <GuideSection title="Why logs are the proof standard">
