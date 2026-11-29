@@ -1,5 +1,5 @@
 import { Metadata } from 'next'
-import { redirect } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { createPublicClient } from '@/lib/supabase/public'
 import SequencePageClient from './SequencePageClient'
 import { fetchSequencePage } from '@/lib/sequence-server'
@@ -191,6 +191,16 @@ export default async function SequencePage(props: Props) {
   // the standard pattern, not an unhandled exception.
   if (initial.status === 'redirect') {
     redirect(`/sequences/${initial.slug}`)
+  }
+
+  // A slug that resolves nowhere (no published row, no alias) must answer 404.
+  // Rendering the client's "Sequence not found" shell here returned HTTP 200 with
+  // `index, follow` and no canonical, which Search Console reported as soft 404s and
+  // as duplicates of each other (four URLs on 2026-11-29, including re-slugged
+  // sequences whose old URLs Google already knew). 'unavailable' is different: it is
+  // an error path, so it still falls through and lets the client fetch.
+  if (initial.status === 'not-found') {
+    notFound()
   }
 
   const jsonLdBlocks = initial.status === 'ok'

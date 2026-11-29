@@ -3,9 +3,17 @@ import { createClient } from '@/lib/supabase/server'
 import { WOW_CLASSES, CONTENT_TYPES } from '@/lib/wow-data'
 import { EMS_RELEASES, versionSlug } from '@/lib/changelog/ems-archive'
 
-// lastmod for the guide pages plus /about and /faq. These are hand-written
-// pages, so bump this date whenever that content actually changes.
-const CONTENT_UPDATED = new Date('2026-10-20')
+// lastmod for the hand-written pages. Bump each date only when that page's
+// content actually changes: Google stops trusting lastmod on a site whose dates
+// move without the pages moving, and it will not re-crawl on a date that is
+// months behind real edits either. Dates below are the last commit touching each
+// area (git log, 2026-11-29), not a guess.
+// Guide pages (src/app/guide).
+const CONTENT_UPDATED = new Date('2026-11-29')
+const ABOUT_UPDATED = new Date('2026-11-09')
+const FAQ_UPDATED = new Date('2026-11-15')
+const WORKSHOP_UPDATED = new Date('2026-11-22')
+const FOREVER_UPDATED = new Date('2026-11-29')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
@@ -137,13 +145,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/about',
-      lastModified: CONTENT_UPDATED,
+      lastModified: ABOUT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
     },
     {
       url: 'https://lazygrip.net/faq',
-      lastModified: CONTENT_UPDATED,
+      lastModified: FAQ_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.5,
     },
@@ -217,13 +225,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/forever',
-      lastModified: CONTENT_UPDATED,
+      lastModified: FOREVER_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/workshop',
-      lastModified: CONTENT_UPDATED,
+      lastModified: WORKSHOP_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
@@ -241,19 +249,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/workshop/build',
-      lastModified: CONTENT_UPDATED,
+      lastModified: WORKSHOP_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.6,
     },
     {
       url: 'https://lazygrip.net/workshop/convert',
-      lastModified: CONTENT_UPDATED,
+      lastModified: WORKSHOP_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/workshop/decode',
-      lastModified: CONTENT_UPDATED,
+      lastModified: WORKSHOP_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.6,
     },

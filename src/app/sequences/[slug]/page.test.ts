@@ -46,6 +46,18 @@ function makeClient() {
   return { from: (table: string) => build(table) };
 }
 
+// next/navigation's notFound and redirect throw framework errors; make them plain
+// and recognisable so the page's decision is what gets asserted.
+vi.mock("next/navigation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("next/navigation")>()),
+  notFound: () => {
+    throw new Error("NEXT_NOT_FOUND");
+  },
+  redirect: (to: string) => {
+    throw new Error(`NEXT_REDIRECT:${to}`);
+  },
+}));
+
 vi.mock("@/lib/supabase/public", () => ({
   createPublicClient: () => makeClient(),
 }));
@@ -133,5 +145,25 @@ describe("generateMetadata, unchanged branches", () => {
   it("returns Sequence Not Found for a slug that resolves nowhere", async () => {
     const md = await metadataFor("nothing-here");
     expect(md).toEqual({ title: "Sequence Not Found", description: "This sequence could not be found." });
+  });
+});
+
+// Search Console reported four dead sequence URLs as soft 404s and as duplicates
+// because a slug that resolves nowhere rendered the client's "not found" shell
+// with HTTP 200. A missing sequence has to be a real 404.
+describe("page, slug that resolves nowhere", () => {
+  it("answers with notFound so the response is a 404, not a 200 shell", async () => {
+    const mod = await import("./page");
+    await expect(
+      mod.default({ params: Promise.resolve({ slug: "re-slugged-long-ago" }) }),
+    ).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("still redirects a slug that resolves through slug_aliases", async () => {
+    aliasRow = { sequences: { slug: "the-new-slug", status: "published" } };
+    const mod = await import("./page");
+    await expect(
+      mod.default({ params: Promise.resolve({ slug: "the-old-slug" }) }),
+    ).rejects.toThrow("NEXT_REDIRECT:/sequences/the-new-slug");
   });
 });
