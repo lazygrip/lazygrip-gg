@@ -9,13 +9,13 @@
 // site's stored current_patch (which drives the "Needs revalidation" badge) is set
 // separately with set_current_patch(), so changing this file does not flip any badge.
 
-export const LATEST_PATCH = '12.1.5'
+export const LATEST_PATCH = '12.1.7'
 
-export const PATCH_VERSIONS: string[] = ['12.1.5', '12.1', '12.0.7', '12.0.5', '12.0']
+export const PATCH_VERSIONS: string[] = ['12.1.7', '12.1.5', '12.1', '12.0.7', '12.0.5', '12.0']
 
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
 
-/** Newest patch first. Numeric, so 12.1.5 sorts above 12.1 and 12.1 above 12.0.7. */
+/** Newest patch first. Numeric, so 12.1.7 sorts above 12.1.5, 12.1.5 above 12.1 and 12.1 above 12.0.7. */
 export function comparePatchesNewestFirst(a: string, b: string): number {
   return collator.compare(b, a)
 }
@@ -35,9 +35,9 @@ export function orderPatchOptions(values: Iterable<string>): string[] {
 }
 
 /**
- * The patch family a patch belongs to: its major and minor numbers, so 12.1 and 12.1.5 are
+ * The patch family a patch belongs to: its major and minor numbers, so 12.1, 12.1.5 and 12.1.7 are
  * both "12.1" and 12.0.7 is "12.0". Point releases of one season share a family because a
- * sequence built on 12.1 is still being played on 12.1.5, and ranking them apart would drop
+ * sequence built on 12.1 is still being played on 12.1.7, and ranking them apart would drop
  * working sequences from a leaderboard the day a point release ships. Returns null for a
  * value that does not start with two numbers.
  */

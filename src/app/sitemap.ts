@@ -10,9 +10,11 @@ import { EMS_RELEASES, versionSlug } from '@/lib/changelog/ems-archive'
 // area (git log, 2026-11-29), not a guess.
 // Guide pages (src/app/guide).
 const CONTENT_UPDATED = new Date('2026-11-29')
+// Guide pages rewritten for 12.1.7 on December 1; the rest keep CONTENT_UPDATED.
+const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
-const WORKSHOP_UPDATED = new Date('2026-11-22')
+const WORKSHOP_UPDATED = new Date('2026-12-01')
 const FOREVER_UPDATED = new Date('2026-11-29')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -103,13 +105,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide',
-      lastModified: CONTENT_UPDATED,
+      lastModified: PATCH_GUIDE_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: 'https://lazygrip.net/guide/installation',
-      lastModified: CONTENT_UPDATED,
+      lastModified: PATCH_GUIDE_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -213,13 +215,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: CONTENT_UPDATED,
+      lastModified: PATCH_GUIDE_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: CONTENT_UPDATED,
+      lastModified: PATCH_GUIDE_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },

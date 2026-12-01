@@ -8,6 +8,7 @@ import { Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, CopyPlus as CopyIcon
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
 import AuthForm from '@/components/auth/AuthForm'
 import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
+import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -207,7 +208,7 @@ function defaultSequence(): BuilderSequence {
 }
 
 function defaultModel(): BuilderModel {
-  return { exportMeta: { collectionName: '', author: '', description: '', wowPatch: '', talentString: '' }, variables: [], standaloneMacros: [], sequences: [defaultSequence()] }
+  return { exportMeta: { collectionName: '', author: '', description: '', wowPatch: LATEST_PATCH, talentString: '' }, variables: [], standaloneMacros: [], sequences: [defaultSequence()] }
 }
 
 // ─── Character count helpers ──────────────────────────────────────────────────
@@ -1320,7 +1321,7 @@ export default function WorkshopBuildPage() {
               </div>
               <div>
                 <label style={S.label()}>WoW patch</label>
-                <CopyField text={model.exportMeta.wowPatch || ''} label="Copy WoW patch" width={200}><input value={model.exportMeta.wowPatch || ''} onChange={e => setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, wowPatch: e.target.value } }))} placeholder="Optional, e.g. 12.1.5" style={{ ...S.input(), width: '100%' }} /></CopyField>
+                <CopyField text={model.exportMeta.wowPatch || ''} label="Copy WoW patch" width={200}><input value={model.exportMeta.wowPatch || ''} onChange={e => setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, wowPatch: e.target.value } }))} placeholder="Optional, e.g. 12.1.7" style={{ ...S.input(), width: '100%' }} /></CopyField>
               </div>
               <div>
                 <label style={S.label()}>Talent string (collection-wide)</label>

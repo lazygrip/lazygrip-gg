@@ -11,6 +11,12 @@ describe('patch options', () => {
     expect(PATCH_VERSIONS).toEqual(sorted)
   })
 
+  it('offers 12.1.7 first, above 12.1.5, so the publish form and the builder lead with the current patch', () => {
+    expect(LATEST_PATCH).toBe('12.1.7')
+    expect(PATCH_VERSIONS.slice(0, 2)).toEqual(['12.1.7', '12.1.5'])
+    expect(['12.1.5', '12.1.7', '12.1'].sort(comparePatchesNewestFirst)).toEqual(['12.1.7', '12.1.5', '12.1'])
+  })
+
   it('sorts numerically, so 12.1.5 is above 12.1 and 12.1 is above 12.0.7', () => {
     expect(['12.0', '12.1', '12.0.7', '12.1.5', '12.0.5'].sort(comparePatchesNewestFirst)).toEqual([
       '12.1.5',

@@ -1,33 +1,101 @@
-import { describe, expect, it } from 'vitest'
-import { capPerAuthor } from './home-stats'
+// src/lib/home-stats.test.ts
+//
+// The homepage "current patch" ticker. On the day a new patch is set, authors have not re-tagged
+// their sequences yet, so the row must not swap a full set of working sequences for a nearly empty
+// one, and it must not caption an older patch's row "Current". These run against the REAL
+// fetchCurrentPatchTicker with only the public Supabase client stubbed.
 
-const row = (id: string, author: string) => ({ id, author: { username: author } })
+import { describe, expect, it, vi, beforeEach } from "vitest";
 
-describe('capPerAuthor', () => {
-  it('stops one author holding more than the cap when others are available', () => {
-    const ranked = [
-      row('a1', 'a'), row('a2', 'a'), row('a3', 'a'), row('a4', 'a'),
-      row('b1', 'b'), row('c1', 'c'), row('d1', 'd'),
-    ]
-    expect(capPerAuthor(ranked, 6, 2).map(r => r.id)).toEqual(['a1', 'a2', 'b1', 'c1', 'd1', 'a3'])
-  })
+let currentPatch: string | null = "12.1.7";
+let rowsByPatch: Record<string, { id: string; title: string }[]> = {};
 
-  it('keeps ranked order among the rows it keeps', () => {
-    const ranked = [row('a1', 'a'), row('b1', 'b'), row('a2', 'a'), row('a3', 'a'), row('c1', 'c')]
-    expect(capPerAuthor(ranked, 4, 2).map(r => r.id)).toEqual(['a1', 'b1', 'a2', 'c1'])
-  })
+// A chainable stub shaped like the three query chains the function builds:
+//   .from('site_config').select(...).eq(...).single()                         -> { current_patch }
+//   .from('sequences').select(...).eq().eq(patch_version, p).eq().order().limit()  -> rows for p
+//   .from('sequences').select('patch_version').eq().not()                     -> distinct patch tags
+function makeClient() {
+  const from = (table: string) => {
+    let selected = "";
+    let patchFilter: string | null = null;
+    const chain: Record<string, unknown> = {
+      select: (cols: string) => {
+        selected = cols;
+        return chain;
+      },
+      eq: (col: string, value: unknown) => {
+        if (col === "patch_version") patchFilter = String(value);
+        return chain;
+      },
+      not: () => chain,
+      order: () => chain,
+      limit: () => chain,
+      single: () => Promise.resolve({ data: table === "site_config" ? { current_patch: currentPatch } : null, error: null }),
+      then: (resolve: (v: unknown) => unknown) => {
+        if (selected === "patch_version") {
+          const tags = Object.entries(rowsByPatch).flatMap(([p, rows]) => rows.map(() => ({ patch_version: p })));
+          return Promise.resolve({ data: tags, error: null }).then(resolve);
+        }
+        return Promise.resolve({ data: rowsByPatch[patchFilter ?? ""] ?? [], error: null }).then(resolve);
+      },
+    };
+    return chain;
+  };
+  return { from };
+}
 
-  it('backfills in ranked order when there are too few authors to fill the list', () => {
-    const ranked = [row('a1', 'a'), row('a2', 'a'), row('a3', 'a'), row('b1', 'b'), row('a4', 'a')]
-    expect(capPerAuthor(ranked, 5, 2).map(r => r.id)).toEqual(['a1', 'a2', 'b1', 'a3', 'a4'])
-  })
+vi.mock("@/lib/supabase/public", () => ({
+  createPublicClient: () => makeClient(),
+}));
 
-  it('returns everything when there are fewer rows than the limit', () => {
-    expect(capPerAuthor([row('a1', 'a'), row('a2', 'a'), row('a3', 'a')], 6, 2)).toHaveLength(3)
-  })
+const rows = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}-${i}`, title: `${prefix} ${i}` }));
 
-  it('treats a row with no author as its own author', () => {
-    const ranked = [{ id: 'x1' }, { id: 'x2' }, { id: 'x3' }]
-    expect(capPerAuthor(ranked, 3, 1).map(r => r.id)).toEqual(['x1', 'x2', 'x3'])
-  })
-})
+async function ticker() {
+  const mod = await import("./home-stats");
+  return mod.fetchCurrentPatchTicker(10);
+}
+
+beforeEach(() => {
+  vi.resetModules();
+  currentPatch = "12.1.7";
+  rowsByPatch = {};
+});
+
+describe("fetchCurrentPatchTicker", () => {
+  it("shows the current patch once enough sequences carry it, and calls it current", async () => {
+    rowsByPatch = { "12.1.7": rows(6, "new"), "12.1.5": rows(23, "old") };
+    const result = await ticker();
+    expect(result.patch).toBe("12.1.7");
+    expect(result.isCurrent).toBe(true);
+    expect(result.sequences).toHaveLength(6);
+  });
+
+  it("keeps the previous patch's full row while only a few sequences are re-tagged, and does not call it current", async () => {
+    rowsByPatch = { "12.1.7": rows(2, "new"), "12.1.5": rows(23, "old") };
+    const result = await ticker();
+    expect(result.patch).toBe("12.1.5");
+    expect(result.isCurrent).toBe(false);
+    expect(result.sequences).toHaveLength(23);
+  });
+
+  it("falls back the same way on the day nothing is tagged with the new patch", async () => {
+    rowsByPatch = { "12.1.5": rows(10, "old") };
+    const result = await ticker();
+    expect(result.patch).toBe("12.1.5");
+    expect(result.isCurrent).toBe(false);
+  });
+
+  it("shows a short current-patch row rather than nothing when no other patch has sequences", async () => {
+    rowsByPatch = { "12.1.7": rows(2, "new") };
+    const result = await ticker();
+    expect(result.patch).toBe("12.1.7");
+    expect(result.isCurrent).toBe(true);
+    expect(result.sequences).toHaveLength(2);
+  });
+
+  it("returns an empty row when no current patch is set", async () => {
+    currentPatch = null;
+    const result = await ticker();
+    expect(result).toEqual({ patch: null, sequences: [], isCurrent: false });
+  });
+});

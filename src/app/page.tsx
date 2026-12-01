@@ -70,7 +70,7 @@ export default async function HomePage() {
         <div key={`cp-label-${i}`} className="home-cp-label">
           <span className="home-cp-label-dot" />
           <span className="home-cp-label-text">
-            Current Patch {currentPatchTicker.patch} Sequences
+            {currentPatchTicker.isCurrent ? 'Current Patch' : 'Patch'} {currentPatchTicker.patch} Sequences
           </span>
         </div>
       )

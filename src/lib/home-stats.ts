@@ -134,7 +134,7 @@ export function capPerAuthor<T extends object>(ranked: T[], limit: number, perAu
 // appears, and the section heading states the first two so a visitor can see them:
 //
 //  1. Patch family. Only sequences tagged with the current patch's family count (12.1 and
-//     12.1.5 together when the current patch is 12.1.5), so a point release does not wipe
+//     12.1.5 together when the current patch is 12.1.7), so a point release does not wipe
 //     every working sequence off the board and a sequence is not ranked on views it earned
 //     a whole season ago. The family comes from site_config.current_patch.
 //  2. A per-author cap (TOP_SEQUENCES_PER_AUTHOR), so volume cannot fill the board.
@@ -316,13 +316,24 @@ export async function fetchRecentSequences(
 // site_config (same source of truth the browse page and sequence-detail staleness check
 // use) rather than hardcoding a patch string, so this never drifts when an admin bumps it.
 // Returns the patch string alongside the sequences so the row label can say what patch it
-// actually means instead of a vague "Current".
-export async function fetchCurrentPatchTicker(limit = 10): Promise<{ patch: string | null; sequences: Sequence[] }> {
+// actually means instead of a vague "Current". isCurrent says whether that patch is the stored
+// current patch, so the label never calls an older patch "Current" while a newer one is set.
+//
+// The row only switches to the current patch once TICKER_MIN_CURRENT sequences carry it. The day
+// a new patch is set (12.1.7 on 2026-12-01) one or two early re-tags would otherwise replace a
+// full row of working sequences with a nearly empty one, so until enough authors have re-tagged
+// the row keeps showing the newest patch that has a full row. Authors choose a sequence's patch,
+// so a re-tag is the only thing that moves a sequence onto the current patch's row.
+export const TICKER_MIN_CURRENT = 6
+
+export async function fetchCurrentPatchTicker(
+  limit = 10,
+): Promise<{ patch: string | null; sequences: Sequence[]; isCurrent: boolean }> {
   try {
     const supabase = createPublicClient()
     const { data: config } = await supabase.from('site_config').select('current_patch').eq('id', true).single()
     const patch = config?.current_patch ?? null
-    if (!patch) return { patch: null, sequences: [] }
+    if (!patch) return { patch: null, sequences: [], isCurrent: false }
 
     const fetchForPatch = (p: string) =>
       supabase
@@ -338,12 +349,15 @@ export async function fetchCurrentPatchTicker(limit = 10): Promise<{ patch: stri
         .limit(limit)
 
     const { data, error } = await fetchForPatch(patch)
-    if (error) return { patch, sequences: [] }
-    if ((data ?? []).length > 0) return { patch, sequences: data as unknown as Sequence[] }
+    if (error) return { patch, sequences: [], isCurrent: true }
+    const currentRows = (data ?? []) as unknown as Sequence[]
+    if (currentRows.length >= Math.min(TICKER_MIN_CURRENT, limit)) {
+      return { patch, sequences: currentRows, isCurrent: true }
+    }
 
-    // Nothing is tagged with the current patch yet (the day a new patch is set, say), so
-    // show the newest patch that does have published sequences, labelled with that patch
-    // instead of an empty row captioned with a patch nobody has posted on.
+    // Too few sequences are tagged with the current patch yet (the day a new patch is set,
+    // say), so show the newest patch that does have published sequences, labelled with that
+    // patch instead of a nearly empty row captioned with a patch hardly anyone has posted on.
     const { data: patchRows } = await supabase
       .from('sequences')
       .select('patch_version')
@@ -353,11 +367,12 @@ export async function fetchCurrentPatchTicker(limit = 10): Promise<{ patch: stri
     const newest = Array.from(new Set((patchRows ?? []).map(r => r.patch_version as string)))
       .filter(v => v && v !== patch)
       .sort((a, b) => collator.compare(b, a))[0]
-    if (!newest) return { patch, sequences: [] }
+    // With nowhere better to fall back to, a short current-patch row still beats an empty one.
+    if (!newest) return { patch, sequences: currentRows, isCurrent: true }
     const fallback = await fetchForPatch(newest)
-    if (fallback.error) return { patch, sequences: [] }
-    return { patch: newest, sequences: (fallback.data ?? []) as unknown as Sequence[] }
+    if (fallback.error) return { patch, sequences: currentRows, isCurrent: true }
+    return { patch: newest, sequences: (fallback.data ?? []) as unknown as Sequence[], isCurrent: false }
   } catch {
-    return { patch: null, sequences: [] }
+    return { patch: null, sequences: [], isCurrent: false }
   }
 }
