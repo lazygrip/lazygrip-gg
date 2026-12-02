@@ -12,6 +12,7 @@ import { EMS_RELEASES, versionSlug } from '@/lib/changelog/ems-archive'
 const CONTENT_UPDATED = new Date('2026-11-29')
 // Guide pages rewritten for 12.1.7 on December 1; the rest keep CONTENT_UPDATED.
 const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
+const PATCH_LIVE_UPDATED = new Date('2026-12-02')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -215,7 +216,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: PATCH_GUIDE_UPDATED,
+      lastModified: PATCH_LIVE_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
