@@ -68,15 +68,26 @@ export function decodeEntities(s: string): string {
   })
 }
 
-// Reads the page data Wago embeds in its releases page: the JSON in the data-page attribute.
+// Reads the page data Wago embeds in its releases page. Until early December 2026 that was the JSON in a
+// data-page attribute, HTML-escaped. It is now a script tag, <script data-page="app" type="application/json">,
+// holding the raw JSON, and the old attribute match read the word "app" as the data. The script tag is read
+// first and the attribute form stays as a fallback in case Wago goes back.
 // Returns the stable releases newest first. Throws a plain message when the shape is not what
 // we expect, so a Wago redesign fails loudly instead of quietly writing nothing.
 export type WagoRelease = { label: string; stability: string; created_at: string; changelog: string }
 
+function pageDataJson(html: string): string {
+  const script = /<script[^>]*\bdata-page="app"[^>]*>([\s\S]*?)<\/script>/.exec(html)
+  if (script) return script[1]
+  const attr = /data-page="([^"]+)"/.exec(html)
+  if (!attr || attr[1] === 'app') {
+    throw new Error('Could not find the data-page script or attribute on the Wago releases page')
+  }
+  return decodeEntities(attr[1])
+}
+
 export function readWagoReleases(html: string): WagoRelease[] {
-  const m = /data-page="([^"]+)"/.exec(html)
-  if (!m) throw new Error('Could not find the data-page attribute on the Wago releases page')
-  const decoded = decodeEntities(m[1])
+  const decoded = pageDataJson(html)
   let data: { props?: { releases?: { data?: unknown } } }
   try {
     data = JSON.parse(decoded)

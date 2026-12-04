@@ -83,6 +83,28 @@ describe('readWagoReleases', () => {
     expect(out[1].changelog).toBe('a & b')
   })
 
+  it('reads the script-tag form Wago moved to in December 2026, in either attribute order', () => {
+    const data = {
+      props: {
+        releases: {
+          data: [
+            { label: 'v2.4.25', stability: 'stable', created_at: '2026-12-04', changelog: 'a &amp; b <x>' },
+            { label: 'v2.4.24', stability: 'stable', created_at: '2026-11-28', changelog: 'older' },
+          ],
+        },
+      },
+    }
+    for (const attrs of ['data-page="app" type="application/json"', 'type="application/json" data-page="app"']) {
+      const out = readWagoReleases(`<div id="app"></div><script ${attrs}>${JSON.stringify(data)}</script>`)
+      expect(out.map(r => r.label)).toEqual(['v2.4.25', 'v2.4.24'])
+      expect(out[0].changelog).toBe('a &amp; b <x>')
+    }
+  })
+
+  it('does not read the word app as page data', () => {
+    expect(() => readWagoReleases('<div id="app" data-page="app"></div>')).toThrow(/data-page/)
+  })
+
   it('fails loudly when the page changes shape', () => {
     expect(() => readWagoReleases('<html></html>')).toThrow(/data-page/)
     expect(() => readWagoReleases(page({ props: {} }))).toThrow(/releases\.data/)
