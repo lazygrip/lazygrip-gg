@@ -112,7 +112,7 @@ export default function ValidatingPage() {
             {
               step: '6',
               title: 'Adjust and rerun',
-              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a /cast that is often on cooldown, because a failed cast stops the lines below it on that press. A major cooldown firing late usually means resetOnCombat is disabled or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
+              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a global cooldown spell that is often on cooldown, because that failed cast stops the lines below it on that press. A major cooldown firing late usually means resetOnCombat is disabled or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
             },
           ].map(item => (
             <div key={item.step} style={{ display: 'flex', gap: 16, padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
@@ -167,7 +167,7 @@ export default function ValidatingPage() {
           {[
             {
               signal: 'A high-priority spell has significantly lower CPM than expected',
-              cause: 'Step spacing is wrong, or the spell sits below a /cast that is frequently on cooldown, which stops the rest of that press before it reaches your spell. Count how many times that spell appears in your step loop and compare to total steps. If it appears at the right frequency in the sequence but not in the logs, look at the lines above it on that step.',
+              cause: 'Step spacing is wrong, or the spell sits below a global cooldown spell that is frequently on cooldown, which stops the rest of that press before it reaches your spell. Count how many times that spell appears in your step loop and compare to total steps. If it appears at the right frequency in the sequence but not in the logs, look at the lines above it on that step.',
             },
             {
               signal: 'A maintenance buff shows below 80% uptime',

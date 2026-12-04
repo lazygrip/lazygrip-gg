@@ -99,7 +99,7 @@ export default function BuildingSequencesPage() {
 /cast [mod:ctrl] Barkskin
 /cast [noform:1] Bear Form`}</CodeBlock>
         </div>
-        <p style={{ marginTop: 12 }}>Holding Shift as you press tries Frenzied Regeneration, holding Ctrl tries Barkskin, and the last line puts you in Bear Form whenever you aren&apos;t in it. None of the 13 steps has a <code style={inlineCode}>nomod</code> guard, so with a modifier held the step&apos;s own line sits underneath the modifier spell, and if that spell is on cooldown WoW stops there and the lines under it don&apos;t run on that press, though the sequence still moves on a step (<Link href="/guide/how-it-works" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>How it works</Link> explains that rule). You don&apos;t have to bind Shift or Ctrl versions of your key to get this (as long as nothing else of yours sits on that combination).</p>
+        <p style={{ marginTop: 12 }}>Holding Shift as you press tries Frenzied Regeneration, holding Ctrl tries Barkskin, and the last line puts you in Bear Form whenever you aren&apos;t in it. None of the 13 steps has a <code style={inlineCode}>nomod</code> guard, so with a modifier held the step&apos;s own line still goes out underneath the modifier spell. <a href="https://warcraft.wiki.gg/wiki/Barkskin" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Barkskin</a> is off the global cooldown, so a Barkskin that isn&apos;t ready doesn&apos;t stop the lines under it. We haven&apos;t confirmed where Frenzied Regeneration falls in the current patch, and if it uses the global cooldown then holding Shift while it&apos;s on cooldown would stop the lines under it for that press, though the sequence still moves on a step (<Link href="/guide/how-it-works" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>How it works</Link> explains that rule). You don&apos;t have to bind Shift or Ctrl versions of your key to get this (as long as nothing else of yours sits on that combination).</p>
 
         <div style={{ marginTop: 24 }}>
         {[
@@ -109,7 +109,7 @@ export default function BuildingSequencesPage() {
             code: `/targetenemy [noharm][dead]
 /cast Ironfur
 /cast [combat] Barkskin`,
-            notes: `The first line only does something when you've got no target, or the one you have is dead or isn't something you can attack, and then it grabs an enemy. The second line casts Ironfur. The third tries Barkskin whenever this step comes round in combat, so the sequence spends it without being asked, and if you'd rather hold it for a particular hit this is the line to delete. It's the last line of the step and Key Release is empty, so nothing sits underneath it.`,
+            notes: `The first line only does something when you've got no target, or the one you have is dead or isn't something you can attack, and then it grabs an enemy. The second line casts Ironfur. The third tries Barkskin whenever this step comes round in combat, so the sequence spends it without being asked, and if you'd rather hold it for a particular hit this is the line to delete.`,
           },
           {
             num: 2,
@@ -205,7 +205,7 @@ export default function BuildingSequencesPage() {
           caption="Key Press and the empty Key Release box for V7.5, with the editor's own count underneath."
         />
         <GuideCallout>
-          Whatever you put in Key Press is sent with every press, in combat and out of it, so a spell written there gets tried every single time, and a bare spell there that&apos;s on cooldown stops your step line from running.
+          Whatever you put in Key Press is sent with every press, in combat and out of it, so a spell written there gets tried every single time, and a bare global cooldown spell there that&apos;s on cooldown stops your step line from running.
         </GuideCallout>
       </GuideSection>
 
