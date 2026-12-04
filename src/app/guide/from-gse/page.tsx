@@ -61,6 +61,9 @@ export default function FromGsePage() {
         <p>
           After importing, run <GuideCommand>/gems repairall</GuideCommand> to scan every transferred sequence across 11 diagnostic categories. Most issues from format differences get flagged and fixed automatically. This takes about thirty seconds and saves you from discovering problems mid-pull.
         </p>
+        <p style={{ marginTop: 14, marginBottom: 14 }}>
+          v2.4.25 (December 4, 2026) fixed some things a switcher can run straight into. A Reverse Priority Loop imported from GSE&apos;s format now plays in its own order, where it used to play its steps once each from first to last (the fix is in how the import builds it, so we&apos;d import that one again), and a Priority Loop sitting inside a Priority version now expands once instead of twice, which takes a six step Loop from 231 entries to 21, including on imports whose steps arrive already expanded. Macro text you paste into the import window also keeps its conditions and <GuideCommand>/use</GuideCommand> lines now, and the window has an Add as version button for bringing a sequence in as versions of one you already own. That&apos;s from Sataana&apos;s <Link href="/guide/ems-changelog/2.4.25" style={{ color: 'var(--accent)', textDecoration: 'none' }}>release notes</Link> and we haven&apos;t tried it in game.
+        </p>
         <GuideInfoBox>
           Some sequences from GSE overshoot WoW&apos;s 255-character step limit. The Repair module flags any step over 255 characters and the fix is to split the oversized step into two shorter steps carrying the same spells. If repair comes back with character limit violations do not be alarmed, it is fixable in a few minutes.
         </GuideInfoBox>
