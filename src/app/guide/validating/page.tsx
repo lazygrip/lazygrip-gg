@@ -112,7 +112,7 @@ export default function ValidatingPage() {
             {
               step: '6',
               title: 'Adjust and rerun',
-              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a /cast that is often on cooldown, because a failed cast stops the lines below it on that press. A major cooldown firing late usually means resetOnCombat is disabled or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
+              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a global cooldown spell that is often on cooldown, because that failed cast stops the lines below it on that press. A major cooldown firing late usually means resetOnCombat is disabled or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
             },
           ].map(item => (
             <div key={item.step} style={{ display: 'flex', gap: 16, padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
@@ -130,22 +130,23 @@ export default function ValidatingPage() {
 
       <GuideSection title="Worked example: applying the framework to a real build">
         <p style={{ marginBottom: 16 }}>
-          The numbers below come from five validated keys at plus 13 and plus 14 with the Elune&apos;s Chosen Guardian Druid sequence published on this site, and they are here because a concrete example of what the framework actually produces is more useful than a generic description of what it could produce. Your spec will have different spells, different uptime targets, and different CPM expectations and none of these numbers are benchmarks you are trying to match, and if you are playing anything other than Guardian Druid they are not relevant to you directly. What is relevant is the shape of the table: two or three key metrics, a specific target range for each, and a clear diagnostic if the number falls outside it. That structure is the same for every spec.
+          The example here is the Guardian Druid sequence that <Link href="/guide/building-sequences" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Building sequences</Link> walks through. An earlier version of this page printed target numbers taken from an older Season 1 build, and they&apos;re gone because we can&apos;t stand them up against logs we can link and they didn&apos;t all agree with that build&apos;s own published notes. What you can read straight off a sequence is which steps carry which spell, and so where to look when a number in your own log comes in low. If you&apos;re playing anything other than Guardian Druid the rows aren&apos;t about you, but the shape of the table works for any spec.
         </p>
 
         <div style={{ background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden', marginBottom: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 1, background: 'var(--border)' }}>
-            {['Metric', 'Target', 'What it tells you'].map(h => (
+            {['Metric', 'Where it is', 'What it tells you'].map(h => (
               <div key={h} style={{ padding: '10px 14px', background: 'var(--bg-secondary)', fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-tertiary)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>{h}</div>
             ))}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 1, background: 'var(--border)' }}>
             {[
-              ['Thrash % of total damage', '~47%', 'Primary damage and healing source. Below 40% means step spacing is off or Thrash is failing too often.'],
-              ['Ironfur uptime', '91 to 97%', 'Anything below 85% on a single-target fight is a structural problem. Check the step spacing at positions 7, 14, 21, and 28.'],
-              ['Moonfire CPM', '~1.3 CPM', 'Above 3 CPM means MOONSPAM is misconfigured or replaced with a direct /cast Moonfire. The castsequence gate exists specifically to hold this number.'],
-              ['Incarnation timing', '3rd keypress', 'Should fire on the third press of every pull. Firing later means something is advancing the sequence before combat starts.'],
-              ['Mangle presence', 'Regular throughout', 'If Mangle disappears from the log entirely, a misconfigured conditional is blocking it.'],
+              ['Ironfur uptime', 'Steps 1, 5 and 10', 'The time between those steps depends on how fast you press, so gaps in the buff are a spacing or pace question first.'],
+              ['Thrash casts', 'Steps 2, 6 and 11', 'All three are plain /cast lines with no conditions.'],
+              ['Maul casts', 'Steps 3, 7 and 12', 'Steps 3 and 12 are castsequence lines that only send Maul when it is Maul\'s turn, and a Maul that fails leaves them waiting.'],
+              ['Lunar Beam casts', 'Step 4', 'It appears nowhere else, so if it never shows up start with that line and your talents.'],
+              ['Barkskin casts', 'Step 1, and Key Press with Ctrl held', 'Step 1 sends it in combat on its own, so expect casts you didn\'t ask for.'],
+              ['Berserk timing', 'Step 9', 'It only sends in combat, and when it comes up depends on which step you pulled on. With these talents the editor shows it as Incarnation: Guardian of Ursoc.'],
             ].map(([metric, target, note], i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 1, background: 'var(--border)' }}>
                 <div style={{ padding: '10px 14px', background: 'var(--bg-primary)', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', fontWeight: 500 }}>{metric}</div>
@@ -166,7 +167,7 @@ export default function ValidatingPage() {
           {[
             {
               signal: 'A high-priority spell has significantly lower CPM than expected',
-              cause: 'Step spacing is wrong, or the spell sits below a /cast that is frequently on cooldown, which stops the rest of that press before it reaches your spell. Count how many times that spell appears in your step loop and compare to total steps. If it appears at the right frequency in the sequence but not in the logs, look at the lines above it on that step.',
+              cause: 'Step spacing is wrong, or the spell sits below a global cooldown spell that is frequently on cooldown, which stops the rest of that press before it reaches your spell. Count how many times that spell appears in your step loop and compare to total steps. If it appears at the right frequency in the sequence but not in the logs, look at the lines above it on that step.',
             },
             {
               signal: 'A maintenance buff shows below 80% uptime',

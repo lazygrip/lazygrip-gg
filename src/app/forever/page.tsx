@@ -111,7 +111,7 @@ const STEPS: Array<{ title: string; text: ReactNode; icon: ReactNode }> = [
     icon: <Download size={18} />,
     text: (
       <>
-        Install v2.4.24 or later from{' '}
+        Install v2.4.25 or later from{' '}
         <a href="https://www.curseforge.com/wow/addons/grip-enhanced-macro-sequencer" target="_blank" rel="noopener noreferrer" style={link}>CurseForge</a>
         , Wago or WoWInterface, the same way you would on retail. v2.4.20 broke at every Forever login, so an old copy is worth replacing.
       </>

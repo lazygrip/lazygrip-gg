@@ -61,6 +61,9 @@ export default function FromGsePage() {
         <p>
           After importing, run <GuideCommand>/gems repairall</GuideCommand> to scan every transferred sequence across 11 diagnostic categories. Most issues from format differences get flagged and fixed automatically. This takes about thirty seconds and saves you from discovering problems mid-pull.
         </p>
+        <p style={{ marginTop: 14, marginBottom: 14 }}>
+          v2.4.25 (December 4, 2026) fixed some things a switcher can run straight into. A Reverse Priority Loop imported from GSE&apos;s format now plays in its own order, where it used to play its steps once each from first to last (the fix is in how the import builds it, so we&apos;d import that one again), and a Priority Loop sitting inside a Priority version now expands once instead of twice, which takes a six step Loop from 231 entries to 21, including on imports whose steps arrive already expanded. Macro text you paste into the import window also keeps its conditions and <GuideCommand>/use</GuideCommand> lines now, and the window has an Add as version button for bringing a sequence in as versions of one you already own. That&apos;s from Sataana&apos;s <Link href="/guide/ems-changelog/2.4.25" style={{ color: 'var(--accent)', textDecoration: 'none' }}>release notes</Link> and we haven&apos;t tried it in game.
+        </p>
         <GuideInfoBox>
           Some sequences from GSE overshoot WoW&apos;s 255-character step limit. The Repair module flags any step over 255 characters and the fix is to split the oversized step into two shorter steps carrying the same spells. If repair comes back with character limit violations do not be alarmed, it is fixable in a few minutes.
         </GuideInfoBox>
@@ -71,7 +74,7 @@ export default function FromGsePage() {
 
       <GuideSection title="How advancement actually works">
         <p style={{ marginBottom: 14 }}>
-          GRIP-EMS advances one step per keypress and does not wait for a cast to land. What can make a press do nothing is the macro line on the step. If a /cast names a spell that is still on cooldown, WoW stops running that macro there and the lines under it never fire, so the press comes up empty and the step advances anyway. A /castsequence parked on an entry that is on cooldown behaves the same. That is the WoW macro engine reading your text, so it is not specific to GRIP-EMS. Conditional lines are different: a conditional that does not apply is skipped and the next line still runs.
+          GRIP-EMS advances one step per keypress and does not wait for a cast to land. What can make a press do nothing is the macro line on the step. If a /cast names a spell that uses the global cooldown and is still on cooldown, the cast lines under it don&apos;t fire, so the press comes up empty and the step advances anyway. A /castsequence parked on an entry like that behaves the same, while a spell that&apos;s off the global cooldown doesn&apos;t block the lines under it. That is the WoW macro engine reading your text, so it is not specific to GRIP-EMS. Conditional lines are different: a conditional that does not apply is skipped and the next line still runs.
         </p>
         <p style={{ marginBottom: 14 }}>
           The practical consequence is that loop length is a real cost. In a flat sequential loop every step gets one visit per pass, so a 30 step loop means thirty presses between visits to any single step. A press that came up empty is not retried, and that step is spent until the loop comes back around. If a defensive needs to come around faster than that, shorten the loop, move the step earlier, or give it a per-step interval.

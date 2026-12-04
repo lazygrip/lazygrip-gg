@@ -12,11 +12,12 @@ import { EMS_RELEASES, versionSlug } from '@/lib/changelog/ems-archive'
 const CONTENT_UPDATED = new Date('2026-11-29')
 // Guide pages rewritten for 12.1.7 on December 1; the rest keep CONTENT_UPDATED.
 const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
-const PATCH_LIVE_UPDATED = new Date('2026-12-02')
+// Pages changed by the December 4 audit for GRIP-EMS v2.4.25.
+const AUDIT_UPDATED = new Date('2026-12-04')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-11-29')
+const FOREVER_UPDATED = new Date('2026-12-04')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
@@ -118,31 +119,31 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/how-it-works',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/features-and-behavior',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/building-sequences',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/from-gse',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/validating',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -210,19 +211,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const additionalStaticPages: MetadataRoute.Sitemap = [
     {
       url: 'https://lazygrip.net/guide/settings',
-      lastModified: CONTENT_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: PATCH_LIVE_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: PATCH_GUIDE_UPDATED,
+      lastModified: AUDIT_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },

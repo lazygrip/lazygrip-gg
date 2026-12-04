@@ -25,11 +25,18 @@ export const FOREVER_OBSERVATIONS: ForeverObservation[] = [
     source: 'Blizzard US forums and Blue Tracker, read November 7',
   },
   {
-    id: 'v2424-current',
-    date: '2026-11-29',
+    id: 'v2425-current',
+    date: '2026-12-04',
     status: 'reported',
-    text: 'v2.4.24, released November 28, is the current release, and it is identical on the Retail and Forever installs. Its notes list no Forever fix. The two v2.4.22 problems that showed up on Forever, the Regions must have a frame parent error when you open a second sequence and two characters whose names share a first part sharing one record, were fixed in v2.4.23 according to its changelog. We have not run v2.4.23 or v2.4.24 on the live client ourselves, so the changelogs are the only evidence for those fixes.',
-    source: 'GRIP-EMS v2.4.23 and v2.4.24 changelogs, addon files read November 29',
+    text: 'v2.4.25, released December 4, is the current release, and CurseForge, Wago and WoWInterface all carry it. We found nothing in its notes aimed at Forever. We have not read its files or run it on the live client, and the newest files we have read are v2.4.24, which were identical on the Retail and Forever installs.',
+    source: 'GRIP-EMS v2.4.25 changelog and the three store listings, read December 4',
+  },
+  {
+    id: 'realm-name-blank',
+    date: '2026-12-04',
+    status: 'reported',
+    text: 'Since a November 20 hotfix GetRealmName returns an empty string on Forever and GetRealmID returns zero, according to addon authors, one of whom checked it in game on December 1. We have not seen a Blizzard hotfix note for it, and nobody has reported what it does to GRIP-EMS.',
+    source: 'GlassPanel, Accountant Classic and FriendlyForever on GitHub, read December 4',
   },
   {
     id: 'loads-on-live',
