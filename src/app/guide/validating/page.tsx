@@ -142,10 +142,11 @@ export default function ValidatingPage() {
           <div style={{ display: 'flex', flexDirection: 'column', gap: 1, background: 'var(--border)' }}>
             {[
               ['Ironfur uptime', 'Steps 1, 5 and 10', 'The time between those steps depends on how fast you press, so gaps in the buff are a spacing or pace question first.'],
-              ['Thrash casts', 'Steps 2, 6 and 11, plus step 4', 'Step 4 only sends Thrash when its castsequence is waiting on Thrash.'],
-              ['Maul casts', 'Steps 3, 4, 7 and 12', 'Three of those are castsequence lines that wait for their turn, and a Maul that fails leaves them waiting.'],
+              ['Thrash casts', 'Steps 2, 6 and 11', 'All three are plain /cast lines with no conditions.'],
+              ['Maul casts', 'Steps 3, 7 and 12', 'Steps 3 and 12 are castsequence lines that only send Maul when it is Maul\'s turn, and a Maul that fails leaves them waiting.'],
               ['Lunar Beam casts', 'Step 4', 'It appears nowhere else, so if it never shows up start with that line and your talents.'],
-              ['Berserk timing', 'Step 9', 'It only sends in combat, and when it comes up depends on which step you pulled on.'],
+              ['Barkskin casts', 'Step 1, and Key Press with Ctrl held', 'Step 1 sends it in combat on its own, so expect casts you didn\'t ask for.'],
+              ['Berserk timing', 'Step 9', 'It only sends in combat, and when it comes up depends on which step you pulled on. With these talents the editor shows it as Incarnation: Guardian of Ursoc.'],
             ].map(([metric, target, note], i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 2fr', gap: 1, background: 'var(--border)' }}>
                 <div style={{ padding: '10px 14px', background: 'var(--bg-primary)', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', fontWeight: 500 }}>{metric}</div>

@@ -4,17 +4,18 @@ import type { Metadata } from 'next'
 import GuideHeader from '@/components/guide/GuideHeader'
 import GuideSection from '@/components/guide/GuideSection'
 import GuideCallout from '@/components/guide/GuideCallout'
+import GuideImage from '@/components/guide/GuideImage'
 import { guideCodeStyle, GuideCommand } from '@/components/guide/GuideCode'
 
 export const metadata: Metadata = {
   title: 'Building Sequences | GRIP-EMS Guide',
-  description: 'A Season 2 Guardian Druid Mythic+ sequence read step by step from its published string, plus how Key Press, castsequence and Hunter\'s Mark patterns behave.',
+  description: 'A Season 2 Guardian Druid Mythic+ sequence read step by step from its export string, plus how Key Press, castsequence and Hunter\'s Mark patterns behave.',
   alternates: {
     canonical: 'https://lazygrip.net/guide/building-sequences',
   },
   openGraph: {
     title: 'Building Sequences | GRIP-EMS Guide',
-    description: 'A Season 2 Guardian Druid Mythic+ sequence read step by step from its published string, plus how Key Press, castsequence and Hunter\'s Mark patterns behave.',
+    description: 'A Season 2 Guardian Druid Mythic+ sequence read step by step from its export string, plus how Key Press, castsequence and Hunter\'s Mark patterns behave.',
     url: 'https://lazygrip.net/guide/building-sequences',
     siteName: 'LazyGrip.net',
     type: 'website',
@@ -24,27 +25,44 @@ export const metadata: Metadata = {
 
 const inlineCode = guideCodeStyle
 
+const exportString = '!EMS1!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'
+
 export default function BuildingSequencesPage() {
   return (
     <div style={{ maxWidth: 720 }}>
       <GuideHeader
         crumbLabel="Building sequences"
         title="Building sequences"
-        description="The quickest way to understand how a GRIP-EMS sequence is put together is to read a real one. This page walks through a Season 2 Guardian Druid Mythic+ sequence exactly as its published string has it, and then covers Key Press, castsequence, the node editor and charged spells."
+        description="The quickest way to understand how a GRIP-EMS sequence is put together is to read a real one. This page walks through a Season 2 Guardian Druid Mythic+ sequence exactly as its export string has it, and then covers Key Press, castsequence, the node editor and charged spells."
       />
 
-      <GuideSection title="The sequence: Guardian Druid S2, Elune's Chosen M+ V6">
+      <GuideSection title="The sequence: Guardian Druid S2, Elune's Chosen M+ V7.5">
         <MetaTable rows={[
-          ['Posted by', 'Slowdog'],
+          ['Built by', 'Slowdog'],
           ['Spec', 'Guardian Druid'],
           ['Hero talent', "Elune's Chosen"],
           ['Content', 'Mythic+'],
           ['Step function', 'Sequential'],
           ['Reset', 'When you leave combat'],
           ['Steps', '13, plus three Key Press lines'],
-          ['Exported from', 'GRIP-EMS 2.4.20 on patch 12.1.0, September 30, 2026'],
+          ['Exported from', 'GRIP-EMS 2.4.24 on patch 12.1.7, December 4, 2026'],
+          ['Repair check', 'No issues found, health 100 (December 4, 2026)'],
         ]} />
 
+        <CopyBox
+          text={exportString}
+          label="Copy import string"
+          style={{
+            marginTop: 16, padding: '12px 14px',
+            background: 'var(--bg-primary)', border: '0.5px solid var(--border)',
+            borderRadius: 'var(--radius-md)',
+          }}
+        >
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 4 }}>GRIP-EMS import string</p>
+          <code style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', wordBreak: 'break-all', color: 'var(--text-secondary)', maxHeight: 96, overflowY: 'auto' }}>
+            {exportString}
+          </code>
+        </CopyBox>
         <CopyBox
           text="CgGADBD3hSPCL9Y9gz68WcKvMAAAAAAAAAAAAgZmxsYmZMziZxMmZZZgZzwoJamZWmZmZmlxMMAAAAAgZsZALbzMYMLDgpAAAAbYmHAYxMYALWAYmBwA"
           label="Copy talent string"
@@ -55,16 +73,27 @@ export default function BuildingSequencesPage() {
           }}
         >
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 4 }}>Talent string saved with the sequence</p>
-          <code style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', wordBreak: 'break-all', color: 'var(--text-secondary)' }}>
+          <code style={{ display: 'block', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', wordBreak: 'break-all', color: 'var(--text-secondary)' }}>
             CgGADBD3hSPCL9Y9gz68WcKvMAAAAAAAAAAAAgZmxsYmZMziZxMmZZZgZzwoJamZWmZmZmlxMMAAAAAgZsZALbzMYMLDgpAAAAbYmHAYxMYALWAYmBwA
           </code>
         </CopyBox>
 
-        <p style={{ marginTop: 16 }}>Get the import string from the <Link href="/sequences/slowdogs-elunes-chosen-m-plus-v2-121-guardian-tank-macro-msxiz161" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>sequence&apos;s own page</Link>. Everything below was read out of that string on December 4, 2026, and where the description on that page and the string don&apos;t match, this walkthrough follows the string (the step count there reads 14 because it counts the two lines of step 1 separately).</p>
+        <p style={{ marginTop: 16 }}>Everything below was read out of that import string on December 4, 2026, so if you import it you can check any line here against your own editor.</p>
+        <GuideImage
+          src="/guide/guardian-v75-talents.jpg"
+          alt="Guardian Druid talent window showing the Elune's Chosen build used with V7.5"
+          caption="Slowdog's talent window for this build, December 4, 2026."
+        />
       </GuideSection>
 
       <GuideSection title="Step by step breakdown">
-        <p>Sequential means one step per press, in order, and back to the top after the last one. Before any step, these three lines go out first, because they live in Key Press.</p>
+        <p>Sequential means one step per press, in order, and back to the top after the last one.</p>
+        <GuideImage
+          src="/guide/guardian-v75-steps.png"
+          alt="The GRIP-EMS Steps tab listing all 13 steps of V7.5 with their character counts"
+          caption="The Steps tab in GRIP-EMS 2.4.24, two screenshots joined so all 13 steps show at once. Each number on the right counts that step with Key Press added, and the list shows only the first line of step 1."
+        />
+        <p style={{ marginTop: 16 }}>Before any step, these three lines go out first, because they live in Key Press.</p>
         <div style={{ marginTop: 16 }}>
           <CodeBlock>{`/cast [mod:shift] Frenzied Regeneration
 /cast [mod:ctrl] Barkskin
@@ -76,10 +105,11 @@ export default function BuildingSequencesPage() {
         {[
           {
             num: 1,
-            label: `Pick up a target, then Ironfur`,
+            label: `Pick up a target, Ironfur, Barkskin`,
             code: `/targetenemy [noharm][dead]
-/cast Ironfur`,
-            notes: `The first line only does something when you've got no target, or the one you have is dead or isn't something you can attack, and then it grabs an enemy. The second line casts Ironfur.`,
+/cast Ironfur
+/cast [combat] Barkskin`,
+            notes: `The first line only does something when you've got no target, or the one you have is dead or isn't something you can attack, and then it grabs an enemy. The second line casts Ironfur. The third tries Barkskin whenever this step comes round in combat, so the sequence spends it without being asked, and if you'd rather hold it for a particular hit this is the line to delete. It's the last line of the step and Key Release is empty, so nothing sits underneath it.`,
           },
           {
             num: 2,
@@ -95,9 +125,9 @@ export default function BuildingSequencesPage() {
           },
           {
             num: 4,
-            label: `Lunar Beam, Thrash, Maul`,
-            code: `/castsequence [nochanneling] Lunar Beam, Thrash, Maul`,
-            notes: `A three spell castsequence, and the only place Lunar Beam appears anywhere in the string.`,
+            label: `Lunar Beam`,
+            code: `/cast Lunar Beam`,
+            notes: `The only place Lunar Beam appears anywhere in the string.`,
           },
           {
             num: 5,
@@ -127,7 +157,7 @@ export default function BuildingSequencesPage() {
             num: 9,
             label: `Berserk, in combat only`,
             code: `/cast [combat] Berserk`,
-            notes: `The one step line in the string with a combat guard, so presses before a pull don't spend it.`,
+            notes: `It has a combat guard, so presses before a pull don't spend it. The string stores this as Berserk's spell, and in Slowdog's editor with the talents above the same line reads Incarnation: Guardian of Ursoc.`,
           },
           {
             num: 10,
@@ -159,16 +189,21 @@ export default function BuildingSequencesPage() {
         </div>
       </GuideSection>
 
-      <GuideSection title="How the three castsequence lines behave">
+      <GuideSection title="How the two castsequence lines behave">
         <p>These come from Blizzard&apos;s own interface code for patch 12.1.7 (<a href="https://github.com/Gethe/wow-ui-source/blob/7e9910727304619bf239e9ef67f8099200880a78/Interface/AddOns/Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>CastSequenceManager.lua, build 71263</a>), read on December 4, 2026. We haven&apos;t logged them separately in game.</p>
-        <p style={{ marginTop: 12 }}>The game remembers where a castsequence is up to by the text of the sequence itself, so steps 3 and 12 share one position between them. It moves on only when the spell whose turn it is casts successfully, which means a cast that fails or gets interrupted leaves it where it was and it doesn&apos;t skip ahead to the next spell. It also doesn&apos;t care where that successful cast came from, so the plain Maul on step 7, or a Maul you press on your action bar, moves the Maul and Mangle line along when it&apos;s waiting on Maul, step 8 does the same when it&apos;s waiting on Mangle, and the Thrash steps do it to step 4 when step 4 is waiting on Thrash.</p>
-        <p style={{ marginTop: 12 }}>None of the three lines says <code style={inlineCode}>reset=</code>, so leaving combat doesn&apos;t put them back to the start even though it puts the sequence back to step 1. Dying does, and so does finishing the list. The part to watch is step 4, because while it&apos;s Lunar Beam&apos;s turn and Lunar Beam can&apos;t be cast (on cooldown, say) that step sends nothing that can land apart from your Key Press lines.</p>
+        <p style={{ marginTop: 12 }}>The game remembers where a castsequence is up to by the text of the sequence itself, so steps 3 and 12 share one position between them. It moves on only when the spell whose turn it is casts successfully, which means a cast that fails or gets interrupted leaves it where it was and it doesn&apos;t skip ahead to the next spell. It also doesn&apos;t care where that successful cast came from, so the plain Maul on step 7, or a Maul you press on your action bar, moves the line along when it&apos;s waiting on Maul, and step 8 does the same when it&apos;s waiting on Mangle.</p>
+        <p style={{ marginTop: 12 }}>Neither line says <code style={inlineCode}>reset=</code>, so leaving combat doesn&apos;t put them back to the start even though it puts the sequence back to step 1. Dying does, and so does finishing the list.</p>
       </GuideSection>
 
       <GuideSection title="The KeyPress field and what it is for">
         <p>Key Press is a box of macro lines that GRIP-EMS puts in front of every step, and Key Release is the same thing on the end. It isn&apos;t a step in the rotation, and it&apos;s where this sequence keeps its two modifier spells and its Bear Form line, so each of them is written once and edited once.</p>
-        <p style={{ marginTop: 12 }}>It doesn&apos;t save you characters, and an earlier version of this page was wrong to say your steps stay clear of it. The 255 character limit applies to Key Press, the step and Key Release added together, one step at a time, and a step that goes over runs without Key Press and Key Release while the others keep them. GRIP-EMS says so in chat and the editor shows how many steps they fit in. In this sequence the longest combination is step 4 at 146 characters, so all 13 fit. We read that in the v2.4.24 files.</p>
+        <p style={{ marginTop: 12 }}>It doesn&apos;t save you characters, and an earlier version of this page was wrong to say your steps stay clear of it. The 255 character limit applies to Key Press, the step and Key Release added together, one step at a time, and a step that goes over runs without Key Press and Key Release while the others keep them. GRIP-EMS says so in chat and the editor shows how many steps they fit in. In this sequence the longest combination is step 1 at 158 characters, so all 13 fit. We read the rule in the v2.4.24 files, and the editor says the same thing under the box.</p>
         <p style={{ marginTop: 12 }}>A sequence you make with New in v2.4.21 or later starts with <GuideCommand>/stopmacro [channeling]</GuideCommand> already in Key Press. This one doesn&apos;t have that line.</p>
+        <GuideImage
+          src="/guide/guardian-v75-keypress.png"
+          alt="The Key Press box holding the three lines of V7.5, with the editor noting they fit in all 13 steps"
+          caption="Key Press and the empty Key Release box for V7.5, with the editor's own count underneath."
+        />
         <GuideCallout>
           Whatever you put in Key Press is sent with every press, in combat and out of it, so a spell written there gets tried every single time, and a bare spell there that&apos;s on cooldown stops your step line from running.
         </GuideCallout>
@@ -200,7 +235,7 @@ export default function BuildingSequencesPage() {
       </GuideSection>
 
       <GuideSection title="What this page doesn't claim">
-        <p>There&apos;s no combat log linked to this version of the sequence, so we aren&apos;t printing damage shares or uptime figures for it here. Since it runs one step per press, how far apart the three Ironfur steps land in seconds depends on how fast you press, and a pull you start mid loop (because you pressed the key before combat) starts on whatever step you were up to, as the reset back to step 1 happens when you leave combat. Log it yourself and read it against <Link href="/guide/validating" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Validating a sequence</Link>.</p>
+        <p>There&apos;s no combat log linked to V7.5 on this page, so we aren&apos;t printing damage shares or uptime figures for it here. Since it runs one step per press, how far apart the three Ironfur steps land in seconds depends on how fast you press, and a pull you start mid loop (because you pressed the key before combat) starts on whatever step you were up to, as the reset back to step 1 happens when you leave combat. Log it yourself and read it against <Link href="/guide/validating" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Validating a sequence</Link>.</p>
       </GuideSection>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 48, paddingTop: 24, borderTop: '0.5px solid var(--border)' }}>
