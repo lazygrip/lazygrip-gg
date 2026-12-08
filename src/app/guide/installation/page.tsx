@@ -161,7 +161,7 @@ export default function InstallationPage() {
         />
         <TroubleshootItem
           problem="Sequence says a spell cannot be found, but it works fine once I am in the right form or proc"
-          solution="This is expected behavior, not a bug. GRIP-EMS looks a step's spell up by name, and a spell that only exists in a particular state can come back as not found outside that state. Some spells only exist, or only become the correct version, in a specific state, such as Void Volley replacing Void Bolt only while a Shadow Priest is in Voidform, or a spec-specific proc swapping what a button actually casts. Outside that state the addon reports it cannot find the spell, then the step behaves normally the moment you are actually in the state where the spell exists. If the step is working in practice once the condition is met, there is nothing to fix."
+          solution="This is expected behavior, not a bug. GRIP-EMS looks a step's spell up by name, and a spell that only exists in a particular state can come back as not found outside that state. Some spells only exist, or only become the correct version, in a specific state, such as Void Volley replacing Voidform only while a Shadow Priest is in Voidform, or a spec-specific proc swapping what a button actually casts. Outside that state the addon reports it cannot find the spell, then the step behaves normally the moment you are actually in the state where the spell exists. If the step is working in practice once the condition is met, there is nothing to fix."
         />
       </GuideSection>
 

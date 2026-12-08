@@ -92,7 +92,7 @@ export default function ValidatingPage() {
             {
               step: '2',
               title: 'Enable Advanced Combat Logging before the run',
-              desc: "In-game, type /combatlog or go to System > Network and enable Advanced Combat Logging. This must be on before you enter the instance. If you forget, the log will not contain the data you need for cast analysis.",
+              desc: "In-game, go to System > Network and turn on Advanced Combat Logging, then type /combatlog to start writing the log. Those are two separate things and you need both, and both have to be on before you enter the instance. If you forget either one, the log will not contain the data you need for cast analysis.",
             },
             {
               step: '3',
@@ -112,7 +112,7 @@ export default function ValidatingPage() {
             {
               step: '6',
               title: 'Adjust and rerun',
-              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a global cooldown spell that is often on cooldown, because that failed cast stops the lines below it on that press. A major cooldown firing late usually means resetOnCombat is disabled or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
+              desc: "When you find a number that is out of range, trace it back to the sequence structure. A maintenance buff with low uptime usually means the loop is too long for the buff duration, so the step that refreshes it does not come around often enough. It can also mean the refresh sits under a global cooldown spell that is often on cooldown, because that failed cast stops the lines below it on that press. A major cooldown firing late usually means Reset on Combat End is turned off or something is advancing the sequence pre-pull. Make one structural change at a time and rerun before making another, because changing multiple things at once makes it impossible to know which change fixed the problem.",
             },
           ].map(item => (
             <div key={item.step} style={{ display: 'flex', gap: 16, padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
@@ -175,7 +175,7 @@ export default function ValidatingPage() {
             },
             {
               signal: 'Your major cooldown is firing late or not on pull',
-              cause: 'resetOnCombat is disabled so the sequence starts mid-loop, or the sequence is advancing pre-pull due to missing [combat] guards on early steps. Check both.',
+              cause: 'Reset on Combat End is turned off so the sequence starts mid-loop, or the sequence is advancing pre-pull due to missing [combat] guards on early steps. Check both.',
             },
             {
               signal: 'Numbers look fine on a dummy but fall apart in keys',
@@ -187,7 +187,7 @@ export default function ValidatingPage() {
             },
             {
               signal: 'The editor shows an orange warning on a spell that is actually working',
-              cause: 'Some abilities change names mid-combat based on talents or procs, like Raptor Strike becoming Raptor Swipe, Slam upgrading to Heroic Strike via Bloodsurge, or hero talent overrides replacing the base spell name. GRIP-EMS flags these because the stored name no longer matches what is in your spellbook, but the spell still fires correctly. Run /gems repair to confirm the sequence is structurally sound. If repair comes back clean and the spell is casting in logs, the warning is cosmetic and safe to ignore.',
+              cause: 'Some abilities change names mid-combat based on talents or procs, like Raptor Strike becoming Raptor Swipe, Slam turning into Heroic Strike for an Arms Warrior with the Master of Warfare apex talent, or hero talent overrides replacing the base spell name. GRIP-EMS flags these because the stored name no longer matches what is in your spellbook, but the spell still fires correctly. Run /gems repair to confirm the sequence is structurally sound. If repair comes back clean and the spell is casting in logs, the warning is cosmetic and safe to ignore.',
             },
           ].map(item => (
             <div key={item.signal} style={{ padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>

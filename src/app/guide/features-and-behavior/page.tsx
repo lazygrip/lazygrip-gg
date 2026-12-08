@@ -55,11 +55,11 @@ export default function FeaturesAndBehaviorPage() {
         <p>Reset conditions send the sequence back to step 1. GRIP-EMS supports five of them and they can be combined.</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 16 }}>
           {[
-            { label: 'Reset on combat', desc: 'Resets to step 1 when you leave combat. Most tank and DPS sequences should have this enabled so your opener fires at the start of each pull.' },
-            { label: 'Reset on target', desc: 'Resets when your target changes. Useful for sequences with a target-specific opener that you want to replay on each new target.' },
-            { label: 'Reset on spec', desc: 'Resets when you change spec. Usually unnecessary if your sequences are spec-specific.' },
-            { label: 'Reset on gear', desc: 'Resets on gear swap. Relevant if you use gear sets that change your stat priorities mid-session.' },
-            { label: 'Timer reset', desc: 'Resets after a set number of seconds without a keypress. Useful as a fallback to catch sequences that got stuck mid-rotation during an interruption. It never fired through v2.4.20 and works as of v2.4.21.' },
+            { label: 'Reset on Combat End', desc: 'Resets to step 1 when you leave combat. Most tank and DPS sequences should have this enabled so your opener fires at the start of each pull.' },
+            { label: 'Reset on Target Change', desc: 'Resets when your target changes. Useful for sequences with a target-specific opener that you want to replay on each new target.' },
+            { label: 'Spec Change', desc: 'Resets when you change spec. Usually unnecessary if your sequences are spec-specific.' },
+            { label: 'Equipment Change', desc: 'Resets on gear swap, out of combat only. Relevant if you use gear sets that change your stat priorities mid-session.' },
+            { label: 'Timer (sec)', desc: 'Resets after a set number of seconds without a keypress. Useful as a fallback to catch sequences that got stuck mid-rotation during an interruption. It never fired through v2.4.20 and works as of v2.4.21.' },
           ].map(r => (
             <div key={r.label} style={{ display: 'flex', gap: 14, fontSize: 'var(--text-sm)', alignItems: 'flex-start' }}>
               <span style={{ fontWeight: 600, color: 'var(--text-primary)', flexShrink: 0, minWidth: 140 }}>{r.label}</span>
@@ -70,7 +70,7 @@ export default function FeaturesAndBehaviorPage() {
         <GuideImage
           src="/guide/reset-conditions-panel.png"
           alt="The reset conditions panel in the GRIP-EMS editor with combat and target reset options"
-          caption="The reset conditions panel. These can be combined — most tank and DPS sequences run with Reset on combat enabled."
+          caption="The reset conditions panel. These can be combined, and most tank and DPS sequences run with Reset on Combat End enabled."
         />
         <GuideCallout>
           Reset on target currently only takes effect out of combat. Switching targets mid-pull in Mythic+ will not reset the sequence to step 1 the way it will between pulls; the reset applies the next time you are out of combat and pick up a new target. If you were relying on a mid-combat target-change reset to replay a target-specific opener, it is not firing the way the setting name implies. Confirmed directly from the addon author; treat this as current behavior rather than an edge case, and design around Reset on combat for anything you need to trigger reliably inside a pull.
@@ -109,7 +109,7 @@ export default function FeaturesAndBehaviorPage() {
         <GuideImage
           src="/guide/context-tab-tiers.png"
           alt="The Conditions tab on a sequence version, with content-type checkboxes for raids, dungeons, and Mythic+ tiers"
-          caption="The Conditions tab, which only shows content once a sequence has a second version — add one from the small + next to &quot;Version N of N&quot; to unlock it."
+          caption="The Conditions tab, which only shows content once a sequence has a second version, so add one from the small + next to &quot;Version N of N&quot; to unlock it."
         />
         <p style={{ marginTop: 12 }}>This used to have a real failure mode. Swapping versions by zoning into a dungeon or arena could drop a sequence's loop and branch grouping, and it would stay broken until you ran a manual <GuideCommand>/reload</GuideCommand>. That is fixed. The self-heal that rebuilds loop and branch structure now runs on the context switch itself, not just on a reload, so grouping survives the swap the moment it happens.</p>
         <p style={{ marginTop: 12 }}>If you want to override the automatic pick, you can pin a specific version as the live one regardless of what your current content or talents would otherwise select. The pin holds until you clear it, and the version list shows a badge next to whichever version is actually firing. Useful if you are deliberately running an off-spec version of a sequence, or testing a version before letting it take over automatically for its intended content. While a version is pinned this way, the Conditions tab names it in a line under its hint and says your ticks apply once it is unpinned.</p>
@@ -146,7 +146,7 @@ export default function FeaturesAndBehaviorPage() {
         <GuideImage
           src="/guide/interleave-node.png"
           alt="An Interleave action node in a sequence's step list, set to fire every 3 steps"
-          caption="A real Interleave node — Red Moon set to Every: 3, woven into the loop without being manually placed at every third step."
+          caption="A real Interleave node, Red Moon set to Every: 3, woven into the loop without being manually placed at every third step."
         />
         <GuideCallout>
           If your interval is larger than the block it lives in, the action never gets a chance to fire and compiles to nothing. GRIP-EMS now warns you when this happens, names the action, tells you the block's actual step count, and suggests an interval or Repeat count that would make it fit. If a trinket or buff you set up on interleave never seems to go off, check for this warning first before assuming the trinket itself is broken.
@@ -185,7 +185,7 @@ export default function FeaturesAndBehaviorPage() {
       </GuideSection>
 
       <GuideSection title="Importing sequences and macro name collisions">
-        <p>Every sequence import can carry a named WoW macro alongside it, the way the MOONSPAM pattern on the <Link href="/guide/building-sequences" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Building sequences</Link> page depends on. As of v2.4.3, GRIP-EMS checks whether it created a macro before it touches it during an import. If an incoming macro shares a name with one already in your <GuideCommand>/macro</GuideCommand> list that GRIP-EMS did not create itself, your macro is left alone and you get a chat line naming which one was skipped, rather than having its body silently replaced.</p>
+        <p>Every sequence import can carry a named WoW macro alongside it, for sequences that need a second macro of their own to work. As of v2.4.3, GRIP-EMS checks whether it created a macro before it touches it during an import. If an incoming macro shares a name with one already in your <GuideCommand>/macro</GuideCommand> list that GRIP-EMS did not create itself, your macro is left alone and you get a chat line naming which one was skipped, rather than having its body silently replaced.</p>
         <p style={{ marginTop: 12 }}>Before v2.4.3, a name clash on the macro side was not handled the way sequence name clashes already were, and an import could overwrite a same-named macro you wrote yourself with no prompt and no undo. If you hit a skipped macro on import, rename either the incoming macro or your existing one and import again; the sequence itself still imports normally, only the colliding macro is held back.</p>
         <p style={{ marginTop: 12 }}>The import also has to make the macro in the first place, and that part was broken in v2.4.20. According to the v2.4.21 changelog, v2.4.20 read an import string&apos;s sequences and variables and ignored the macros it carried, so a sequence that depended on one arrived without it. As of v2.4.21 the import window lists each macro the string carries, and the window, <GuideCommand>/gems import</GuideCommand> and a friend&apos;s auto-accepted send all make it, account-wide or for your character as the export says. A macro of your own with the same name is still left alone, the import window offers to rename the imported one, and the chat report now says how many macros it made and how many it left alone. On v2.4.20, build the macro yourself from the post before you press the sequence.</p>
         <p style={{ marginTop: 12 }}>v2.4.25 (December 4, 2026) changed a few more things about importing. Each sequence in the import window gets an Add as version button that drops it in as versions of one of your own sequences of the same class, each version keeps its author, the imported sequence&apos;s context ticks, keybinds and hold settings stay behind, and a sequence whose author doesn&apos;t allow sharing can only come in as its own sequence. Macro text you paste into the window now keeps its conditions and its <GuideCommand>/use</GuideCommand> lines, where v2.4.24 stripped the brackets and turned <GuideCommand>/use</GuideCommand> into <GuideCommand>/cast</GuideCommand>. And an import string carrying a macro whose name starts with GEMS: no longer writes over your sequence macro of that name, it leaves the incoming one out and tells you in chat.</p>
