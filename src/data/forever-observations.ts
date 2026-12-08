@@ -26,10 +26,10 @@ export const FOREVER_OBSERVATIONS: ForeverObservation[] = [
   },
   {
     id: 'v2425-current',
-    date: '2026-12-04',
+    date: '2026-12-08',
     status: 'reported',
-    text: 'v2.4.25, released December 4, is the current release, and CurseForge, Wago and WoWInterface all carry it. We found nothing in its notes aimed at Forever. We have not read its files or run it on the live client, and the newest files we have read are v2.4.24, which were identical on the Retail and Forever installs.',
-    source: 'GRIP-EMS v2.4.25 changelog and the three store listings, read December 4',
+    text: 'v2.4.25, released December 4, is the current release. CurseForge, Wago and WoWInterface all carried it on December 4, and CurseForge still showed it as the newest file on December 8. We found nothing in its notes aimed at Forever. By December 8 both our Retail and Forever installs reported it and every file matched, and we have not run it on the live Forever client.',
+    source: 'GRIP-EMS v2.4.25 changelog, the store listings and the installed files, read December 4 and December 8',
   },
   {
     id: 'realm-name-blank',
