@@ -106,7 +106,7 @@ export default function FromGsePage() {
             },
             {
               title: 'An opener that keeps repeating',
-              desc: "In GRIP-EMS a Sequential sequence goes back to step 1 after its last step, so an opener at step 1 comes round again on every pass. Guard the opener lines with conditionals such as [nocombat] or [noform:1] so they do nothing when they are not needed, or turn on Reset on combat so each pull starts again at step 1. If you are porting a sequence whose opener was meant to run once, check this first.",
+              desc: "In GRIP-EMS a Sequential sequence goes back to step 1 after its last step, so an opener at step 1 comes round again on every pass. Guard the opener lines with conditionals such as [nocombat] or [noform:1] so they do nothing when they are not needed, or turn on Reset on Combat End so each pull starts again at step 1. If you are porting a sequence whose opener was meant to run once, check this first.",
             },
             {
               title: 'Reverse Priority for finisher steps',

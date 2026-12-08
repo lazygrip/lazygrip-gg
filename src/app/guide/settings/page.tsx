@@ -232,7 +232,7 @@ export default function SettingsPage() {
         <GuideImage
           src="/guide/spell-cache-viewer.png"
           alt="The Spell Cache Viewer listing spell names, icons, and spell IDs"
-          caption="The Spell Cache Viewer. It's a lookup of name-to-icon-and-ID, not a tooltip — there's no cast time, cooldown, or spell school breakdown here."
+          caption="The Spell Cache Viewer. It's a lookup of name-to-icon-and-ID, not a tooltip, so there's no cast time, cooldown, or spell school breakdown here."
         />
         <p style={{ marginTop: 12 }}>This is the tool to reach for when a spell icon is not resolving on your tracker or action bar, or when the Tempo Advisor is classifying a spell as unknown instead of one of its real timing categories. A stale or missing cache entry, usually from a spell getting renamed or reworked in a patch, is the most common cause of both. Search for the spell here first before assuming something is broken in your sequence itself.</p>
         <p style={{ marginTop: 12 }}>The cache populates on login and updates automatically when you change spec or talents. If a spell is genuinely missing rather than just stale, <GuideCommand>/gems revalidate</GuideCommand> forces a fresh re-tag of every sequence with current spell IDs, which usually resolves it.</p>
