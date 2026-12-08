@@ -116,6 +116,10 @@ export default function FromGsePage() {
               title: 'Spell names after a patch',
               desc: "Blizzard renames and reshuffles spells with some patches, and sequences that were working silently stop working because a spell name no longer matches. GRIP-EMS scans for this automatically and flags broken steps with a red indicator in the editor. Run /gems validate after any patch that touches your spec and /gems repairall to fix what it finds. Most stale spells are resolved automatically without any manual editing.",
             },
+            {
+              title: 'IF blocks whose condition is Lua',
+              desc: "An IF block in GRIP-EMS takes a macro conditional such as [combat] or [mod:shift] and compiles it straight onto the macro line, and it does not run Lua, so a GSE sequence whose IF condition is written as a Lua function is not something EMS understands. On December 5 a player on WoW Forever with v2.4.25 posted a sequence like that in the bug reports forum of the GRIP-EMS Discord, and EMS pasted the Lua text into the macro lines instead of turning it away, which gave 18 errors at login saying the function keyword is not permitted. The GRIP bot that answers reports said EMS should have rejected the text, Sataana added that a sequence migrated from GSE ought to be supported, and the workaround in the thread was to take that line out of the sequence. CurseForge's newest file was still v2.4.25 when we checked on December 8, so we don't know of a fix, and we read the thread without reproducing it ourselves. If a migrated sequence has an IF condition that looks like code and not like a macro conditional, deal with it before you bind the sequence.",
+            },
           ].map(item => (
             <div key={item.title} style={{ padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
               <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>{item.title}</div>

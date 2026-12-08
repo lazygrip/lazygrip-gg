@@ -13,11 +13,11 @@ const CONTENT_UPDATED = new Date('2026-11-29')
 // Guide pages rewritten for 12.1.7 on December 1; the rest keep CONTENT_UPDATED.
 const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
 // Pages changed by the December 4 audit for GRIP-EMS v2.4.25.
-const AUDIT_UPDATED = new Date('2026-12-04')
+const AUDIT_UPDATED = new Date('2026-12-08')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-12-04')
+const FOREVER_UPDATED = new Date('2026-12-08')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
