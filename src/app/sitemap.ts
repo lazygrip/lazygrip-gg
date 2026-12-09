@@ -17,7 +17,7 @@ const AUDIT_UPDATED = new Date('2026-12-08')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-12-08')
+const FOREVER_UPDATED = new Date('2026-12-09')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
