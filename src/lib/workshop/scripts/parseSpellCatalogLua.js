@@ -12,7 +12,10 @@ function parseClassList(value) {
 
 function parseLuaCatalog(source) {
   const versionMatch = source.match(/^-- Patch:\s*(.+)$/m);
-  const blocks = source.match(/\{\s*id\s*=\s*\d+[\s\S]*?\}/g) || [];
+  // An entry can hold one level of nested tables (b = { ... }, cs = { ... }), and
+  // b can come before cs. Matching up to the first "}" would end the entry at the
+  // end of b and lose the cs classes after it.
+  const blocks = source.match(/\{\s*id\s*=\s*\d+(?:[^{}]|\{[^{}]*\})*\}/g) || [];
   const spells = {};
   const byClass = {};
 
