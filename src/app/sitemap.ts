@@ -14,10 +14,12 @@ const CONTENT_UPDATED = new Date('2026-11-29')
 const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
 // Pages changed by the December 4 audit for GRIP-EMS v2.4.25.
 const AUDIT_UPDATED = new Date('2026-12-08')
+// The two guide pages the December 12 audit changed (Blizzard and addons, WoW: Forever).
+const DEC12_UPDATED = new Date('2026-12-12')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-12-09')
+const FOREVER_UPDATED = new Date('2026-12-08')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
@@ -217,13 +219,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC12_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC12_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
