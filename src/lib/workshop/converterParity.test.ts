@@ -28,12 +28,13 @@ function roundTrip(macroText: string): string {
   return tagMacrotextToSpellIds(resolveSpellIdsInMacrotext(macroText));
 }
 
-// The backlog row's own exhibit, re-verified against the refreshed 12.1.0.69587
-// catalog rather than trusted from the 2026-07-30 report. Judgment is carried by
-// five ids; the name index keeps the last one it sees, which is the highest.
+// The backlog row's own exhibit, re-verified against the 12.1.5.70529 catalog
+// rather than trusted from the 2026-07-30 report. Judgment is carried by three
+// ids (20271, 275773, 275779); the name index keeps the last one it sees, which
+// is the highest. The 12.0.5 catalog had five, and its highest, 327977, is gone.
 const SHARED_NAME = "Judgment";
 const SHARED_NAME_LOW_ID = 20271;
-const SHARED_NAME_INDEX_ID = 327977;
+const SHARED_NAME_INDEX_ID = 275779;
 
 describe("catalog fixture", () => {
   // If the catalog moves and this pair stops being ambiguous, the round-trip
