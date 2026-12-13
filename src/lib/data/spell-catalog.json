@@ -1,7 +1,7 @@
 {
-  "version": "12.1.5.70529 Midnight (Retail LIVE)",
+  "version": "12.1.7.71423 Midnight (Retail LIVE)",
   "source": "CrossClassSpellCatalog.lua",
-  "generatedAt": "2026-12-13T13:45:17.578Z",
+  "generatedAt": "2026-12-13T14:00:07.084Z",
   "spellCount": 2786,
   "spells": {
     "17": "Power Word: Shield",

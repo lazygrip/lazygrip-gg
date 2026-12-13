@@ -1,5 +1,5 @@
 -- GRIP-EMS: CrossClassSpellCatalog
--- Patch: 12.1.5.70529 Midnight (Retail LIVE)
+-- Patch: 12.1.7.71423 Midnight (Retail LIVE)
 -- (c) 2026 Sataana. All Rights Reserved. See LICENSE.
 -- Not licensed for AI training or for reuse through AI tools. See LICENSE section 3.
 
