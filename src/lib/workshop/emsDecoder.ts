@@ -6,7 +6,8 @@ import {
   INFLATE_LIMITS,
   isOutputLimitError
 } from "./limits";
-import { translateSpellTokens } from "./spellCatalog";
+import { catalogFlavourForPatch, translateSpellTokens } from "./spellCatalog";
+import type { CatalogFlavour } from "./spellCatalog";
 import { normalizeResetModifiers } from "./gripResetModifiers";
 import { findTalentStringInComments, stripTalentFromText, parseTalentImportHeader } from "./talentExtract";
 import {
@@ -112,7 +113,8 @@ function decodeEMSExport(input: unknown): DecodeResult {
 
   const decoded = new CborReader(inflated).decode() as Record<string, any>;
   const envelope = readEnvelopeMeta(decoded);
-  const sequences = normalizeSequences(decoded);
+  // The client that wrote the export names the catalog its spell ids belong to.
+  const sequences = normalizeSequences(decoded, catalogFlavourForPatch(envelope.wowPatch));
   const exportMeta = resolveExportMeta(decoded.exportMeta || decoded.ExportMeta, sequences, envelope);
   const exportProfile = readExportProfile(decoded, sequences, exportMeta);
 
@@ -196,14 +198,14 @@ function normalizeExportMeta(exportMeta: unknown): LooseRecord | null {
   return resolveExportMeta(exportMeta, []);
 }
 
-function normalizeSequences(decoded: unknown): LooseRecord[] {
+function normalizeSequences(decoded: unknown, flavour: CatalogFlavour = "retail"): LooseRecord[] {
   const entries = findSequenceEntries(decoded);
 
   return entries.map((entry: LooseRecord, index: number) => {
     const sequence = normalizeRecord(entry.value);
-    const versions = normalizeVersions(sequence);
+    const versions = normalizeVersions(sequence, flavour);
     const defaultVersion = readDefaultVersion(sequence, versions.length);
-    const fallbackSteps = extractSteps(sequence, versions.map((version: LooseRecord) => version.source));
+    const fallbackSteps = extractSteps(sequence, versions.map((version: LooseRecord) => version.source), flavour);
     const activeVersion = versions[defaultVersion - 1] || versions.find((version: LooseRecord) => version.steps.length > 0);
     const steps = activeVersion ? activeVersion.steps : fallbackSteps;
     const profile = readClassInfo(sequence);
@@ -430,20 +432,20 @@ function findClassInfoDeep(value: unknown, seen: Set<unknown> = new Set()): Loos
   return {};
 }
 
-function normalizeVersions(sequence: LooseRecord): LooseRecord[] {
+function normalizeVersions(sequence: LooseRecord, flavour: CatalogFlavour): LooseRecord[] {
   const entries = findVersionEntries(sequence);
   const versions = entries.map((entry: LooseRecord, index: number) => {
     const version = normalizeRecord(entry.value);
-    const steps = stepsFromActions(version.actions || version.Actions);
-    const fallbackSteps = steps.length ? steps : stepsFromRecord(version);
+    const steps = stepsFromActions(version.actions || version.Actions, flavour);
+    const fallbackSteps = steps.length ? steps : stepsFromRecord(version, flavour);
     const keyName = entry.key && !/^\d+$/.test(String(entry.key)) ? entry.key : "";
 
     return {
       index: index + 1,
       name: version.name || version.Name || version.label || version.Label || keyName || `Version ${index + 1}`,
       stepFunction: version.stepFunction || version.StepFunction || "",
-      keyPress: translateSpellTokens(version.keyPress || version.KeyPress || ""),
-      keyRelease: translateSpellTokens(version.keyRelease || version.KeyRelease || ""),
+      keyPress: translateSpellTokens(version.keyPress || version.KeyPress || "", flavour),
+      keyRelease: translateSpellTokens(version.keyRelease || version.KeyRelease || "", flavour),
       resetOnCombat: Boolean(version.resetOnCombat || version.Combat),
       resetOnTarget: Boolean(version.resetOnTarget || version.Head),
       resetOnGear: Boolean(version.resetOnGear),
@@ -451,7 +453,7 @@ function normalizeVersions(sequence: LooseRecord): LooseRecord[] {
       resetTimer: version.resetTimer || version.Timer || 0,
       repeatCount: Math.min(50, Math.max(1, Number(version.repeatCount ?? version.RepeatCount) || 1)),
       resetModifiers: normalizeResetModifiers(version.resetModifiers || version.ResetModifiers),
-      actions: normalizeGripActions(version.actions || version.Actions),
+      actions: normalizeGripActions(version.actions || version.Actions, flavour),
       steps: fallbackSteps,
       source: version
     };
@@ -461,13 +463,13 @@ function normalizeVersions(sequence: LooseRecord): LooseRecord[] {
     return versions;
   }
 
-  const steps = stepsFromRecord(sequence);
+  const steps = stepsFromRecord(sequence, flavour);
   return steps.length ? [{
     index: 1,
     name: "Version 1",
     stepFunction: sequence.stepFunction || sequence.StepFunction || "",
-    keyPress: translateSpellTokens(sequence.keyPress || sequence.KeyPress || ""),
-    keyRelease: translateSpellTokens(sequence.keyRelease || sequence.KeyRelease || ""),
+    keyPress: translateSpellTokens(sequence.keyPress || sequence.KeyPress || "", flavour),
+    keyRelease: translateSpellTokens(sequence.keyRelease || sequence.KeyRelease || "", flavour),
     resetOnCombat: Boolean(sequence.resetOnCombat || sequence.Combat),
     resetOnTarget: Boolean(sequence.resetOnTarget || sequence.Head),
     resetOnGear: Boolean(sequence.resetOnGear),
@@ -513,15 +515,15 @@ function readDefaultVersion(sequence: LooseRecord, versionCount: number): number
   return Math.floor(raw);
 }
 
-function extractSteps(sequence: LooseRecord, versions: LooseRecord[]): LooseRecord[] {
+function extractSteps(sequence: LooseRecord, versions: LooseRecord[], flavour: CatalogFlavour): LooseRecord[] {
   for (const version of versions) {
-    const steps = stepsFromActions(version.actions || version.Actions);
+    const steps = stepsFromActions(version.actions || version.Actions, flavour);
     if (steps.length) {
       return steps;
     }
   }
 
-  const direct = stepsFromRecord(sequence);
+  const direct = stepsFromRecord(sequence, flavour);
   if (direct.length) {
     return direct;
   }
@@ -529,13 +531,13 @@ function extractSteps(sequence: LooseRecord, versions: LooseRecord[]): LooseReco
   return [];
 }
 
-function stepsFromActions(actions: unknown): LooseRecord[] {
+function stepsFromActions(actions: unknown, flavour: CatalogFlavour = "retail"): LooseRecord[] {
   if (!Array.isArray(actions) || actions.length === 0) {
     return [];
   }
 
   const flattened: Array<Record<string, any>> = [];
-  flattenActions(actions, flattened);
+  flattenActions(actions, flattened, flavour);
   return flattened.map((step, index) => ({
     number: index + 1,
     text: step.text,
@@ -554,13 +556,13 @@ function stepCharCount(step: LooseRecord): number {
   return Buffer.byteLength((step.charText || step.text || "") + markerText, "utf8") + markerSeparators;
 }
 
-function flattenActions(actions: unknown[], output: LooseRecord[]): void {
+function flattenActions(actions: unknown[], output: LooseRecord[], flavour: CatalogFlavour): void {
   for (const action of actions) {
     const node = normalizeRecord(action);
     const type = String(node.type || node.Type || "").toLowerCase();
 
     if (type === "action") {
-      appendMacroSteps(output, node.macro || node.Macro || "", node);
+      appendMacroSteps(output, node.macro || node.Macro || "", node, flavour);
       continue;
     }
 
@@ -578,7 +580,7 @@ function flattenActions(actions: unknown[], output: LooseRecord[]): void {
         attachedStart = true;
       }
 
-      flattenActions(children, output);
+      flattenActions(children, output, flavour);
 
       if (output.length > before) {
         if (!attachedStart && output[before]) {
@@ -597,7 +599,7 @@ function flattenActions(actions: unknown[], output: LooseRecord[]): void {
       const children = Array.isArray(node.children) ? node.children : [];
       for (const branch of children) {
         if (Array.isArray(branch)) {
-          flattenActions(branch, output);
+          flattenActions(branch, output, flavour);
         }
       }
       appendMarker(output, "(/EndIf)");
@@ -606,23 +608,23 @@ function flattenActions(actions: unknown[], output: LooseRecord[]): void {
 
     if (type === "pause") {
       const text = node.ms ? `/pause ${node.ms}ms` : node.gcd ? `/pause ${node.gcd} gcd` : `/pause ${node.clicks || 1} clicks`;
-      appendMacroSteps(output, text, node);
+      appendMacroSteps(output, text, node, flavour);
       continue;
     }
 
     if (type === "embed") {
-      appendMacroSteps(output, `/embed ${node.sequence || node.Sequence || ""}`.trim(), node);
+      appendMacroSteps(output, `/embed ${node.sequence || node.Sequence || ""}`.trim(), node, flavour);
     }
   }
 }
 
-function appendMacroSteps(output: LooseRecord[], macro: unknown, source: LooseRecord): void {
+function appendMacroSteps(output: LooseRecord[], macro: unknown, source: LooseRecord, flavour: CatalogFlavour): void {
   String(macro || "")
     .split(/\r?\n/)
     .map((line: string) => line.trim())
     .filter(Boolean)
     .forEach((line: string) => {
-      const translated = translateSpellTokens(line);
+      const translated = translateSpellTokens(line, flavour);
       output.push({ text: translated.replace(/\s{2,}/g, " "), charText: translated, source });
     });
 }
@@ -634,7 +636,7 @@ function appendMarker(output: LooseRecord[], marker: string): void {
   }
 }
 
-function stepsFromRecord(record: unknown): LooseRecord[] {
+function stepsFromRecord(record: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const normalized = normalizeRecord(record);
   const candidates = [
     normalized.steps,
@@ -646,7 +648,7 @@ function stepsFromRecord(record: unknown): LooseRecord[] {
   ].filter(Boolean);
 
   for (const candidate of candidates) {
-    const steps = normalizeStepList(candidate);
+    const steps = normalizeStepList(candidate, flavour);
     if (steps.length) {
       return steps;
     }
@@ -655,30 +657,30 @@ function stepsFromRecord(record: unknown): LooseRecord[] {
   return [];
 }
 
-function normalizeStepList(value: unknown): LooseRecord[] {
+function normalizeStepList(value: unknown, flavour: CatalogFlavour): LooseRecord[] {
   if (Array.isArray(value)) {
     return value
-      .map((step: unknown, index: number) => normalizeStep(step, index))
+      .map((step: unknown, index: number) => normalizeStep(step, index, flavour))
       .filter((step: { text?: string; marker?: string }) => step.text || step.marker);
   }
 
   if (value && typeof value === "object") {
     return Object.entries(value)
       .sort(([a], [b]) => Number(a) - Number(b))
-      .map(([, step], index) => normalizeStep(step, index))
+      .map(([, step], index) => normalizeStep(step, index, flavour))
       .filter((step: { text?: string; marker?: string }) => step.text || step.marker);
   }
 
   return [];
 }
 
-function normalizeStep(step: unknown, index: number): LooseRecord {
+function normalizeStep(step: unknown, index: number, flavour: CatalogFlavour): LooseRecord {
   if (typeof step === "string") {
-    return buildStep(index, step, null, null);
+    return buildStep(index, step, null, null, flavour);
   }
 
   if (!step || typeof step !== "object") {
-    return buildStep(index, "", null, null);
+    return buildStep(index, "", null, null, flavour);
   }
 
   const record = normalizeRecord(step);
@@ -705,11 +707,11 @@ function normalizeStep(step: unknown, index: number): LooseRecord {
     "Comment"
   ]);
 
-  return buildStep(index, text, marker, record);
+  return buildStep(index, text, marker, record, flavour);
 }
 
-function buildStep(index: number, text: string, marker: string | null, source: LooseRecord | null): LooseRecord {
-  const macro = translateSpellTokens(text);
+function buildStep(index: number, text: string, marker: string | null, source: LooseRecord | null, flavour: CatalogFlavour): LooseRecord {
+  const macro = translateSpellTokens(text, flavour);
   const resolvedMarker = marker && /^\(\/.+\)$/.test(marker) ? marker : null;
 
   return {
@@ -753,17 +755,17 @@ function readRecordValue(record: LooseRecord, key: string): unknown {
   return match ? record[match] : undefined;
 }
 
-function normalizeGripActions(actions: unknown, depth: number = 0): LooseRecord[] {
+function normalizeGripActions(actions: unknown, flavour: CatalogFlavour, depth: number = 0): LooseRecord[] {
   if (!Array.isArray(actions) || !actions.length) {
     return [];
   }
 
   return actions
-    .map((action: unknown, index: number) => normalizeGripAction(action, index + 1, depth))
+    .map((action: unknown, index: number) => normalizeGripAction(action, index + 1, flavour, depth))
     .filter((action): action is LooseRecord => action !== null);
 }
 
-function normalizeGripAction(action: unknown, index: number, depth: number = 0): LooseRecord | null {
+function normalizeGripAction(action: unknown, index: number, flavour: CatalogFlavour, depth: number = 0): LooseRecord | null {
   const node = normalizeRecord(action);
   const type = String(node.type || node.Type || "").toLowerCase();
 
@@ -782,7 +784,7 @@ function normalizeGripAction(action: unknown, index: number, depth: number = 0):
       kind: "Step",
       depth,
       label: customLabel || (isWeave ? `[IL:${interval}]` : "Step"),
-      text: translateSpellTokens(macro),
+      text: translateSpellTokens(macro, flavour),
       interval: isWeave ? interval : null,
       children: []
     };
@@ -802,7 +804,7 @@ function normalizeGripAction(action: unknown, index: number, depth: number = 0):
       stepFunction,
       repeat,
       text: "",
-      children: normalizeGripActions(node.children || node.Children, depth + 1)
+      children: normalizeGripActions(node.children || node.Children, flavour, depth + 1)
     };
   }
 
@@ -810,7 +812,7 @@ function normalizeGripAction(action: unknown, index: number, depth: number = 0):
     const variable = node.variable || node.Variable || node.condition || node.Condition || "";
     const branches = Array.isArray(node.children) ? node.children : [];
     const children = branches.flatMap((branch: unknown) =>
-      normalizeGripActions(Array.isArray(branch) ? branch : [branch], depth + 1)
+      normalizeGripActions(Array.isArray(branch) ? branch : [branch], flavour, depth + 1)
     );
 
     const customLabel = firstString(node, ["label", "Label", "name", "Name"]);
