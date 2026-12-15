@@ -353,6 +353,13 @@ function getAutocompleteQuery(text: string, cursorPos: number): AutocompleteQuer
   return null
 }
 
+// The same rule EMS uses: client 1.60 and up is WoW Forever.
+const FOREVER_PATCH = '1.60.1'
+function isForeverPatch(patch?: string): boolean {
+  const match = String(patch || '').trim().match(/^1\.(\d+)/)
+  return Boolean(match && Number(match[1]) >= 60)
+}
+
 // The patch of the model being edited, which picks the spell catalog.
 const PatchContext = createContext('')
 
@@ -1026,8 +1033,6 @@ export default function WorkshopBuildPage() {
   const [configOpen, setConfigOpen] = useState(false)
   const [user, setUser] = useState<any>(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
-  // Carried to /post so a Forever build is not filed as retail. See GAME_VERSIONS in wow-data.
-  const [shareGameVersion, setShareGameVersion] = useState<string>('retail')
   const router = useRouter()
   const buildTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastPayload = useRef('')
@@ -1145,6 +1150,16 @@ export default function WorkshopBuildPage() {
 
   const debugWarnings = getDebugWarnings(model)
 
+  // One choice drives both the spell catalog (through the patch) and the game
+  // version carried to /post. See GAME_VERSIONS in wow-data.
+  const gameVersion = isForeverPatch(model.exportMeta.wowPatch) ? 'forever' : 'retail'
+
+  function setGameVersion(next: string) {
+    if (next === gameVersion) return
+    const wowPatch = next === 'forever' ? FOREVER_PATCH : LATEST_PATCH
+    setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, wowPatch } }))
+  }
+
   if (loading) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>Loading...</span></div>
 
   return (
@@ -1213,15 +1228,15 @@ export default function WorkshopBuildPage() {
     {copied ? <Check size={12} /> : <Copy size={12} />} {copied ? 'Copied' : 'Copy'}
   </button>
   <select
-      aria-label="Game version for sharing"
-      value={shareGameVersion}
-      onChange={e => setShareGameVersion(e.target.value)}
+      aria-label="Game version"
+      value={gameVersion}
+      onChange={e => setGameVersion(e.target.value)}
       style={{ padding: '5px 8px', fontSize: 'var(--text-xs)', background: 'var(--bg-primary)', color: 'var(--text-primary)', border: '0.5px solid var(--border-strong)', borderRadius: 'var(--radius-md)' }}
     >
       {GAME_VERSIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
     </select>
   {user ? (
-    <Link href={`/post?gv=${shareGameVersion}`} style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
+    <Link href={`/post?gv=${gameVersion}`} style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
       Share on LazyGrip
     </Link>
   ) : (
