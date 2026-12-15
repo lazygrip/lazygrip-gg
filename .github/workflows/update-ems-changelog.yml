@@ -7,8 +7,18 @@ name: Update EMS-Changelog
 
 on:
   schedule:
-    - cron: '17 */3 * * *'
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# GitHub drops or delays scheduled runs when it is busy, and on this repo the cron that was written
+# as every three hours ran two or three times a day (a release can land in a gap of up to a day).
+# So it asks every hour, and it also runs after every push to main. Both are safe to repeat: the
+# job only opens a pull request when the newest Wago release is ahead of what the site carries.
+concurrency:
+  group: update-ems-changelog
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -40,7 +50,7 @@ jobs:
           commit-message: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           title: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           body: |
-            Automated update from the EMS-Changelog sync, which runs every three hours.
+            Automated update from the EMS-Changelog sync, which runs every hour and after every push to main.
 
             - Added: ${{ steps.sync.outputs.added || 'none' }}
             - Reworded by the author since last time: ${{ steps.sync.outputs.refreshed || 'none' }}
