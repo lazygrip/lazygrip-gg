@@ -2,8 +2,18 @@ name: Update GRIP-EMS Version
 
 on:
   schedule:
-    - cron: '43 */3 * * *'
+    - cron: '43 * * * *'
+  push:
+    branches: [main]
   workflow_dispatch:
+
+# GitHub drops or delays scheduled runs when it is busy, and on this repo the cron that was written
+# as every three hours ran two or three times a day (a release can land in a gap of up to a day).
+# So it asks every hour, and it also runs after every push to main. Both are safe to repeat: the
+# job only opens a pull request when the newest Wago release is ahead of what the site carries.
+concurrency:
+  group: update-grip-version
+  cancel-in-progress: false
 
 permissions:
   contents: write
