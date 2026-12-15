@@ -11,7 +11,13 @@ import {
   parseVariableEvents
 } from "./gripEnvelope";
 import type { BuilderModel, ImportResult } from "./types";
-import { translateSpellTokens, formatMacroToBareSpellIds } from "./spellCatalog";
+import {
+  catalogFlavourForPatch,
+  translateSpellTokens,
+  translateSpellTokensCarryingIds,
+  formatMacroToBareSpellIds
+} from "./spellCatalog";
+import type { CatalogFlavour } from "./spellCatalog";
 import { normalizeResetModifiers } from "./gripResetModifiers";
 import { normalizeContextOverrides } from "./gripContextOverrides";
 
@@ -91,13 +97,35 @@ function normalizeRecord(value: unknown): LooseRecord {
   return value && typeof value === "object" ? value as LooseRecord : {};
 }
 
-function formatMacroForBuilder(macro: unknown, useSpellIds: boolean): string {
+function formatMacroForBuilder(macro: unknown, useSpellIds: boolean, flavour: CatalogFlavour): string {
   const text = String(macro || "");
   if (!text.trim()) {
     return "";
   }
-  const translated = translateSpellTokens(text);
-  return useSpellIds ? formatMacroToBareSpellIds(translated) : translated;
+  const translated = translateSpellTokens(text, flavour);
+  return useSpellIds ? formatMacroToBareSpellIds(translated, flavour) : translated;
+}
+
+// Shows the text in target[textField] by name and keeps, in
+// target[carrierField], the ids its names came from wherever the name index
+// would give another id on export. A later pass over text that already shows
+// names finds nothing new to carry and leaves the carrier as it is.
+function showImportedText(
+  target: LooseRecord,
+  textField: string,
+  carrierField: string,
+  useSpellIds: boolean,
+  flavour: CatalogFlavour
+): void {
+  if (useSpellIds) {
+    target[textField] = formatMacroForBuilder(target[textField], true, flavour);
+    return;
+  }
+  const { text, spellIds } = translateSpellTokensCarryingIds(target[textField], flavour);
+  target[textField] = text.trim() ? text : "";
+  if (spellIds) {
+    target[carrierField] = spellIds;
+  }
 }
 
 function attachImportedMetadata(target: LooseRecord, node: LooseRecord): LooseRecord {
@@ -260,15 +288,15 @@ function mapStepsToBuilder(steps: LooseRecord[] | null | undefined, warnings: st
   return actions;
 }
 
-function applySpellDisplay(version: LooseRecord, useSpellIds: boolean): void {
-  version.keyPress = formatMacroForBuilder(version.keyPress, useSpellIds);
-  version.keyRelease = formatMacroForBuilder(version.keyRelease, useSpellIds);
+function applySpellDisplay(version: LooseRecord, useSpellIds: boolean, flavour: CatalogFlavour): void {
+  showImportedText(version, "keyPress", "keyPressSpellIds", useSpellIds, flavour);
+  showImportedText(version, "keyRelease", "keyReleaseSpellIds", useSpellIds, flavour);
   version.useSpellIds = useSpellIds === true;
 
   function walk(nodes: LooseRecord[] | null | undefined): void {
     for (const node of nodes || []) {
       if (node.type === "action") {
-        node.macro = formatMacroForBuilder(node.macro, useSpellIds);
+        showImportedText(node, "macro", "spellIds", useSpellIds, flavour);
       } else if (node.type === "loop") {
         walk(node.children);
       } else if (node.type === "if") {
@@ -281,7 +309,7 @@ function applySpellDisplay(version: LooseRecord, useSpellIds: boolean): void {
   walk(version.actions);
 }
 
-function importVersion(decodedVersion: LooseRecord, warnings: string[]): LooseRecord {
+function importVersion(decodedVersion: LooseRecord, warnings: string[], flavour: CatalogFlavour): LooseRecord {
   const source = normalizeRecord(decodedVersion.source || {});
   const rawActions = source.actions || source.Actions;
   let actions: LooseRecord[] = [];
@@ -292,8 +320,12 @@ function importVersion(decodedVersion: LooseRecord, warnings: string[]): LooseRe
     actions = mapStepsToBuilder(decodedVersion.steps, warnings);
   }
 
-  const keyPress = String(decodedVersion.keyPress || "");
-  const keyRelease = String(decodedVersion.keyRelease || "");
+  // The decoder already shows these by name, so read the texts it was given:
+  // they still hold the ids that the builder carries.
+  const rawKeyPress = source.keyPress ?? source.KeyPress;
+  const rawKeyRelease = source.keyRelease ?? source.KeyRelease;
+  const keyPress = String(typeof rawKeyPress === "string" ? rawKeyPress : decodedVersion.keyPress || "");
+  const keyRelease = String(typeof rawKeyRelease === "string" ? rawKeyRelease : decodedVersion.keyRelease || "");
   const resetModifiers = normalizeResetModifiers(
     source.resetModifiers || source.ResetModifiers || decodedVersion.resetModifiers
   );
@@ -315,7 +347,7 @@ function importVersion(decodedVersion: LooseRecord, warnings: string[]): LooseRe
     actions
   };
 
-  applySpellDisplay(version, false);
+  applySpellDisplay(version, false, flavour);
   return version;
 }
 
@@ -348,8 +380,13 @@ function findRawSequenceEntries(payload: unknown): Array<{ name: string; value: 
   return [];
 }
 
-function importSequence(sequence: LooseRecord, warnings: string[], rawSequence: LooseRecord | null = null): LooseRecord | null {
-  let versions = (sequence.versions || []).map((version: LooseRecord) => importVersion(version, warnings));
+function importSequence(
+  sequence: LooseRecord,
+  warnings: string[],
+  rawSequence: LooseRecord | null,
+  flavour: CatalogFlavour
+): LooseRecord | null {
+  let versions = (sequence.versions || []).map((version: LooseRecord) => importVersion(version, warnings, flavour));
 
   if (!versions.length && sequence.steps?.length) {
     versions = [importVersion({
@@ -366,7 +403,7 @@ function importSequence(sequence: LooseRecord, warnings: string[], rawSequence: 
       resetModifiers: normalizeResetModifiers(sequence.resetModifiers || sequence.ResetModifiers),
       steps: sequence.steps,
       source: sequence.source || sequence
-    }, warnings)];
+    }, warnings, flavour)];
   }
 
   if (!versions.length) {
@@ -403,20 +440,20 @@ function importSequence(sequence: LooseRecord, warnings: string[], rawSequence: 
   };
 }
 
-function mapImportedVariables(variables: unknown): LooseRecord[] {
+function mapImportedVariables(variables: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const entries = variablesFromPayload(variables);
   if (!entries.length && Array.isArray(variables)) {
     return variables
-      .map((entry: LooseRecord) => mapImportedVariableEntry(normalizeRecord(entry), entry?.name || entry?.Name))
+      .map((entry: LooseRecord) => mapImportedVariableEntry(normalizeRecord(entry), flavour, entry?.name || entry?.Name))
       .filter((entry): entry is LooseRecord => entry !== null);
   }
 
   return entries
-    .map((entry: unknown) => mapImportedVariableEntry(entry as LooseRecord, (entry as LooseRecord).name))
+    .map((entry: unknown) => mapImportedVariableEntry(entry as LooseRecord, flavour, (entry as LooseRecord).name))
     .filter((entry): entry is LooseRecord => entry !== null);
 }
 
-function mapImportedVariableEntry(node: LooseRecord, fallbackName: string = ""): LooseRecord | null {
+function mapImportedVariableEntry(node: LooseRecord, flavour: CatalogFlavour, fallbackName: string = ""): LooseRecord | null {
   const name = String(node.name || node.Name || fallbackName || "").trim();
   if (!name) {
     return null;
@@ -446,40 +483,41 @@ function mapImportedVariableEntry(node: LooseRecord, fallbackName: string = ""):
     name,
     description,
     type: isText ? "text" : "function",
-    value: isText ? formatMacroForBuilder(value, false) : "",
+    value: isText ? formatMacroForBuilder(value, false, flavour) : "",
     function: isText ? "" : (fn || DEFAULT_VARIABLE_FUNCTION),
     events: isText ? "" : parseVariableEvents(node.events || node.Events)
   };
 }
 
-function mapImportedStandaloneMacros(macros: unknown): LooseRecord[] {
+function mapImportedStandaloneMacros(macros: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const entries = macrosFromPayload(macros);
   if (!entries.length && Array.isArray(macros)) {
     return macros
-      .map((entry: LooseRecord) => mapImportedMacroEntry(normalizeRecord(entry), entry?.name || entry?.Name))
+      .map((entry: LooseRecord) => mapImportedMacroEntry(normalizeRecord(entry), flavour, entry?.name || entry?.Name))
       .filter((entry): entry is LooseRecord => entry !== null);
   }
 
   return entries
-    .map((entry: unknown) => mapImportedMacroEntry(entry as LooseRecord, (entry as LooseRecord).name))
+    .map((entry: unknown) => mapImportedMacroEntry(entry as LooseRecord, flavour, (entry as LooseRecord).name))
     .filter((entry): entry is LooseRecord => entry !== null);
 }
 
-function mapImportedMacroEntry(node: LooseRecord, fallbackName: string = ""): LooseRecord | null {
+function mapImportedMacroEntry(node: LooseRecord, flavour: CatalogFlavour, fallbackName: string = ""): LooseRecord | null {
   const name = String(node.name || node.Name || fallbackName || "").trim();
-  const macro = formatMacroForBuilder(
-    node.text || node.Text || node.macro || node.Macro || node.body || node.Body || "",
-    false
-  );
-  if (!name || !macro.trim()) {
+  const entry: LooseRecord = {
+    macro: node.text || node.Text || node.macro || node.Macro || node.body || node.Body || ""
+  };
+  showImportedText(entry, "macro", "spellIds", false, flavour);
+  if (!name || !entry.macro.trim()) {
     return null;
   }
 
   return {
     id: newStandaloneMacroId(),
     name,
-    macro,
-    category: String(node.category || node.Category || "a").trim().toLowerCase() === "p" ? "p" : "a"
+    macro: entry.macro,
+    category: String(node.category || node.Category || "a").trim().toLowerCase() === "p" ? "p" : "a",
+    ...(entry.spellIds ? { spellIds: entry.spellIds } : {})
   };
 }
 
@@ -578,6 +616,7 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
   const warnings: string[] = [];
   const meta = (decoded.meta || {}) as LooseRecord;
   const exportMeta = (meta.exportMeta || {}) as LooseRecord;
+  const flavour = envelopeCatalogFlavour(meta.envelope);
   const payload: LooseRecord = rawPayload && typeof rawPayload === "object" ? rawPayload as LooseRecord : {};
   const rawSequenceEntries = findRawSequenceEntries(payload);
   const topLevelContextOverrides = payload.type === "COLLECTION"
@@ -589,7 +628,7 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
         String(entry.name || "").trim() === String(sequence.name || "").trim()
       ) || rawSequenceEntries[index];
       const rawSequence = mergeRawSequenceContext(rawEntry?.value, topLevelContextOverrides);
-      return importSequence(sequence, warnings, rawSequence);
+      return importSequence(sequence, warnings, rawSequence, flavour);
     });
   const sequences = mappedSequences.filter((sequence): sequence is LooseRecord => sequence !== null);
 
@@ -598,7 +637,8 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
   }
 
   const variables = mapImportedVariables(
-    payload.variables || payload.Variables || meta.variables || meta.Variables
+    payload.variables || payload.Variables || meta.variables || meta.Variables,
+    flavour
   ).filter((variable): variable is NonNullable<typeof variable> => variable != null);
   for (const variable of variables) {
     if (variable.type === "text" && String(variable.value || "").trim()) {
@@ -608,7 +648,8 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
     }
   }
   const standaloneMacros = mapImportedStandaloneMacros(
-    payload.Macros || payload.macros || meta.macros || meta.Macros
+    payload.Macros || payload.macros || meta.macros || meta.Macros,
+    flavour
   );
   const collectionTalentString = String(exportMeta.talentString || exportMeta.TalentString || "").trim();
 
@@ -642,7 +683,8 @@ function importPlainMacro(text: unknown): ImportResult {
   const actions = lines.map((line: string) => ({
     id: newNodeId(),
     type: "action",
-    macro: formatMacroForBuilder(line, false)
+    // Bare macro text carries no client version, so it reads as retail.
+    macro: formatMacroForBuilder(line, false, "retail")
   }));
 
   return {
@@ -703,18 +745,25 @@ function importPlainMacro(text: unknown): ImportResult {
   } as ImportResult;
 }
 
-function enforceSpellNamesDefault(model: LooseRecord): void {
+function enforceSpellNamesDefault(model: LooseRecord, flavour: CatalogFlavour): void {
   for (const macro of model.standaloneMacros || []) {
-    macro.macro = formatMacroForBuilder(macro.macro, false);
+    macro.macro = formatMacroForBuilder(macro.macro, false, flavour);
   }
 
   for (const sequence of model.sequences || []) {
     for (const version of sequence.versions || []) {
       delete version.UseSpellIds;
       delete version.useSpellIDs;
-      applySpellDisplay(version, false);
+      applySpellDisplay(version, false, flavour);
     }
   }
+}
+
+// The catalog an imported export's spell ids belong to, named by the client
+// version in its envelope. An export converted from another format has none
+// and reads as retail.
+function envelopeCatalogFlavour(envelope: unknown): CatalogFlavour {
+  return catalogFlavourForPatch((envelope as LooseRecord | null | undefined)?.wowPatch);
 }
 
 // Surface GRIP Forge envelope attribution onto the imported model. The inner
@@ -778,7 +827,7 @@ function importToBuilderModel(input: unknown): ImportResult {
   if (format === "EMS1" || format === "GRIP1") {
     const rawPayload = decodeEMSPayload(code);
     const result = importFromDecoded(decodeEMSExport(code), rawPayload);
-    enforceSpellNamesDefault(result.model);
+    enforceSpellNamesDefault(result.model, envelopeCatalogFlavour(result.envelope));
     return result;
   }
 
@@ -788,7 +837,7 @@ function importToBuilderModel(input: unknown): ImportResult {
     const rawPayload = decodeEMSPayload(converted.export);
     const imported = importFromDecoded(decodeEMSExport(converted.export), rawPayload);
     imported.warnings = [...(converted.warnings || []), ...(imported.warnings || [])];
-    enforceSpellNamesDefault(imported.model);
+    enforceSpellNamesDefault(imported.model, envelopeCatalogFlavour(imported.envelope));
     return imported;
   }
 
@@ -801,12 +850,12 @@ function importToBuilderModel(input: unknown): ImportResult {
     applyForgeAttribution(imported, forge);
     imported.warnings = [...(converted.warnings || []), ...(imported.warnings || [])];
     imported.type = imported.type || "FORGE";
-    enforceSpellNamesDefault(imported.model);
+    enforceSpellNamesDefault(imported.model, envelopeCatalogFlavour(imported.envelope));
     return imported;
   }
 
   const result = importPlainMacro(code);
-  enforceSpellNamesDefault(result.model);
+  enforceSpellNamesDefault(result.model, "retail");
   return result;
 }
 

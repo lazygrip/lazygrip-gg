@@ -133,6 +133,8 @@ export interface BuilderActionNode {
   children?: BuilderActionNode[];
   then?: BuilderActionNode[];
   else?: BuilderActionNode[];
+  /** For each lowercased spell name in macro, the ids an import gave it, in order. The export re-emits them. */
+  spellIds?: Record<string, number[]>;
   [key: string]: unknown;
 }
 
@@ -150,6 +152,10 @@ export interface BuilderVersion {
   repeatCount?: number;
   resetModifiers?: Record<string, boolean> | null;
   actions: BuilderActionNode[];
+  /** For each lowercased spell name in keyPress, the ids an import gave it, in order. The export re-emits them. */
+  keyPressSpellIds?: Record<string, number[]>;
+  /** For each lowercased spell name in keyRelease, the ids an import gave it, in order. The export re-emits them. */
+  keyReleaseSpellIds?: Record<string, number[]>;
   [key: string]: unknown;
 }
 
@@ -184,6 +190,8 @@ export interface BuilderStandaloneMacro {
   id: string;
   name: string;
   body?: string;
+  /** For each lowercased spell name in the macro text, the ids an import gave it, in order. The export re-emits them. */
+  spellIds?: Record<string, number[]>;
   [key: string]: unknown;
 }
 

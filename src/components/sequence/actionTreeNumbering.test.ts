@@ -17,9 +17,10 @@ import type { ActionNode } from '@/types'
 // with the same input returns the same answer -- which is the exact property the
 // mutating version did not have, and the one a second StrictMode render broke.
 //
-// The suite runs in a node environment with no renderer (vitest.config.mts:
-// environment "node", include src/**/*.test.ts), so the component itself cannot be
-// rendered here. That is why the numbering lives in an exported pure function.
+// The suite runs in a node environment with no renderer (vitest.config.mts sets
+// environment "node" and leaves test discovery to vitest's defaults), so the
+// component itself cannot be rendered here. That is why the numbering lives in an
+// exported pure function.
 
 // `index`, `depth` and `label` are required on ActionNode and carry no meaning
 // for the numbering, which is the point: the numbers come from tree position, not

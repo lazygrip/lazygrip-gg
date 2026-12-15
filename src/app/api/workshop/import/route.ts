@@ -57,6 +57,9 @@ export async function POST(req: NextRequest) {
       resetModifiers: v.resetModifiers || null,
       useSpellIds: Boolean(v.useSpellIds),
       actions: v.actions,
+      // The ids an import gave each spell name, so an unchanged export keeps them.
+      keyPressSpellIds: v.keyPressSpellIds,
+      keyReleaseSpellIds: v.keyReleaseSpellIds,
     })) : [],
   })) : []
 
@@ -86,11 +89,14 @@ export async function POST(req: NextRequest) {
         type: v.type,
         value: v.value,
         function: v.function,
+        events: v.events,
       })) : [],
       standaloneMacros: Array.isArray(model.standaloneMacros) ? model.standaloneMacros.map((m: any) => ({
         id: m.id,
         name: m.name,
         macro: m.macro,
+        category: m.category,
+        spellIds: m.spellIds,
       })) : [],
       sequences,
     },

@@ -9,7 +9,8 @@ import {
 } from "./gripExportEnrich";
 import type { BuildResult, BuilderModel } from "./types";
 import { MAX_BUILD_DEPTH, MAX_BUILD_STEPS } from "./limits";
-import { formatMacroForGripExport } from "./spellCatalog";
+import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
+import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 
 type LooseRecord = Record<string, any>;
@@ -78,12 +79,12 @@ function clampLoopRepeat(value: unknown): number {
   return Math.min(LOOP_REPEAT_MAX, Math.floor(parsed));
 }
 
-function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget): string[] {
+function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour: CatalogFlavour): string[] {
   const steps: string[] = [];
   const disabledSeen = new Set();
 
   function appendAction(node: LooseRecord): void {
-    const macro = formatMacroForGripExport(node.macro || "");
+    const macro = formatMacroForGripExport(node.macro || "", flavour, node.spellIds);
     if (!macro.trim()) {
       return;
     }
@@ -157,61 +158,11 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget): string[
   return steps;
 }
 
-function normalizeExportVariables(variables: LooseRecord[] | null | undefined): LooseRecord[] {
-  return (variables || [])
-    .map((variable: LooseRecord) => {
-      const name = String(variable?.name || "").trim();
-      if (!name) {
-        return null;
-      }
-
-      const entry: LooseRecord = { name };
-      const description = String(variable?.description || "").trim();
-      const value = String(variable?.value || "").trim();
-      const fn = String(variable?.function || "").trim();
-      const type = variable?.type === "text" || variable?.type === "function"
-        ? variable.type
-        : (value && !fn ? "text" : "function");
-
-      if (description) {
-        entry.description = description;
-        entry.comments = description;
-      }
-
-      if (type === "text") {
-        if (!value) {
-          return null;
-        }
-        entry.value = formatMacroForGripExport(value);
-        return entry;
-      }
-
-      if (!fn) {
-        return null;
-      }
-      entry.function = fn;
-      return entry;
-    })
-    .filter((entry): entry is LooseRecord => entry !== null);
-}
-
-function normalizeExportMacros(macros: LooseRecord[] | null | undefined): Array<{ name: string; macro: string }> {
-  return (macros || [])
-    .map((item: LooseRecord) => {
-      const name = String(item?.name || "").trim();
-      const macro = formatMacroForGripExport(item?.macro || "");
-      if (!name || !macro.trim()) {
-        return null;
-      }
-
-      return { name, macro };
-    })
-    .filter((entry): entry is { name: string; macro: string } => entry !== null);
-}
-
 function attachExportResources(payload: LooseRecord, model: BuilderModel, warnings: string[] = []) {
-  const variables = variablesToExportMap(model.variables || [], formatMacroForGripExport, warnings);
-  const macros = macrosToExportMap(model.standaloneMacros || [], formatMacroForGripExport);
+  const flavour = modelCatalogFlavour(model);
+  const formatMacro = (text: unknown, spellIds?: unknown) => formatMacroForGripExport(text, flavour, spellIds);
+  const variables = variablesToExportMap(model.variables || [], formatMacro, warnings);
+  const macros = macrosToExportMap(model.standaloneMacros || [], formatMacro);
 
   if (Object.keys(variables).length) {
     payload.variables = variables;
@@ -240,7 +191,11 @@ function prefixWarning(contextLabel: string, message: string): string {
   return contextLabel ? `${contextLabel}: ${message}` : message;
 }
 
-function createActionNormalizer(warnings: string[], contextLabel: string): (action: LooseRecord) => LooseRecord | null {
+function createActionNormalizer(
+  warnings: string[],
+  contextLabel: string,
+  flavour: CatalogFlavour
+): (action: LooseRecord) => LooseRecord | null {
   let blockNumber = 0;
 
   function warn(message: string): void {
@@ -257,7 +212,7 @@ function createActionNormalizer(warnings: string[], contextLabel: string): (acti
     const type = String(action.type || "action").toLowerCase();
 
     if (type === "action") {
-      const macro = formatMacroForGripExport(action.macro || "");
+      const macro = formatMacroForGripExport(action.macro || "", flavour, action.spellIds);
       if (!macro.trim()) {
         return null;
       }
@@ -360,8 +315,14 @@ function buildVersionContextLabel(model: LooseRecord, sequence: LooseRecord, ver
   return parts.join(" · ");
 }
 
-function buildVersionPayload(version: LooseRecord, warnings: string[], contextLabel: string, budget: StepBudget): LooseRecord {
-  const normalize = createActionNormalizer(warnings, contextLabel);
+function buildVersionPayload(
+  version: LooseRecord,
+  warnings: string[],
+  contextLabel: string,
+  budget: StepBudget,
+  flavour: CatalogFlavour
+): LooseRecord {
+  const normalize = createActionNormalizer(warnings, contextLabel, flavour);
   const sourceActions = version.actions || [];
   const actions = sourceActions
     .map((action: LooseRecord) => normalize(action))
@@ -371,7 +332,7 @@ function buildVersionPayload(version: LooseRecord, warnings: string[], contextLa
     throw new Error(prefixWarning(contextLabel, "Add at least one block with macro text."));
   }
 
-  const steps = buildGripFlatSteps(sourceActions, budget);
+  const steps = buildGripFlatSteps(sourceActions, budget, flavour);
   if (!steps.length) {
     warnings.push(prefixWarning(contextLabel, "No exportable steps were found in this version."));
   }
@@ -381,8 +342,8 @@ function buildVersionPayload(version: LooseRecord, warnings: string[], contextLa
     actions,
     steps,
     stepLabels: [],
-    keyPress: formatMacroForGripExport(version.keyPress || ""),
-    keyRelease: formatMacroForGripExport(version.keyRelease || ""),
+    keyPress: formatMacroForGripExport(version.keyPress || "", flavour, version.keyPressSpellIds),
+    keyRelease: formatMacroForGripExport(version.keyRelease || "", flavour, version.keyReleaseSpellIds),
     resetOnCombat: Boolean(version.resetOnCombat),
     resetOnTarget: Boolean(version.resetOnTarget),
     resetOnGear: Boolean(version.resetOnGear),
@@ -396,14 +357,23 @@ function buildVersionPayload(version: LooseRecord, warnings: string[], contextLa
   };
 }
 
+// The patch the builder model carries picks the catalog its names are tagged
+// with: an imported Forever export keeps its Forever patch, and the build page
+// starts a new collection on the retail patch.
+function modelCatalogFlavour(model: BuilderModel): CatalogFlavour {
+  return catalogFlavourForPatch(model.exportMeta?.wowPatch);
+}
+
 function buildSequencePayload(sequence: LooseRecord, model: BuilderModel, warnings: string[], budget: StepBudget): LooseRecord {
   const name = String(sequence.name || "").trim() || "Untitled";
+  const flavour = modelCatalogFlavour(model);
   const versions = (sequence.versions || [])
     .map((version: LooseRecord, index: number) => buildVersionPayload(
       version,
       warnings,
       buildVersionContextLabel(model, sequence, version, index),
-      budget
+      budget,
+      flavour
     ))
     .filter(Boolean);
 

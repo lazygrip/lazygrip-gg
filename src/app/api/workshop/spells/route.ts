@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { searchSpells } from '@/lib/workshop/index'
+import { catalogFlavourForPatch, searchSpells } from '@/lib/workshop/spellCatalog'
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url)
@@ -10,7 +10,8 @@ export async function GET(req: NextRequest) {
   if (query.length < 2) return NextResponse.json({ results: [] })
 
   try {
-    const results = searchSpells({ query, classId, limit })
+    const flavour = catalogFlavourForPatch(searchParams.get('patch'))
+    const results = searchSpells({ query, classId, limit, flavour })
     return NextResponse.json({ results })
   } catch {
     return NextResponse.json({ results: [] })

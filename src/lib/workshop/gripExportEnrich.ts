@@ -445,12 +445,15 @@ function variablesToExportMap(variables: LooseRecord[], formatMacro: (text: stri
   return map;
 }
 
-function macrosToExportMap(macros: LooseRecord[], formatMacro: (text: unknown) => string): Record<string, LooseRecord> {
+function macrosToExportMap(
+  macros: LooseRecord[],
+  formatMacro: (text: unknown, spellIds?: unknown) => string
+): Record<string, LooseRecord> {
   const map: Record<string, LooseRecord> = {};
 
   for (const item of macros || []) {
     const name = String(item?.name || "").trim();
-    const text = formatMacro(item?.macro || "");
+    const text = formatMacro(item?.macro || "", item?.spellIds);
     if (!name || !text.trim()) {
       continue;
     }

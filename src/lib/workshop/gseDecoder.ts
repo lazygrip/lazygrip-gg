@@ -9,7 +9,7 @@ import { CborReader } from "./emsDecoder";
 import { encodeCbor } from "./cborEncode";
 import { detectExportFormat, FORMAT_ERRORS } from "./serialization";
 import type { DecodeResult } from "./types";
-import { translateSpellTokens } from "./spellCatalog";
+import { translateSpellTokensKeepingIds } from "./spellCatalog";
 
 type LooseRecord = Record<string, any>;
 
@@ -313,7 +313,7 @@ function normalizeVersion(version: unknown, index: number): LooseRecord {
 function normalizeBlocks(container: unknown, depth: number = 0): LooseRecord[] {
   return getChildEntries(container).flatMap((entry: LooseRecord, index: number) => {
     if (typeof entry.value === "string") {
-      const text = translateSpellTokens(entry.value.trim());
+      const text = translateSpellTokensKeepingIds(entry.value.trim());
       if (!text) {
         return [];
       }
@@ -338,7 +338,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
       kind: "Action",
       depth,
       label: "Action",
-      text: translateSpellTokens(block.trim()),
+      text: translateSpellTokensKeepingIds(block.trim()),
       children: []
     };
   }
@@ -362,7 +362,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
   }
 
   if (kind === "Repeat") {
-    const text = translateSpellTokens(extractBlockText(record));
+    const text = translateSpellTokensKeepingIds(extractBlockText(record));
     return {
       index,
       kind,
@@ -399,7 +399,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
     };
   }
 
-  const text = translateSpellTokens(extractBlockText(record));
+  const text = translateSpellTokensKeepingIds(extractBlockText(record));
   return {
     index,
     kind: "Action",
@@ -427,7 +427,7 @@ function extractBlockText(block: LooseRecord): string {
 
   if (block.spell) {
     const unit = block.unit ? `@${block.unit} ` : "";
-    const spell = translateSpellTokens(String(block.spell));
+    const spell = translateSpellTokensKeepingIds(String(block.spell));
     return `/cast ${unit}${spell}`.trim();
   }
 

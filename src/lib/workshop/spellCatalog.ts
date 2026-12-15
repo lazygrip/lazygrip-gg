@@ -1,13 +1,31 @@
 import fs from "node:fs";
 import path from "node:path";
 
-type LooseRecord = Record<string, any>;
 interface SpellEntry { id: number; name: string; }
 interface CatalogInfo {
   version: string | null;
   source: string | null;
   spellCount: number;
   byClass: Record<string, Record<string, string>> | null;
+}
+
+// The site carries two spell catalogs. Retail is the default everywhere; a
+// WoW Forever sequence is read and written with the Forever catalog, because the
+// two clients give different ids to the same spell and each has spells the other
+// lacks.
+type CatalogFlavour = "retail" | "forever";
+
+const CATALOG_FILES: Record<CatalogFlavour, { json: string; lua: string }> = {
+  retail: { json: "spell-catalog.json", lua: "CrossClassSpellCatalog.lua" },
+  forever: { json: "spell-catalog-forever.json", lua: "CrossClassSpellCatalogForever.lua" }
+};
+
+interface CatalogState {
+  catalog: Map<number, string>;
+  nameIndex: Map<string, number> | null;
+  info: CatalogInfo;
+  byClass: Map<string, SpellEntry[]>;
+  allSpells: SpellEntry[];
 }
 
 // NOTE: __dirname is unreliable inside Next.js's bundled server output (the
@@ -30,15 +48,26 @@ function resolveDataDir(): string {
 }
 
 const DATA_DIR = resolveDataDir();
-const BUNDLED_JSON_PATH = path.join(DATA_DIR, "spell-catalog.json");
-const BUNDLED_LUA_PATH = path.join(DATA_DIR, "CrossClassSpellCatalog.lua");
-const ADDON_CATALOG_RELATIVE_PATH = path.join("Data", "CrossClassSpellCatalog.lua");
 
-let cachedCatalog: Map<number, string> | null = null;
-let cachedNameIndex: Map<string, number> | null = null;
-let cachedCatalogInfo: CatalogInfo | null = null;
-let cachedByClass: Map<string, SpellEntry[]> | null = null;
-let cachedAllSpells: SpellEntry[] | null = null;
+// One set of caches per flavour, filled on first use.
+const catalogStates = new Map<CatalogFlavour, CatalogState>();
+
+// EMS's own rule (ems/Data/Defaults.lua, IsForeverVersion): a client version
+// with major 1 and minor 60 or above is WoW Forever. Classic Era's 1.15 is not.
+// Anything else, including no patch at all, reads as retail.
+function catalogFlavourForPatch(wowPatch: unknown): CatalogFlavour {
+  if (typeof wowPatch !== "string") {
+    return "retail";
+  }
+  const match = wowPatch.trim().match(/^(\d+)\.(\d+)/);
+  return match && Number(match[1]) === 1 && Number(match[2]) >= 60 ? "forever" : "retail";
+}
+
+// Untyped callers can hand in anything; only the exact string "forever" picks
+// the Forever catalog.
+function normalizeFlavour(flavour: unknown): CatalogFlavour {
+  return flavour === "forever" ? "forever" : "retail";
+}
 
 const CLASS_ID_TO_CATALOG_KEY: Record<number, string> = {
   1: "warrior",
@@ -56,32 +85,33 @@ const CLASS_ID_TO_CATALOG_KEY: Record<number, string> = {
   13: "evoker"
 };
 
-function getSpellName(spellId: unknown): string | null {
-  const catalog = loadSpellCatalog();
+function getSpellName(spellId: unknown, flavour: CatalogFlavour = "retail"): string | null {
+  const catalog = loadSpellCatalog(flavour).catalog;
   return catalog.get(Number(spellId)) || null;
 }
 
-function getSpellIdByName(spellName: unknown): number | null {
+function getSpellIdByName(spellName: unknown, flavour: CatalogFlavour = "retail"): number | null {
   const name = String(spellName || "").trim();
   if (!name) {
     return null;
   }
 
-  const index = loadNameIndex();
+  const index = loadNameIndex(flavour);
   return index.get(name.toLowerCase()) || null;
 }
 
-function getCatalogInfo(): CatalogInfo | null {
-  loadSpellCatalog();
-  return cachedCatalogInfo ? { ...cachedCatalogInfo } : null;
+function getCatalogInfo(flavour: CatalogFlavour = "retail"): CatalogInfo | null {
+  return { ...loadSpellCatalog(flavour).info };
 }
 
 function classIdToCatalogKey(classId: unknown): string | null {
   return CLASS_ID_TO_CATALOG_KEY[Number(classId)] || null;
 }
 
-function searchSpells({ query, classId = 0, limit = 12 }: { query?: string; classId?: number; limit?: number } = {}): SpellEntry[] {
-  loadSpellCatalog();
+function searchSpells(
+  { query, classId = 0, limit = 12, flavour = "retail" }: { query?: string; classId?: number; limit?: number; flavour?: CatalogFlavour } = {}
+): SpellEntry[] {
+  const { byClass, allSpells } = loadSpellCatalog(flavour);
 
   const normalizedQuery = String(query || "").trim().toLowerCase();
   if (normalizedQuery.length < 2) {
@@ -90,9 +120,9 @@ function searchSpells({ query, classId = 0, limit = 12 }: { query?: string; clas
 
   const maxResults = Math.min(Math.max(Number(limit) || 12, 1), 30);
   const classKey = classIdToCatalogKey(classId);
-  const pool = classKey && cachedByClass?.has(classKey)
-    ? cachedByClass.get(classKey)
-    : cachedAllSpells;
+  const pool = classKey && byClass.has(classKey)
+    ? byClass.get(classKey)
+    : allSpells;
 
   const results: SpellEntry[] = [];
   for (const spell of pool || []) {
@@ -116,30 +146,124 @@ function searchSpells({ query, classId = 0, limit = 12 }: { query?: string; clas
   });
 }
 
-function translateSpellTokens(macroText: unknown): string {
-  const withTags = String(macroText || "").replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
-    return getSpellName(spellId) || token;
+// Options of the decode leg (tagForExport false) and of the export leg.
+interface ReferenceOptions {
+  tagForExport?: boolean;
+  bareIds?: boolean;
+  flavour?: CatalogFlavour;
+  // Decode leg: show the name of every catalog id, and report each name shown.
+  nameEveryId?: boolean;
+  collect?: CollectSpellId;
+  // Export leg: the id carried for a name, if one is.
+  carried?: (name: string) => number | null;
+}
+
+type ExportOptions = Pick<ReferenceOptions, "bareIds" | "flavour" | "carried">;
+
+// For each lowercased spell name in one macro text, the ids its cast lines held,
+// in the order the export leg meets them. The builder keeps this beside a text
+// it imported, so an unchanged export emits the ids the import had.
+type CarriedSpellIds = Record<string, number[]>;
+
+type CollectSpellId = (name: string, spellId: number) => void;
+
+// The decode view: every id the catalog knows is shown as its name, a token or a
+// bare id alike. An id the catalog does not know stays as it was written.
+function translateSpellTokens(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
+  return translateMacroText(macroText, flavour);
+}
+
+// For a text that goes on to an export with no carrier beside it, as in the GSE
+// conversion. A token shows its name, and a bare id shows its name only when the
+// name index gives that same id back, so the export does not swap ids.
+function translateSpellTokensKeepingIds(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
+  const named = String(macroText || "").replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
+    return getSpellName(spellId, flavour) || token;
+  });
+  return resolveSpellIdsInMacrotext(named, flavour);
+}
+
+// The decode view for a text the builder imports. It also gives the ids that a
+// re-export through the name index would change, or undefined when the index
+// gives every one of them.
+function translateSpellTokensCarryingIds(
+  macroText: unknown,
+  flavour: CatalogFlavour = "retail"
+): { text: string; spellIds?: CarriedSpellIds } {
+  const seen: CarriedSpellIds = {};
+  const text = translateMacroText(macroText, flavour, (name, spellId) => {
+    const key = name.toLowerCase();
+    (seen[key] ||= []).push(spellId);
   });
 
-  return resolveSpellIdsInMacrotext(withTags);
+  const spellIds: CarriedSpellIds = {};
+  for (const [key, ids] of Object.entries(seen)) {
+    const indexId = getSpellIdByName(key, flavour);
+    if (ids.some(spellId => spellId !== indexId)) {
+      spellIds[key] = ids;
+    }
+  }
+
+  return Object.keys(spellIds).length ? { text, spellIds } : { text };
 }
 
-function formatMacroForGripExport(macroText: unknown): string {
-  return tagMacrotextToSpellIds(String(macroText || ""));
+function translateMacroText(macroText: unknown, flavour: CatalogFlavour, collect?: CollectSpellId): string {
+  const text = String(macroText || "");
+  const resolved = text
+    ? text
+      .split(/\r?\n/)
+      .map(line => resolveSpellIdsInLine(line, flavour, { nameEveryId: true, collect }))
+      .join("\n")
+    : text;
+
+  // A token outside a cast line, as in #showtooltip, shows the name too.
+  return resolved.replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
+    return getSpellName(spellId, flavour) || token;
+  });
 }
 
-function resolveSpellIdsInMacrotext(text: unknown): string {
+// The export leg. A name with an id carried for it gets that id, in the order the
+// ids were carried, while the catalog still gives the id that name. Any other
+// name gets the id the name index holds.
+function formatMacroForGripExport(
+  macroText: unknown,
+  flavour: CatalogFlavour = "retail",
+  spellIds?: unknown
+): string {
+  return tagMacrotextToSpellIds(String(macroText || ""), { flavour, carried: carriedIdLookup(spellIds, flavour) });
+}
+
+function carriedIdLookup(spellIds: unknown, flavour: CatalogFlavour): ((name: string) => number | null) | undefined {
+  if (!spellIds || typeof spellIds !== "object") {
+    return undefined;
+  }
+
+  const next = new Map<string, number>();
+  return (name: string) => {
+    const key = name.toLowerCase();
+    const ids = (spellIds as Record<string, unknown>)[key];
+    if (!Array.isArray(ids) || !ids.length) {
+      return null;
+    }
+    const position = next.get(key) ?? 0;
+    next.set(key, position + 1);
+    const spellId = Number(ids[Math.min(position, ids.length - 1)]);
+    return getSpellName(spellId, flavour)?.toLowerCase() === key ? spellId : null;
+  };
+}
+
+function resolveSpellIdsInMacrotext(text: unknown, flavour: CatalogFlavour = "retail"): string {
   if (!text) {
     return String(text ?? "");
   }
 
   return String(text)
     .split(/\r?\n/)
-    .map(line => resolveSpellIdsInLine(line))
+    .map(line => resolveSpellIdsInLine(line, flavour))
     .join("\n");
 }
 
-function tagMacrotextToSpellIds(text: unknown, options: { bareIds?: boolean } = {}): string {
+function tagMacrotextToSpellIds(text: unknown, options: ExportOptions = {}): string {
   if (!text) {
     return String(text ?? "");
   }
@@ -150,25 +274,34 @@ function tagMacrotextToSpellIds(text: unknown, options: { bareIds?: boolean } = 
     .join("\n");
 }
 
-function formatMacroToBareSpellIds(macroText: unknown): string {
-  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true });
+function formatMacroToBareSpellIds(
+  macroText: unknown,
+  flavour: CatalogFlavour = "retail",
+  spellIds?: unknown
+): string {
+  const carried = carriedIdLookup(spellIds, flavour);
+  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true, flavour, carried });
 }
 
-function resolveSpellIdsInLine(line: string): string {
+function resolveSpellIdsInLine(
+  line: string,
+  flavour: CatalogFlavour,
+  decode: { nameEveryId?: boolean; collect?: CollectSpellId } = {}
+): string {
   const lower = line.toLowerCase();
 
   if ((lower.startsWith("/cast ") || lower.startsWith("/use ")) && !lower.startsWith("/castsequence")) {
-    return resolveCastLine(line, { tagForExport: false });
+    return resolveCastLine(line, { tagForExport: false, flavour, ...decode });
   }
 
   if (lower.startsWith("/castsequence")) {
-    return resolveCastSequenceLine(line, { tagForExport: false });
+    return resolveCastSequenceLine(line, { tagForExport: false, flavour, ...decode });
   }
 
   return line;
 }
 
-function tagSpellIdsInLine(line: string, options: { bareIds?: boolean } = {}) {
+function tagSpellIdsInLine(line: string, options: ExportOptions = {}) {
   const lower = line.toLowerCase();
 
   if ((lower.startsWith("/cast ") || lower.startsWith("/use ")) && !lower.startsWith("/castsequence")) {
@@ -183,7 +316,7 @@ function tagSpellIdsInLine(line: string, options: { bareIds?: boolean } = {}) {
     if (options.bareIds) {
       return String(spellId);
     }
-    return getSpellName(spellId) ? `{spell:${spellId}}` : token;
+    return getSpellName(spellId, options.flavour) ? `{spell:${spellId}}` : token;
   });
 }
 
@@ -196,7 +329,7 @@ function isInventorySlotNumber(value: string | number | null | undefined): boole
   return Number.isInteger(parsed) && parsed >= 0 && parsed <= 19;
 }
 
-function resolveCastLine(line: string, options: { tagForExport?: boolean; bareIds?: boolean }): string {
+function resolveCastLine(line: string, options: ReferenceOptions): string {
   const match = line.match(/^(\/\S+\s+)([\s\S]*)$/);
   if (!match) {
     return line;
@@ -219,9 +352,8 @@ function resolveCastLine(line: string, options: { tagForExport?: boolean; bareId
 
     const { conditions: segmentConditions, spellPart: segmentSpell } = consumeConditions(trimmed);
     const formattedSpell = formatSpellReference(segmentSpell, {
-      tagForExport: options.tagForExport,
+      ...options,
       allowNumericResolution: !isUseCommand,
-      bareIds: options.bareIds,
       isUseCommand
     });
 
@@ -236,7 +368,7 @@ function resolveCastLine(line: string, options: { tagForExport?: boolean; bareId
   return conditions ? `${command}${conditions} ${joined}` : `${command}${joined}`;
 }
 
-function resolveCastSequenceLine(line: string, options: { tagForExport?: boolean; bareIds?: boolean }): string {
+function resolveCastSequenceLine(line: string, options: ReferenceOptions): string {
   const match = line.match(/^(\/castsequence\s*)([\s\S]*)$/i);
   if (!match) {
     return line;
@@ -272,9 +404,9 @@ function resolveCastSequenceLine(line: string, options: { tagForExport?: boolean
     }
 
     return formatSpellReference(trimmed, {
-      tagForExport: options.tagForExport,
+      ...options,
       allowNumericResolution: true,
-      bareIds: options.bareIds
+      isUseCommand: false
     });
   });
 
@@ -283,14 +415,23 @@ function resolveCastSequenceLine(line: string, options: { tagForExport?: boolean
 
 function formatSpellReference(
   spellRef: unknown,
-  options: { tagForExport?: boolean; allowNumericResolution?: boolean; bareIds?: boolean; isUseCommand?: boolean }
+  options: ReferenceOptions & { allowNumericResolution?: boolean; isUseCommand?: boolean }
 ): string {
   const value = String(spellRef || "").trim();
   if (!value) {
     return value;
   }
 
-  const { tagForExport = false, allowNumericResolution = false, bareIds = false, isUseCommand = false } = options;
+  const {
+    tagForExport = false,
+    allowNumericResolution = false,
+    bareIds = false,
+    isUseCommand = false,
+    flavour = "retail",
+    nameEveryId = false,
+    collect,
+    carried
+  } = options;
 
   if (isUseCommand && isInventorySlotNumber(value)) {
     return value;
@@ -305,7 +446,7 @@ function formatSpellReference(
     if (tagForExport) {
       return bareIds ? String(numericId) : `{spell:${numericId}}`;
     }
-    return readableSpellReference(numericId, value);
+    return readableSpellReference(numericId, value, flavour, nameEveryId, collect);
   }
 
   const numericId = readNumericSpellId(value);
@@ -317,42 +458,55 @@ function formatSpellReference(
       return bareIds ? String(numericId) : `{spell:${numericId}}`;
     }
     if (allowNumericResolution) {
-      return readableSpellReference(numericId, value);
+      return readableSpellReference(numericId, value, flavour, nameEveryId, collect);
     }
     return value;
   }
 
   if (tagForExport) {
-    const spellId = getSpellIdByName(value);
+    const spellId = carried?.(value) || getSpellIdByName(value, flavour);
     if (spellId) {
       return bareIds ? String(spellId) : `{spell:${spellId}}`;
     }
   }
 
+  // A name the import already showed is carried too, so the ids after it in the
+  // same text keep their order.
+  const typedId = collect ? getSpellIdByName(value, flavour) : null;
+  if (collect && typedId) {
+    collect(value, typedId);
+  }
+
   return value;
 }
 
-// The decode leg's substitution rule, asked by BOTH the token branch and the
-// bare-numeric branch above because both hand a plain string to the export leg.
+// The substitution rule of the decode leg, asked by both the token branch and
+// the bare-numeric branch above.
 //
-// That leg has no carrier for the source id -- it sees only the string -- so it
-// recovers an id by asking the name-to-id index, and that index maps one
-// lowercased name to ONE id. When a name is carried by several ids (Judgment is
-// carried by five) the export leg re-emits whichever one the index holds, and
-// the id the user typed is silently replaced by a different spell's.
+// The decode view (nameEveryId) shows the name of every id the catalog knows.
+// A builder import also reports each name it shows, so the builder can carry the
+// id beside the text and give it back on export.
 //
-// So a name is substituted only when the round trip is known to be lossless:
-// the index has to answer with this very id. Otherwise the {spell:NNN} token
-// stays, which is the smallest carrier that survives a plain-string
-// intermediate and one the format already understands. A name the catalog does
-// not know falls back to what the caller had, so an uncatalogued id still shows
-// as the bare number the user typed rather than becoming a token.
-function readableSpellReference(numericId: number, fallback: string): string {
-  const resolvedName = getSpellName(numericId);
+// The text converter has no such carrier: its export leg sees only the string
+// and asks the name index, which maps one lowercased name to one id. So there a
+// name replaces an id only when the index answers with that same id, and any
+// other id stays a {spell:NNN} token, which the export leg keeps as it is.
+//
+// An id the catalog does not know falls back to what the caller had, so it still
+// shows as the bare number the user typed rather than becoming a token.
+function readableSpellReference(
+  numericId: number,
+  fallback: string,
+  flavour: CatalogFlavour,
+  nameEveryId: boolean = false,
+  collect?: CollectSpellId
+): string {
+  const resolvedName = getSpellName(numericId, flavour);
   if (!resolvedName) {
     return fallback;
   }
-  if (getSpellIdByName(resolvedName) === numericId) {
+  if (nameEveryId || getSpellIdByName(resolvedName, flavour) === numericId) {
+    collect?.(resolvedName, numericId);
     return resolvedName;
   }
   return `{spell:${numericId}}`;
@@ -405,27 +559,29 @@ function findMatchingBracket(value: string): number {
   return -1;
 }
 
-function loadSpellCatalog(): Map<number, string> {
-  if (cachedCatalog) {
-    return cachedCatalog;
+function loadSpellCatalog(flavour: CatalogFlavour = "retail"): CatalogState {
+  const key = normalizeFlavour(flavour);
+  const cached = catalogStates.get(key);
+  if (cached) {
+    return cached;
   }
 
-  cachedCatalog = new Map();
-  cachedCatalogInfo = {
+  const catalog = new Map<number, string>();
+  const info: CatalogInfo = {
     version: null,
     source: null,
     spellCount: 0,
     byClass: null
   };
 
-  for (const candidate of getCatalogCandidates()) {
+  for (const candidate of getCatalogCandidates(key)) {
     try {
       const loaded = candidate.loader(candidate.path);
-      mergeCatalogEntries(cachedCatalog, loaded);
-      mergeCatalogMetadata(cachedCatalogInfo, loaded);
-      if (!cachedCatalogInfo.source) {
-        cachedCatalogInfo.source = candidate.label;
-        cachedCatalogInfo.version = loaded.version || null;
+      mergeCatalogEntries(catalog, loaded);
+      mergeCatalogMetadata(info, loaded);
+      if (!info.source) {
+        info.source = candidate.label;
+        info.version = loaded.version || null;
       }
     } catch (error) {
       if (candidate.required) {
@@ -434,33 +590,38 @@ function loadSpellCatalog(): Map<number, string> {
     }
   }
 
-  cachedCatalogInfo.spellCount = cachedCatalog.size;
-  rebuildSpellSearchIndexes();
-  return cachedCatalog;
+  info.spellCount = catalog.size;
+  const state: CatalogState = { catalog, nameIndex: null, info, ...buildSpellSearchIndexes(catalog, info) };
+  catalogStates.set(key, state);
+  return state;
 }
 
-function rebuildSpellSearchIndexes() {
-  cachedAllSpells = [...(cachedCatalog as Map<number, string>).entries()]
+function buildSpellSearchIndexes(catalog: Map<number, string>, info: CatalogInfo) {
+  const allSpells = [...catalog.entries()]
     .map(([id, name]) => ({ id: Number(id), name }))
     .sort((left, right) => left.name.localeCompare(right.name));
 
-  cachedByClass = new Map();
-  if (!cachedCatalogInfo?.byClass) {
-    return;
-  }
-
-  for (const [classKey, spells] of Object.entries(cachedCatalogInfo.byClass)) {
+  const byClass = new Map<string, SpellEntry[]>();
+  for (const [classKey, spells] of Object.entries(info.byClass || {})) {
     const entries = Object.entries(spells)
       .map(([id, name]) => ({ id: Number(id), name: String(name) }))
       .sort((left, right) => left.name.localeCompare(right.name));
-    cachedByClass.set(classKey, entries);
+    byClass.set(classKey, entries);
   }
+
+  return { allSpells, byClass };
 }
 
-function getCatalogCandidates(): Array<{ label: string; path: string; loader: (p: string) => any; required?: boolean }> {
+// The bundled JSON first, then the bundled Lua beside it. SPELL_CATALOG_JSON and
+// SPELL_CATALOG_PATH each name one retail file, so they apply to retail only;
+// GRIP_EMS_ADDON_DIR is an addon checkout that holds both catalogs.
+function getCatalogCandidates(flavour: CatalogFlavour): Array<{ label: string; path: string; loader: (p: string) => any; required?: boolean }> {
   const candidates: Array<{ label: string; path: string; loader: (p: string) => any; required?: boolean }> = [];
+  const files = CATALOG_FILES[flavour];
+  const bundledJsonPath = path.join(DATA_DIR, files.json);
+  const bundledLuaPath = path.join(DATA_DIR, files.lua);
 
-  if (process.env.SPELL_CATALOG_JSON) {
+  if (flavour === "retail" && process.env.SPELL_CATALOG_JSON) {
     candidates.push({
       label: process.env.SPELL_CATALOG_JSON,
       path: path.resolve(process.env.SPELL_CATALOG_JSON),
@@ -468,15 +629,15 @@ function getCatalogCandidates(): Array<{ label: string; path: string; loader: (p
     });
   }
 
-  if (fs.existsSync(BUNDLED_JSON_PATH)) {
+  if (fs.existsSync(bundledJsonPath)) {
     candidates.push({
-      label: "bundled spell-catalog.json",
-      path: BUNDLED_JSON_PATH,
+      label: `bundled ${files.json}`,
+      path: bundledJsonPath,
       loader: loadJsonCatalogFile
     });
   }
 
-  if (process.env.SPELL_CATALOG_PATH) {
+  if (flavour === "retail" && process.env.SPELL_CATALOG_PATH) {
     candidates.push({
       label: process.env.SPELL_CATALOG_PATH,
       path: path.resolve(process.env.SPELL_CATALOG_PATH),
@@ -484,10 +645,10 @@ function getCatalogCandidates(): Array<{ label: string; path: string; loader: (p
     });
   }
 
-  if (fs.existsSync(BUNDLED_LUA_PATH)) {
+  if (fs.existsSync(bundledLuaPath)) {
     candidates.push({
-      label: "bundled CrossClassSpellCatalog.lua",
-      path: BUNDLED_LUA_PATH,
+      label: `bundled ${files.lua}`,
+      path: bundledLuaPath,
       loader: loadLuaCatalogFile
     });
   }
@@ -495,7 +656,7 @@ function getCatalogCandidates(): Array<{ label: string; path: string; loader: (p
   if (process.env.GRIP_EMS_ADDON_DIR) {
     candidates.push({
       label: "GRIP_EMS_ADDON_DIR catalog",
-      path: path.join(path.resolve(process.env.GRIP_EMS_ADDON_DIR), ADDON_CATALOG_RELATIVE_PATH),
+      path: path.join(path.resolve(process.env.GRIP_EMS_ADDON_DIR), "Data", files.lua),
       loader: loadLuaCatalogFile
     });
   }
@@ -548,30 +709,33 @@ function mergeCatalogMetadata(targetInfo: CatalogInfo, source: any) {
   }
 }
 
-function loadNameIndex(): Map<string, number> {
-  if (cachedNameIndex) {
-    return cachedNameIndex;
+function loadNameIndex(flavour: CatalogFlavour): Map<string, number> {
+  const state = loadSpellCatalog(flavour);
+  if (state.nameIndex) {
+    return state.nameIndex;
   }
 
-  cachedNameIndex = new Map();
-  for (const [spellId, spellName] of loadSpellCatalog()) {
-    cachedNameIndex.set(spellName.toLowerCase(), spellId);
+  const nameIndex = new Map<string, number>();
+  for (const [spellId, spellName] of state.catalog) {
+    nameIndex.set(spellName.toLowerCase(), spellId);
   }
 
-  return cachedNameIndex;
+  state.nameIndex = nameIndex;
+  return nameIndex;
 }
 
-function unescapeLuaString(value: string): string {
-  return value.replace(/\\"/g, '"').replace(/\\\\/g, "\\");
-}
+export type { CatalogFlavour, CarriedSpellIds };
 
 export {
+  catalogFlavourForPatch,
   getSpellName,
   getSpellIdByName,
   getCatalogInfo,
   searchSpells,
   classIdToCatalogKey,
   translateSpellTokens,
+  translateSpellTokensCarryingIds,
+  translateSpellTokensKeepingIds,
   resolveSpellIdsInMacrotext,
   formatMacroForGripExport,
   tagMacrotextToSpellIds,

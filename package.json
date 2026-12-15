@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "eslint .",
     "test": "vitest run",
-    "generate:spell-catalog": "node scripts/generate-spell-catalog-json.js"
+    "generate:spell-catalog": "node scripts/generate-spell-catalog-json.js CrossClassSpellCatalog.lua spell-catalog.json && node scripts/generate-spell-catalog-json.js CrossClassSpellCatalogForever.lua spell-catalog-forever.json"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^18.0.1",

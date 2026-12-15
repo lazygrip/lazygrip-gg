@@ -17,16 +17,17 @@ import { fileURLToPath } from 'node:url'
 // tsconfig.json declares the same mapping for the compiler -- this is its
 // runtime counterpart, and the two have to agree.
 //
-// 2026-09-18: `vitest.config.mts` used to sit beside this file and NEVER RAN.
-// Vite loads one config file, and every run in this repo prints
-// `ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1)`, which names
-// the file it loaded; `sitemap.test.ts` also resolves `@/lib/wow-data`, which the
-// `.mts` alone could not do because it declared no alias. So the `.mts` was dead,
-// and it was the copy carrying `include: ["src/**/*.test.ts"]` -- a list that
-// would have EXCLUDED a `.test.tsx` file, which the defaults do discover. A
-// reader trusting the dead config would have concluded a new `.test.tsx` was not
-// being run. It is deleted rather than kept as documentation, and its one live
-// intention is carried below.
+// 2026-09-18: an older `vitest.config.mts` sat beside a `vitest.config.ts` and
+// never ran, because Vite loads one config file and it loaded the `.ts`. That
+// dead copy declared no alias and carried `include: ["src/**/*.test.ts"]`, a
+// list that would have left out a `.test.tsx` file the defaults do discover. It
+// was deleted.
+//
+// 2026-12-14: this file is the `.ts` renamed to `.mts`, with the same settings.
+// The package has no `"type": "module"`, so Vite loaded the `.ts` as CommonJS
+// and every run warned `ESM syntax in a file loaded as CommonJS
+// (vitest.config.ts:1:1)`. A `.mts` file is always ES module code, so the
+// warning is gone, and the same tests run in the same way.
 //
 // `environment: 'node'` restates vitest's own default, and is written out because
 // it is load-bearing rather than incidental: the workshop converter is plain
