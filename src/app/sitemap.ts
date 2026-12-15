@@ -16,6 +16,8 @@ const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
 const AUDIT_UPDATED = new Date('2026-12-08')
 // The two guide pages the December 12 audit changed (Blizzard and addons, WoW: Forever).
 const DEC12_UPDATED = new Date('2026-12-12')
+// The same two guide pages again, from the December 15 audit (v2.4.26 and v2.4.27, the settings rollback).
+const DEC15_UPDATED = new Date('2026-12-15')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -219,13 +221,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: DEC12_UPDATED,
+      lastModified: DEC15_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC12_UPDATED,
+      lastModified: DEC15_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
