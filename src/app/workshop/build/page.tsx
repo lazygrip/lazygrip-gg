@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef, useCallback } from 'react'
+import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -19,6 +19,7 @@ interface BuilderAction {
   id: string
   type: 'action' | 'loop' | 'pause' | 'if' | 'embed'
   macro?: string
+  spellIds?: Record<string, number[]>
   disabled?: boolean
   interval?: number
   name?: string
@@ -352,7 +353,13 @@ function getAutocompleteQuery(text: string, cursorPos: number): AutocompleteQuer
   return null
 }
 
+// The patch of the model being edited, which picks the spell catalog.
+const PatchContext = createContext('')
+
 function useMacroAutocomplete(classId: number) {
+  const patch = useContext(PatchContext)
+  const patchRef = useRef(patch)
+  useEffect(() => { patchRef.current = patch }, [patch])
   const [suggestions, setSuggestions] = useState<Suggestion[]>([])
   const [activeIndex, setActiveIndex] = useState(0)
   const [query, setQuery] = useState<AutocompleteQuery | null>(null)
@@ -375,7 +382,7 @@ function useMacroAutocomplete(classId: number) {
     }
     if (q.mode === 'spell' && q.query.length >= 2) {
       try {
-        const params = new URLSearchParams({ q: q.query, classId: String(classIdRef.current), limit: '12' })
+        const params = new URLSearchParams({ q: q.query, classId: String(classIdRef.current), limit: '12', patch: patchRef.current })
         const res = await fetch(`/api/workshop/spells?${params}`)
         const data = await res.json()
         setSuggestions((data.results || []).map((spell: { id: number; name: string }) => ({ kind: 'spell' as const, label: spell.name, detail: `ID: ${spell.id}`, insert: spell.name, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
@@ -507,6 +514,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   const overLimit = total > 255
   const nearLimit = total > 200
   const [converting, setConverting] = useState(false)
+  const wowPatch = useContext(PatchContext)
 
   async function toggleSpellIds(toIds: boolean) {
     if (!action.macro?.trim()) { onUpdate({ ...action, useSpellIds: toIds }); return }
@@ -515,11 +523,11 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
       const res = await fetch('/api/workshop/convert-spell-texts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: [action.macro] }),
+        body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: [action.macro], spellIds: [action.spellIds], wowPatch }),
       })
       const data = await res.json()
       if (res.ok && data.texts?.[0] !== undefined) {
-        onUpdate({ ...action, macro: data.texts[0], useSpellIds: toIds })
+        onUpdate({ ...action, macro: data.texts[0], spellIds: data.spellIds?.[0] ?? undefined, useSpellIds: toIds })
       } else {
         onUpdate({ ...action, useSpellIds: toIds })
       }
@@ -696,27 +704,32 @@ function BlockList({ actions, onUpdate, onDelete, onMove, onClone, depth = 0, cl
   )
 }
 
-function collectActionMacros(actions: BuilderAction[]): string[] {
-  const macros: string[] = []
+function collectMacroActions(actions: BuilderAction[]): BuilderAction[] {
+  const macros: BuilderAction[] = []
   for (const a of actions) {
-    if (a.type === 'action' && (a.macro || '').trim()) macros.push(a.macro!)
-    if (a.type === 'loop' && a.children) macros.push(...collectActionMacros(a.children))
+    if (a.type === 'action' && (a.macro || '').trim()) macros.push(a)
+    if (a.type === 'loop' && a.children) macros.push(...collectMacroActions(a.children))
     if (a.type === 'if') {
-      if (a.then) macros.push(...collectActionMacros(a.then))
-      if (a.else) macros.push(...collectActionMacros(a.else))
+      if (a.then) macros.push(...collectMacroActions(a.then))
+      if (a.else) macros.push(...collectMacroActions(a.else))
     }
   }
   return macros
 }
 
-function applyConvertedMacros(actions: BuilderAction[], texts: string[], idx: { v: number }): BuilderAction[] {
+type ConvertedMacros = { texts: string[]; spellIds?: (Record<string, number[]> | null)[] }
+
+function applyConvertedMacros(actions: BuilderAction[], data: ConvertedMacros, idx: { v: number }): BuilderAction[] {
   return actions.map(a => {
-    if (a.type === 'action' && (a.macro || '').trim()) return { ...a, macro: texts[idx.v++] }
-    if (a.type === 'loop' && a.children) return { ...a, children: applyConvertedMacros(a.children, texts, idx) }
+    if (a.type === 'action' && (a.macro || '').trim()) {
+      const at = idx.v++
+      return { ...a, macro: data.texts[at], spellIds: data.spellIds?.[at] ?? undefined }
+    }
+    if (a.type === 'loop' && a.children) return { ...a, children: applyConvertedMacros(a.children, data, idx) }
     if (a.type === 'if') {
       const updated = { ...a }
-      if (a.then) updated.then = applyConvertedMacros(a.then, texts, idx)
-      if (a.else) updated.else = applyConvertedMacros(a.else, texts, idx)
+      if (a.then) updated.then = applyConvertedMacros(a.then, data, idx)
+      if (a.else) updated.else = applyConvertedMacros(a.else, data, idx)
       return updated
     }
     return a
@@ -909,6 +922,7 @@ function applyReorderToActions(actions: BuilderAction[], sourceId: string, sourc
 }
 
 function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion; onUpdate: (v: BuilderVersion) => void; classId: number }) {
+  const wowPatch = useContext(PatchContext)
   const keyPressLen = (version.keyPress || '').length + (version.keyRelease || '').length
 
   function updateActions(actions: BuilderAction[]) { onUpdate({ ...version, actions }) }
@@ -972,13 +986,13 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
         <div style={{ borderTop: '0.5px solid var(--border)', paddingTop: 12 }}>
           <div className="wb-actbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
             <AddBlockBar onAdd={addAction} useSpellIds={Boolean(version.useSpellIds)} onToggleSpellIds={async (toIds) => {
-              const texts = collectActionMacros(version.actions)
-              if (!texts.length) { onUpdate({ ...version, useSpellIds: toIds }); return }
+              const nodes = collectMacroActions(version.actions)
+              if (!nodes.length) { onUpdate({ ...version, useSpellIds: toIds }); return }
               try {
-                const res = await fetch('/api/workshop/convert-spell-texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts }) })
+                const res = await fetch('/api/workshop/convert-spell-texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: nodes.map(n => n.macro), spellIds: nodes.map(n => n.spellIds), wowPatch }) })
                 const data = await res.json()
                 if (res.ok && data.texts) {
-                  const updatedActions = applyConvertedMacros(version.actions, data.texts, { v: 0 })
+                  const updatedActions = applyConvertedMacros(version.actions, data, { v: 0 })
                   onUpdate({ ...version, actions: updatedActions, useSpellIds: toIds })
                 } else {
                   onUpdate({ ...version, useSpellIds: toIds })
@@ -1134,6 +1148,7 @@ export default function WorkshopBuildPage() {
   if (loading) return <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><span style={{ color: 'var(--text-muted)', fontSize: 'var(--text-sm)' }}>Loading...</span></div>
 
   return (
+    <PatchContext.Provider value={model.exportMeta.wowPatch || ''}>
     <div className="wb-root" style={{ maxWidth: 1200, margin: '0 auto', padding: '24px 24px' }}>
       <style>{`
         /* Phone layout. The builder is a desktop tool first, but the two-column panels were
@@ -1446,5 +1461,6 @@ export default function WorkshopBuildPage() {
         </div>
       )}
     </div>
+    </PatchContext.Provider>
   )
 }

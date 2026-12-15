@@ -173,6 +173,16 @@ function translateSpellTokens(macroText: unknown, flavour: CatalogFlavour = "ret
   return translateMacroText(macroText, flavour);
 }
 
+// For a text that goes on to an export with no carrier beside it, as in the GSE
+// conversion. A token shows its name, and a bare id shows its name only when the
+// name index gives that same id back, so the export does not swap ids.
+function translateSpellTokensKeepingIds(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
+  const named = String(macroText || "").replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
+    return getSpellName(spellId, flavour) || token;
+  });
+  return resolveSpellIdsInMacrotext(named, flavour);
+}
+
 // The decode view for a text the builder imports. It also gives the ids that a
 // re-export through the name index would change, or undefined when the index
 // gives every one of them.
@@ -264,8 +274,13 @@ function tagMacrotextToSpellIds(text: unknown, options: ExportOptions = {}): str
     .join("\n");
 }
 
-function formatMacroToBareSpellIds(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
-  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true, flavour });
+function formatMacroToBareSpellIds(
+  macroText: unknown,
+  flavour: CatalogFlavour = "retail",
+  spellIds?: unknown
+): string {
+  const carried = carriedIdLookup(spellIds, flavour);
+  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true, flavour, carried });
 }
 
 function resolveSpellIdsInLine(
@@ -720,6 +735,7 @@ export {
   classIdToCatalogKey,
   translateSpellTokens,
   translateSpellTokensCarryingIds,
+  translateSpellTokensKeepingIds,
   resolveSpellIdsInMacrotext,
   formatMacroForGripExport,
   tagMacrotextToSpellIds,

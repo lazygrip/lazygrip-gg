@@ -1,11 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { translateSpellTokens, formatMacroToBareSpellIds } from '@/lib/workshop/index'
+import {
+  catalogFlavourForPatch,
+  formatMacroToBareSpellIds,
+  translateSpellTokensCarryingIds,
+} from '@/lib/workshop/spellCatalog'
 
 export async function POST(req: NextRequest) {
-  let body: { direction?: string; texts?: unknown[] }
+  let body: { direction?: string; texts?: unknown[]; wowPatch?: unknown; spellIds?: unknown }
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 }) }
 
-  const { direction, texts } = body
+  const { direction, texts, wowPatch, spellIds } = body
 
   if (direction !== 'toids' && direction !== 'tonames') {
     return NextResponse.json({ error: 'direction must be toids or tonames.' }, { status: 400 })
@@ -20,11 +24,19 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const converted = texts.map(text => {
+    const flavour = catalogFlavourForPatch(wowPatch)
+    const carried = Array.isArray(spellIds) ? spellIds : []
+    const converted = texts.map((text, index) => {
       const str = String(text ?? '')
-      return direction === 'toids' ? formatMacroToBareSpellIds(str) : translateSpellTokens(str)
+      const ids = carried[index]
+      if (direction === 'toids') return { text: formatMacroToBareSpellIds(str, flavour, ids), spellIds: undefined }
+      // Put the carried ids back first, so names already shown keep theirs.
+      return translateSpellTokensCarryingIds(ids ? formatMacroToBareSpellIds(str, flavour, ids) : str, flavour)
     })
-    return NextResponse.json({ texts: converted })
+    return NextResponse.json({
+      texts: converted.map(item => item.text),
+      spellIds: converted.map(item => item.spellIds ?? null),
+    })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Unable to convert spell text.'
     return NextResponse.json({ error: message }, { status: 422 })
