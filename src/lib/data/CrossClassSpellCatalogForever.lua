@@ -1,5 +1,5 @@
 -- GRIP-EMS: CrossClassSpellCatalogForever
--- Patch: 1.60.1.71346 WoW Forever
+-- Patch: 1.60.1.71427 WoW Forever
 -- (c) 2026 Sataana. All Rights Reserved. See LICENSE.
 -- Not licensed for AI training or for reuse through AI tools. See LICENSE section 3.
 
