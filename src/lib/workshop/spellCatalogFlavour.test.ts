@@ -25,10 +25,11 @@ import { buildGripFromModel } from "./gripBuilder";
 // that they still hold, so a catalog refresh that moves them turns this file red
 // instead of letting it pass while it measures nothing.
 
-// Only in Forever. Sunder Armor has five rank ids there and none in retail; the
-// name index keeps the last id it meets, which is 11597.
-const FOREVER_ONLY_ID = 11597;
-const FOREVER_ONLY_NAME = "Sunder Armor";
+// Only in Forever, with one id there and none in retail. A name with one id is
+// tagged with it on export; a name with several ids stays plain (see
+// plainNameExport.test.ts).
+const FOREVER_ONLY_ID = 130;
+const FOREVER_ONLY_NAME = "Slow Fall";
 // Only in retail.
 const RETAIL_ONLY_ID = 193455;
 const RETAIL_ONLY_NAME = "Cobra Shot";
@@ -97,9 +98,9 @@ describe("a lookup answers from the catalog of the flavour it is given", () => {
   });
 
   it("search reads the asked catalog", () => {
-    const forever = searchSpells({ query: "sunder", flavour: "forever" });
+    const forever = searchSpells({ query: "slow fall", flavour: "forever" });
     expect(forever.map(spell => spell.name)).toContain(FOREVER_ONLY_NAME);
-    expect(searchSpells({ query: "sunder" }).map(spell => spell.name)).not.toContain(FOREVER_ONLY_NAME);
+    expect(searchSpells({ query: "slow fall" }).map(spell => spell.name)).not.toContain(FOREVER_ONLY_NAME);
     // classId 3 is hunter; Cobra Shot is a retail hunter spell.
     expect(searchSpells({ query: "cobra", classId: 3 }).map(spell => spell.id)).toContain(RETAIL_ONLY_ID);
     expect(searchSpells({ query: "cobra", classId: 3, flavour: "forever" }).map(spell => spell.id)).not.toContain(RETAIL_ONLY_ID);

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { POST } from "./route";
-import { formatMacroForGripExport } from "@/lib/workshop/spellCatalog";
-import { translateSpellTokensKeepingIds } from "@/lib/workshop/spellCatalog";
+import { formatMacroForGripExport, getSpellIdByName, translateSpellTokensKeepingIds } from "@/lib/workshop/spellCatalog";
 
 const FOREVER = "1.60.1.71346";
 
@@ -13,8 +12,9 @@ async function convert(body: Record<string, unknown>) {
 describe("convert-spell-texts", () => {
   it("uses the Forever catalog for a Forever patch", async () => {
     const out = await convert({ direction: "toids", texts: ["/cast Holy Light"], wowPatch: FOREVER });
-    const expected = formatMacroForGripExport("/cast Holy Light", "forever").match(/\d+/)![0];
-    expect(out.texts[0]).toBe(`/cast ${expected}`);
+    // The converter's "to ids" direction asks for numbers, so a name that several
+    // ids share still takes the id the name index holds.
+    expect(out.texts[0]).toBe(`/cast ${getSpellIdByName("Holy Light", "forever")}`);
   });
 
   it.each([

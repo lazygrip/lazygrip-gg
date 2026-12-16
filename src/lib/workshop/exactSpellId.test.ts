@@ -10,7 +10,9 @@ import { buildGripFromModel } from "./gripBuilder";
 // for every id the catalog knows, and the builder keeps, for each name it shows,
 // the id that the import gave it. So a sequence imported and exported again
 // with no change carries the same ids as before. A name the user types or
-// changes gets the id from the name index, as it did before.
+// changes gets the id from the name index when only one id has that name, and
+// stays a plain name when several do, so EMS picks the spell for the character
+// (plainNameExport.test.ts covers that rule on its own).
 //
 // The fixtures were measured against the catalogs EMS ships (retail
 // 12.1.7.71423, Forever 1.60.1.71346). The first block checks them, so a catalog
@@ -158,14 +160,25 @@ describe("an unchanged import and export keeps every id", () => {
     expect(version.actions[2].macro).toBe(`/cast {spell:${FIREBALL_RANK_5}}`);
   });
 
-  it("a step whose ids the index already gives carries nothing extra", () => {
+  it("a step carries the id of a shared name even when it is the id the index holds", () => {
     const { model } = importToBuilderModel(retailExport()) as any;
-    expect(model.sequences[0].versions[0].actions[1].spellIds).toBeUndefined();
+    expect(model.sequences[0].versions[0].actions[1].spellIds).toEqual({ [BLACKOUT_KICK.toLowerCase()]: [BLACKOUT_KICK_INDEX] });
     expect(model.sequences[0].versions[0].actions[0].spellIds).toBeDefined();
+  });
+
+  it("a step whose spell has one id carries nothing", () => {
+    const tigerPalm = getSpellIdByName("Tiger Palm") as number;
+    const { model } = importToBuilderModel(encodeEMSExport({
+      name: "One",
+      wowPatch: RETAIL_PATCH,
+      sequence: { versions: [{ keyPress: "", actions: [{ type: "action", macro: `/cast {spell:${tigerPalm}}` }] }] }
+    })) as any;
+    expect(model.sequences[0].versions[0].actions[0].macro).toBe("/cast Tiger Palm");
+    expect(model.sequences[0].versions[0].actions[0].spellIds).toBeUndefined();
   });
 });
 
-describe("a name the user changes or types gets the id the index gives", () => {
+describe("a name the user changes or types: one id is tagged, several stay plain", () => {
   it("a step whose spell the user changes takes the index id of the new spell", () => {
     const { model } = importToBuilderModel(retailExport()) as any;
     const version = model.sequences[0].versions[0];
@@ -180,26 +193,26 @@ describe("a name the user changes or types gets the id the index gives", () => {
     expect(exported.keyPress).toBe(`/cast {spell:${tigerPalm}}`);
   });
 
-  it("a name the user types in a new step takes the index id", () => {
+  it("a name the user types in a new step stays a plain name when two ids share it", () => {
     const { model } = importToBuilderModel(retailExport()) as any;
     model.sequences[0].versions[0].actions.push({ id: "typed", type: "action", macro: `/cast ${BLACKOUT_KICK}` });
     const exported = exportModel(model).sequence.versions[0];
-    expect(exported.actions[5].macro).toBe(`/cast {spell:${BLACKOUT_KICK_INDEX}}`);
+    expect(exported.actions[5].macro).toBe(`/cast ${BLACKOUT_KICK}`);
   });
 
-  it("a Forever name the user types takes the index id of the Forever catalog", () => {
+  it("a Forever name the user types stays a plain name when the ranks share it", () => {
     const { model } = importToBuilderModel(foreverExport()) as any;
     model.sequences[0].versions[0].actions.push({ id: "typed", type: "action", macro: `/cast ${FIREBALL}` });
     const exported = exportModel(model).sequence.versions[0];
-    expect(exported.actions[3].macro).toBe(`/cast {spell:${FIREBALL_INDEX}}`);
+    expect(exported.actions[3].macro).toBe(`/cast ${FIREBALL}`);
   });
 
-  it("a carried id whose catalog name no longer matches the name falls back to the index", () => {
+  it("a carried id whose catalog name no longer matches the name falls back to the plain name", () => {
     const { model } = importToBuilderModel(retailExport()) as any;
     const action = model.sequences[0].versions[0].actions[0];
     action.spellIds = { [BLACKOUT_KICK.toLowerCase()]: [GNAW_DEATH_KNIGHT] };
     const exported = exportModel(model).sequence.versions[0];
-    expect(exported.actions[0].macro).toBe(`/cast {spell:${BLACKOUT_KICK_INDEX}}`);
+    expect(exported.actions[0].macro).toBe(`/cast ${BLACKOUT_KICK}`);
   });
 });
 
@@ -211,11 +224,11 @@ describe("a name that two classes share", () => {
     expect(translateSpellTokens(`/cast {spell:${GNAW_DEATH_KNIGHT}}`)).toBe(`/cast ${GNAW}`);
   });
 
-  it("a typed name takes the index id, as before", () => {
+  it("a typed name stays plain, so EMS picks the class's own spell", () => {
     const { model } = importToBuilderModel(retailExport()) as any;
     model.sequences[0].versions[0].actions.push({ id: "typed", type: "action", macro: `/cast ${GNAW}` });
     const exported = exportModel(model).sequence.versions[0];
-    expect(exported.actions[5].macro).toBe(`/cast {spell:${GNAW_INDEX}}`);
+    expect(exported.actions[5].macro).toBe(`/cast ${GNAW}`);
   });
 
   it("an imported id comes back as the same id, not as the other class's id", () => {

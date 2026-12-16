@@ -167,6 +167,10 @@ type CarriedSpellIds = Record<string, number[]>;
 
 type CollectSpellId = (name: string, spellId: number) => void;
 
+// What the decode leg reports, and a carrier holds, for a name that the text had
+// as a plain name: no id came in for it.
+const NO_SPELL_ID = 0;
+
 // The decode view: every id the catalog knows is shown as its name, a token or a
 // bare id alike. An id the catalog does not know stays as it was written.
 function translateSpellTokens(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
@@ -184,8 +188,10 @@ function translateSpellTokensKeepingIds(macroText: unknown, flavour: CatalogFlav
 }
 
 // The decode view for a text the builder imports. It also gives the ids that a
-// re-export through the name index would change, or undefined when the index
-// gives every one of them.
+// re-export would not give back from the name alone: the ids the name index
+// would change, and every id of a name that more than one id shares, because the
+// export keeps such a name plain unless the import carried an id for it. It is
+// undefined when there is nothing to carry.
 function translateSpellTokensCarryingIds(
   macroText: unknown,
   flavour: CatalogFlavour = "retail"
@@ -198,8 +204,7 @@ function translateSpellTokensCarryingIds(
 
   const spellIds: CarriedSpellIds = {};
   for (const [key, ids] of Object.entries(seen)) {
-    const indexId = getSpellIdByName(key, flavour);
-    if (ids.some(spellId => spellId !== indexId)) {
+    if (nameHasSeveralIds(key, flavour) && ids.some(spellId => spellId !== NO_SPELL_ID)) {
       spellIds[key] = ids;
     }
   }
@@ -247,7 +252,8 @@ function carriedIdLookup(spellIds: unknown, flavour: CatalogFlavour): ((name: st
     }
     const position = next.get(key) ?? 0;
     next.set(key, position + 1);
-    const spellId = Number(ids[Math.min(position, ids.length - 1)]);
+    // A name past the end of the list was typed after the import: no id for it.
+    const spellId = Number(ids[position]);
     return getSpellName(spellId, flavour)?.toLowerCase() === key ? spellId : null;
   };
 }
@@ -464,17 +470,25 @@ function formatSpellReference(
   }
 
   if (tagForExport) {
-    const spellId = carried?.(value) || getSpellIdByName(value, flavour);
+    // An id carried for the name from an import stays. A name someone typed that
+    // more than one id shares stays a plain name on the GRIP export, because a
+    // {spell:N} tag pins that exact spell and a plain name lets EMS pick for the
+    // character (by class first, then by the ranks it knows). The bare-id leg is
+    // the converter's "to ids" direction, which asks for numbers, so it pins.
+    const carriedId = carried?.(value);
+    if (!carriedId && !bareIds && nameHasSeveralIds(value, flavour)) {
+      return value;
+    }
+    const spellId = carriedId || getSpellIdByName(value, flavour);
     if (spellId) {
       return bareIds ? String(spellId) : `{spell:${spellId}}`;
     }
   }
 
-  // A name the import already showed is carried too, so the ids after it in the
-  // same text keep their order.
-  const typedId = collect ? getSpellIdByName(value, flavour) : null;
-  if (collect && typedId) {
-    collect(value, typedId);
+  // A name the text already showed is reported too, as 0, so the ids after it in
+  // the same text keep their order and the name itself stays plain on export.
+  if (collect && getSpellIdByName(value, flavour)) {
+    collect(value, NO_SPELL_ID);
   }
 
   return value;
@@ -722,6 +736,33 @@ function loadNameIndex(flavour: CatalogFlavour): Map<string, number> {
 
   state.nameIndex = nameIndex;
   return nameIndex;
+}
+
+// The lowercased names that more than one id of one catalog shares. Built once
+// per catalog, like the name index.
+const ambiguousNameSets = new Map<CatalogFlavour, Set<string>>();
+
+function nameHasSeveralIds(spellName: unknown, flavour: CatalogFlavour): boolean {
+  const name = String(spellName || "").trim().toLowerCase();
+  if (!name) {
+    return false;
+  }
+
+  let ambiguous = ambiguousNameSets.get(flavour);
+  if (!ambiguous) {
+    const seen = new Set<string>();
+    ambiguous = new Set<string>();
+    for (const spellName of loadSpellCatalog(flavour).catalog.values()) {
+      const key = spellName.toLowerCase();
+      if (seen.has(key)) {
+        ambiguous.add(key);
+      }
+      seen.add(key);
+    }
+    ambiguousNameSets.set(flavour, ambiguous);
+  }
+
+  return ambiguous.has(name);
 }
 
 export type { CatalogFlavour, CarriedSpellIds };
