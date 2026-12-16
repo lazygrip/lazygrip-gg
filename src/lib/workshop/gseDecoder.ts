@@ -426,9 +426,10 @@ function extractBlockText(block: LooseRecord): string {
   }
 
   if (block.spell) {
+    // Left as it came: both callers translate the /cast line this builds, where
+    // an id of a name that several ids carry stays an id.
     const unit = block.unit ? `@${block.unit} ` : "";
-    const spell = translateSpellTokensKeepingIds(String(block.spell));
-    return `/cast ${unit}${spell}`.trim();
+    return `/cast ${unit}${String(block.spell)}`.trim();
   }
 
   if (block.item) {

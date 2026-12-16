@@ -173,12 +173,23 @@ function translateSpellTokens(macroText: unknown, flavour: CatalogFlavour = "ret
 }
 
 // For a text that goes on to an export with no carrier beside it, as in the GSE
-// conversion. A token shows its name, and a bare id shows its name only when the
-// name index gives that same id back, so the export does not swap ids.
+// conversion. On a line the export tags, a token or a bare id shows its name
+// only when exactly one id carries the name, so the export gives that id back.
+// An id of a name that several ids carry stays a {spell:NNN} token, which the
+// export keeps, because the export keeps such a name plain. On any other line,
+// such as #showtooltip, a known token shows its name: the export leaves that
+// line alone, and GRIP-EMS does not turn a token into a name there.
 function translateSpellTokensKeepingIds(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
-  const named = String(macroText || "").replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
-    return getSpellName(spellId, flavour) || token;
-  });
+  const named = String(macroText || "")
+    .split(/\r?\n/)
+    .map(line => line.replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
+      const name = getSpellName(spellId, flavour);
+      if (!name) {
+        return token;
+      }
+      return isTaggedLine(line) && nameHasSeveralIds(name, flavour) ? token : name;
+    }))
+    .join("\n");
   return resolveSpellIdsInMacrotext(named, flavour);
 }
 
@@ -302,15 +313,18 @@ function resolveSpellIdsInLine(
   return line;
 }
 
-function tagSpellIdsInLine(line: string, options: ExportOptions = {}) {
+// The lines the export leg tags: /cast, /use and /castsequence. On any other
+// line it leaves a name as a name and a token as a token.
+function isTaggedLine(line: string): boolean {
   const lower = line.toLowerCase();
+  return lower.startsWith("/cast ") || lower.startsWith("/use ") || lower.startsWith("/castsequence");
+}
 
-  if ((lower.startsWith("/cast ") || lower.startsWith("/use ")) && !lower.startsWith("/castsequence")) {
-    return resolveCastLine(line, { tagForExport: true, ...options });
-  }
-
-  if (lower.startsWith("/castsequence")) {
-    return resolveCastSequenceLine(line, { tagForExport: true, ...options });
+function tagSpellIdsInLine(line: string, options: ExportOptions = {}) {
+  if (isTaggedLine(line)) {
+    return line.toLowerCase().startsWith("/castsequence")
+      ? resolveCastSequenceLine(line, { tagForExport: true, ...options })
+      : resolveCastLine(line, { tagForExport: true, ...options });
   }
 
   return line.replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
@@ -496,10 +510,11 @@ function formatSpellReference(
 // A builder import also reports each name it shows, so the builder can carry the
 // id beside the text and give it back on export.
 //
-// The text converter has no such carrier: its export leg sees only the string
-// and asks the name index, which maps one lowercased name to one id. So there a
-// name replaces an id only when the index answers with that same id, and any
-// other id stays a {spell:NNN} token, which the export leg keeps as it is.
+// The text converter has no such carrier: its export leg sees only the string,
+// gives a name the one id that carries it, and keeps a name that several ids
+// carry plain. So there a name replaces an id only when exactly one id carries
+// the name, and any other id stays a {spell:NNN} token, which the export leg
+// keeps as it is.
 //
 // An id the catalog does not know falls back to what the caller had, so it still
 // shows as the bare number the user typed and does not become a token.
@@ -514,7 +529,7 @@ function readableSpellReference(
   if (!resolvedName) {
     return fallback;
   }
-  if (nameEveryId || getSpellIdByName(resolvedName, flavour) === numericId) {
+  if (nameEveryId || !nameHasSeveralIds(resolvedName, flavour)) {
     collect?.(resolvedName, numericId);
     return resolvedName;
   }
