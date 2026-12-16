@@ -10,6 +10,7 @@ import AuthForm from '@/components/auth/AuthForm'
 import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
 import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
+import { patchForSequence } from '@/lib/workshop/patchForSequence'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -71,6 +72,8 @@ interface BuilderSequence {
   classId: number
   specId: number | null
   defaultVersion: number
+  // The sequence's own patch, kept by an import when a collection mixes clients.
+  wowPatch?: string
   versions: BuilderVersion[]
 }
 
@@ -360,7 +363,9 @@ function isForeverPatch(patch?: string): boolean {
   return Boolean(match && Number(match[1]) >= 60)
 }
 
-// The patch of the model being edited, which picks the spell catalog.
+// The patch that picks the spell catalog: the model's for the whole page, and
+// around the active sequence's VersionPanel that sequence's own patch, else the
+// model's (patchForSequence).
 const PatchContext = createContext('')
 
 function useMacroAutocomplete(classId: number) {
@@ -1446,7 +1451,9 @@ export default function WorkshopBuildPage() {
 
         {activeVer && (
           <div style={{ border: '0.5px solid var(--accent)', borderRadius: '0 var(--radius-md) var(--radius-md) var(--radius-md)', padding: '14px' }}>
-            <VersionPanel version={activeVer} onUpdate={updateVer} classId={activeSeq.classId} />
+            <PatchContext.Provider value={patchForSequence(activeSeq, model.exportMeta.wowPatch)}>
+              <VersionPanel version={activeVer} onUpdate={updateVer} classId={activeSeq.classId} />
+            </PatchContext.Provider>
           </div>
         )}
       </div>

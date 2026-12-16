@@ -42,6 +42,8 @@ export async function POST(req: NextRequest) {
     classId: seq.classId,
     specId: seq.specId,
     defaultVersion: seq.defaultVersion,
+    // A sequence's own patch, set when a collection mixes clients, picks its catalog.
+    ...(seq.wowPatch ? { wowPatch: seq.wowPatch } : {}),
     versions: Array.isArray(seq.versions) ? seq.versions.map((v: any) => ({
       id: v.id,
       name: v.name,
