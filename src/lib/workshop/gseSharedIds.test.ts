@@ -37,11 +37,14 @@ const FIXTURES: Fixture[] = [
 
 // A GSE sequence whose one action is a spell block, converted to a GRIP-EMS
 // export, as the import page does. It gives the macro text of that action.
-function gseSpellBlockExport(spell: string): string {
+// A sequence saved on WoW Forever carries a Forever TOC, which makes the GSE
+// conversion read it with the Forever catalog. One with no TOC reads as retail.
+function gseSpellBlockExport(spell: string, flavour: CatalogFlavour = "retail"): string {
+  const toc = flavour === "forever" ? { TOC: 16001 } : {};
   const code = encodeGSEExport({
     Sequences: {
       Block: {
-        MetaData: { Name: "Block", ClassID: 10, SpecID: 268, Default: 1 },
+        MetaData: { Name: "Block", ClassID: 10, SpecID: 268, Default: 1, ...toc },
         Versions: { "1": { Actions: [{ Type: "Action", spell }], StepFunction: "Sequential" } }
       }
     }
@@ -94,22 +97,26 @@ describe.each(FIXTURES)("$flavour: GSE conversion of a shared spell name", fixtu
   });
 });
 
-// The GSE conversion reads every text with the retail catalog, so a spell
-// block is checked for retail only.
-describe("GSE spell block", () => {
+// A GSE sequence is read with the retail catalog unless its TOC says it was
+// saved on WoW Forever, so the Forever spell blocks carry a Forever TOC.
+describe.each(FIXTURES)("$flavour: GSE spell block", fixture => {
+  const { flavour, shared, sharedOther, sharedIndex, single } = fixture;
+
   it("a spell block with a shared id, as a token or as a bare id, exports that id", () => {
-    for (const spellId of [100784, 205523]) {
-      expect(getSpellName(spellId)).toBe("Blackout Kick");
+    for (const spellId of [sharedOther, sharedIndex]) {
+      expect(getSpellName(spellId, flavour)).toBe(shared);
       for (const spell of [`{spell:${spellId}}`, String(spellId)]) {
-        expect(gseSpellBlockExport(spell)).toBe(JSON.stringify([{ type: "action", macro: `/cast {spell:${spellId}}` }]));
+        expect(gseSpellBlockExport(spell, flavour))
+          .toBe(JSON.stringify([{ type: "action", macro: `/cast {spell:${spellId}}` }]));
       }
     }
   });
 
   it("a spell block with a one-id spell exports that id", () => {
-    const tigerPalm = getSpellIdByName("Tiger Palm") as number;
-    for (const spell of [`{spell:${tigerPalm}}`, String(tigerPalm)]) {
-      expect(gseSpellBlockExport(spell)).toBe(JSON.stringify([{ type: "action", macro: `/cast {spell:${tigerPalm}}` }]));
+    const singleId = getSpellIdByName(single, flavour) as number;
+    for (const spell of [`{spell:${singleId}}`, String(singleId)]) {
+      expect(gseSpellBlockExport(spell, flavour))
+        .toBe(JSON.stringify([{ type: "action", macro: `/cast {spell:${singleId}}` }]));
     }
   });
 });

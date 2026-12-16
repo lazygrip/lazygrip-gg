@@ -1,7 +1,8 @@
 import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION } from "./emsEncoder";
 import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
-import { formatMacroForGripExport } from "./spellCatalog";
+import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
+import type { CatalogFlavour } from "./spellCatalog";
 import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
@@ -48,14 +49,26 @@ function convertDecodedGseToGripExport(decoded: DecodeResult): ConvertResult {
   };
 }
 
+// A sequence read from a GSE export saved on WoW Forever carries the Forever patch
+// its TOC gave (see readForeverPatch in gseDecoder.ts). Its export names the patch
+// on the envelope, the field a GRIP import reads to pick the Forever catalog.
 function buildSinglePayload(sequence: LooseRecord, meta: LooseRecord, warnings: string[]): LooseRecord {
   return {
     format: "GRIP-EMS",
     version: GRIP_FORMAT_VERSION,
     locale: "enUS",
+    ...(sequence.wowPatch ? { wowPatch: sequence.wowPatch } : {}),
     name: sequence.name,
     sequence: buildSequencePayload(sequence, meta, warnings)
   };
+}
+
+// A collection envelope has room for one patch. It gets the Forever patch only when
+// every sequence in it was read as Forever with that same patch; any other mix gets
+// none, so the GRIP import reads the collection as retail.
+function sharedForeverPatch(sequences: LooseRecord[]): string {
+  const patch = String(sequences[0]?.wowPatch || "");
+  return patch && sequences.every(sequence => sequence.wowPatch === patch) ? patch : "";
 }
 
 function buildCollectionPayload(sequences: LooseRecord[], meta: LooseRecord, warnings: string[]): LooseRecord {
@@ -67,6 +80,10 @@ function buildCollectionPayload(sequences: LooseRecord[], meta: LooseRecord, war
     locale: "enUS",
     sequences: {}
   };
+  const wowPatch = sharedForeverPatch(sequences);
+  if (wowPatch) {
+    payload.wowPatch = wowPatch;
+  }
 
   if (exportMeta.collectionName || exportMeta.author || exportMeta.description || exportMeta.helplink || exportMeta.helpUrl) {
     const collectionMeta: LooseRecord = {
@@ -103,8 +120,11 @@ function buildCollectionPayload(sequences: LooseRecord[], meta: LooseRecord, war
 function buildSequencePayload(sequence: LooseRecord, meta: LooseRecord, warnings: string[], sequenceName: string = sequence.name): LooseRecord {
   const exportMeta = meta.exportMeta || {};
   const sequenceMeta = (sequence.metaData || {}) as LooseRecord;
+  // Each sequence is exported with the catalog of its own patch, so a collection
+  // that mixes Forever and retail sequences writes each one's ids correctly.
+  const flavour = catalogFlavourForPatch(sequence.wowPatch);
   const versions = (sequence.versions || []).map((version: LooseRecord, index: number) =>
-    buildVersionPayload(version, warnings, `${sequenceName} · ${version.name || `Version ${index + 1}`}`)
+    buildVersionPayload(version, warnings, `${sequenceName} · ${version.name || `Version ${index + 1}`}`, flavour)
   ).filter(Boolean);
 
   if (!versions.length) {
@@ -146,7 +166,12 @@ function buildSequencePayload(sequence: LooseRecord, meta: LooseRecord, warnings
   return payload;
 }
 
-function buildVersionPayload(version: LooseRecord, warnings: string[], label: string): LooseRecord | null {
+function buildVersionPayload(
+  version: LooseRecord,
+  warnings: string[],
+  label: string,
+  flavour: CatalogFlavour = "retail"
+): LooseRecord | null {
   const extracted = extractKeyPressFromVersion((version as LooseRecord).blocks || []) as {
     blocks: LooseRecord[];
     keyPress?: string;
@@ -160,7 +185,8 @@ function buildVersionPayload(version: LooseRecord, warnings: string[], label: st
     versionForMapping.blocks,
     warnings,
     label,
-    versionForMapping
+    versionForMapping,
+    flavour
   );
 
   if (!actions.length) {
@@ -187,25 +213,31 @@ function buildVersionPayload(version: LooseRecord, warnings: string[], label: st
   };
 }
 
-function mapBlocksToActions(blocks: LooseRecord[], warnings: string[], label: string, version: LooseRecord = {}) {
+function mapBlocksToActions(
+  blocks: LooseRecord[],
+  warnings: string[],
+  label: string,
+  version: LooseRecord = {},
+  flavour: CatalogFlavour = "retail"
+) {
   let start = 0;
   let end = blocks.length - 1;
-  let keyPress = formatMacroForGripExport(version.keyPress || "");
-  let keyRelease = formatMacroForGripExport(version.keyRelease || "");
+  let keyPress = formatMacroForGripExport(version.keyPress || "", flavour);
+  let keyRelease = formatMacroForGripExport(version.keyRelease || "", flavour);
 
   if (blocks[0]?.kind === "Repeat" && blocks[0].text) {
-    keyPress = mergeKeyPress(keyPress, formatMacroForGripExport(blocks[0].text));
+    keyPress = mergeKeyPress(keyPress, formatMacroForGripExport(blocks[0].text, flavour));
     start = 1;
   }
 
   if (end >= start && blocks[end]?.kind === "Repeat" && blocks[end].text) {
-    keyRelease = mergeKeyPress(keyRelease, formatMacroForGripExport(blocks[end].text));
+    keyRelease = mergeKeyPress(keyRelease, formatMacroForGripExport(blocks[end].text, flavour));
     end -= 1;
   }
 
   const actions: LooseRecord[] = [];
   for (let index = start; index <= end; index += 1) {
-    const node = mapBlockToAction(blocks[index], warnings, label);
+    const node = mapBlockToAction(blocks[index], warnings, label, flavour);
     if (node) {
       actions.push(node);
     }
@@ -214,14 +246,19 @@ function mapBlocksToActions(blocks: LooseRecord[], warnings: string[], label: st
   return { actions, keyPress, keyRelease };
 }
 
-function mapBlockToAction(block: LooseRecord | null | undefined, warnings: string[], label: string): LooseRecord | null {
+function mapBlockToAction(
+  block: LooseRecord | null | undefined,
+  warnings: string[],
+  label: string,
+  flavour: CatalogFlavour = "retail"
+): LooseRecord | null {
   if (!block) {
     return null;
   }
 
   switch (block.kind) {
     case "Action":
-      return block.text ? { type: "action", macro: formatMacroForGripExport(block.text) } : null;
+      return block.text ? { type: "action", macro: formatMacroForGripExport(block.text, flavour) } : null;
 
     case "Repeat":
       if (!block.text) {
@@ -229,13 +266,13 @@ function mapBlockToAction(block: LooseRecord | null | undefined, warnings: strin
       }
       return {
         type: "action",
-        macro: formatMacroForGripExport(block.text),
+        macro: formatMacroForGripExport(block.text, flavour),
         interval: clampInterval(block.interval)
       };
 
     case "Loop": {
       const children = (block.children || [])
-        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label))
+        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label, flavour))
         .filter(Boolean);
 
       if (!children.length) {
@@ -256,7 +293,7 @@ function mapBlockToAction(block: LooseRecord | null | undefined, warnings: strin
 
     case "If": {
       const children = (block.children || [])
-        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label))
+        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label, flavour))
         .filter(Boolean);
 
       if (!children.length) {
