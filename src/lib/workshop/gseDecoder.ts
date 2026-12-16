@@ -9,7 +9,8 @@ import { CborReader } from "./emsDecoder";
 import { encodeCbor } from "./cborEncode";
 import { detectExportFormat, FORMAT_ERRORS } from "./serialization";
 import type { DecodeResult } from "./types";
-import { translateSpellTokensKeepingIds } from "./spellCatalog";
+import { catalogFlavourForPatch, translateSpellTokensKeepingIds } from "./spellCatalog";
+import type { CatalogFlavour } from "./spellCatalog";
 
 type LooseRecord = Record<string, any>;
 
@@ -243,7 +244,8 @@ function normalizeSequence(name: string, sequence: unknown): LooseRecord {
   const record = normalizeRecord(sequence);
   const metaData = normalizeRecord(record.MetaData || record.metaData || {});
   const profile = readClassInfo(metaData);
-  const versions = normalizeVersions(record);
+  const wowPatch = readForeverPatch(metaData);
+  const versions = normalizeVersions(record, catalogFlavourForPatch(wowPatch));
   const defaultVersion = readDefaultVersion(record, versions.length);
 
   if (!versions.length) {
@@ -259,34 +261,50 @@ function normalizeSequence(name: string, sequence: unknown): LooseRecord {
     specId: profile.specId,
     defaultVersion,
     metaData,
+    ...(wowPatch ? { wowPatch } : {}),
     versions,
     steps: versions[defaultVersion - 1]?.steps || versions[0]?.steps || []
   };
 }
 
-function normalizeVersions(sequence: unknown): LooseRecord[] {
+// GSE stamps MetaData.TOC with the client's interface version when a sequence is
+// saved in its editor. GSE.TOCFlavour calls a TOC Forever when its major,
+// floor(toc / 10000), is 1 and its minor, floor(toc / 100) % 100, is 60 or more.
+// For such a TOC this gives the patch in the form catalogFlavourForPatch reads,
+// 16001 giving "1.60.1". Any other TOC, or none, gives "", which reads as retail.
+function readForeverPatch(metaData: LooseRecord): string {
+  const toc = Number(metaData.TOC ?? metaData.toc);
+  if (!Number.isFinite(toc) || toc <= 0) {
+    return "";
+  }
+  const major = Math.floor(toc / 10000);
+  const minor = Math.floor(toc / 100) % 100;
+  return major === 1 && minor >= 60 ? `${major}.${minor}.${Math.floor(toc) % 100}` : "";
+}
+
+function normalizeVersions(sequence: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const record = normalizeRecord(sequence);
   const versionEntries = record.Versions || record.Macros || record.versions || record.macros;
 
   let versions: LooseRecord[] = [];
   if (versionEntries) {
     versions = Array.isArray(versionEntries)
-      ? versionEntries.map((version: unknown, index: number) => normalizeVersion(version, index + 1))
+      ? versionEntries.map((version: unknown, index: number) => normalizeVersion(version, index + 1, flavour))
       : Object.entries(versionEntries)
         .sort(([left], [right]) => Number(left) - Number(right))
-        .map(([, version], index) => normalizeVersion(version, index + 1));
+        .map(([, version], index) => normalizeVersion(version, index + 1, flavour));
   } else if (record.Actions || record.actions) {
-    versions = [normalizeVersion(record, 1)];
+    versions = [normalizeVersion(record, 1, flavour)];
   }
 
   versions = versions.filter((version: LooseRecord) => version.blocks.length > 0);
   return versions;
 }
 
-function normalizeVersion(version: unknown, index: number): LooseRecord {
+function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavour): LooseRecord {
   const record = normalizeRecord(version);
   const actions = record.Actions || record.actions || record;
-  const blocks = normalizeBlocks(actions);
+  const blocks = normalizeBlocks(actions, flavour);
   const flatSteps = flattenBlocks(blocks);
 
   return {
@@ -310,10 +328,10 @@ function normalizeVersion(version: unknown, index: number): LooseRecord {
   };
 }
 
-function normalizeBlocks(container: unknown, depth: number = 0): LooseRecord[] {
+function normalizeBlocks(container: unknown, flavour: CatalogFlavour, depth: number = 0): LooseRecord[] {
   return getChildEntries(container).flatMap((entry: LooseRecord, index: number) => {
     if (typeof entry.value === "string") {
-      const text = translateSpellTokensKeepingIds(entry.value.trim());
+      const text = translateSpellTokensKeepingIds(entry.value.trim(), flavour);
       if (!text) {
         return [];
       }
@@ -327,18 +345,18 @@ function normalizeBlocks(container: unknown, depth: number = 0): LooseRecord[] {
       }];
     }
 
-    return [normalizeBlock(entry.value, index + 1, depth)];
+    return [normalizeBlock(entry.value, index + 1, depth, flavour)];
   });
 }
 
-function normalizeBlock(block: unknown, index: number, depth: number): LooseRecord {
+function normalizeBlock(block: unknown, index: number, depth: number, flavour: CatalogFlavour): LooseRecord {
   if (typeof block === "string") {
     return {
       index,
       kind: "Action",
       depth,
       label: "Action",
-      text: translateSpellTokensKeepingIds(block.trim()),
+      text: translateSpellTokensKeepingIds(block.trim(), flavour),
       children: []
     };
   }
@@ -347,7 +365,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
   const kind = resolveBlockKind(record);
 
   if (kind === "Loop" || kind === "If") {
-    const children = normalizeBlocks(extractNestedContainer(record), depth + 1);
+    const children = normalizeBlocks(extractNestedContainer(record), flavour, depth + 1);
     return {
       index,
       kind,
@@ -362,7 +380,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
   }
 
   if (kind === "Repeat") {
-    const text = translateSpellTokensKeepingIds(extractBlockText(record));
+    const text = translateSpellTokensKeepingIds(extractBlockText(record), flavour);
     return {
       index,
       kind,
@@ -399,7 +417,7 @@ function normalizeBlock(block: unknown, index: number, depth: number): LooseReco
     };
   }
 
-  const text = translateSpellTokensKeepingIds(extractBlockText(record));
+  const text = translateSpellTokensKeepingIds(extractBlockText(record), flavour);
   return {
     index,
     kind: "Action",
@@ -426,9 +444,10 @@ function extractBlockText(block: LooseRecord): string {
   }
 
   if (block.spell) {
+    // Left as it came: both callers translate the /cast line this builds, where
+    // an id of a name that several ids carry stays an id.
     const unit = block.unit ? `@${block.unit} ` : "";
-    const spell = translateSpellTokensKeepingIds(String(block.spell));
-    return `/cast ${unit}${spell}`.trim();
+    return `/cast ${unit}${String(block.spell)}`.trim();
   }
 
   if (block.item) {
