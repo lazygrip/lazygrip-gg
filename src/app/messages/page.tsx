@@ -44,6 +44,9 @@ function Avatar({ person, size }: { person: Pick<Person, 'username' | 'avatar_ur
       fontSize: Math.round(size * 0.42), fontWeight: 600,
     }}>
       {url
+        // Avatars are served from the Supabase storage host, which is not in
+        // next.config.js images.remotePatterns, so next/image would refuse them.
+        // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
         ? <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         : (person.username?.[0]?.toUpperCase() ?? '?')}
     </div>

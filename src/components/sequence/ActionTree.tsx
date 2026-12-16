@@ -17,7 +17,7 @@
 // KIND NAMING, CORRECTED 2026-09-02. The two decoders that produce this tree
 // don't agree on what to call a leaf action node: src/lib/workshop/
 // emsDecoder.ts (native !EMS1!/!GRIP1! format, the one src/app/post/page.tsx
-// and src/app/sequences/[slug]/update/page.tsx actually decode through via
+// and src/app/sequences/[slug]/update/UpdateSequenceClient.tsx actually decode through via
 // /api/decode-grip) emits kind: "Step". src/lib/workshop/gseDecoder.ts
 // (legacy-program !GSE3! conversions) emits kind: "Action" or "Repeat" for
 // the same role. This component originally only matched 'Action' | 'Repeat'

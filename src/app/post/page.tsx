@@ -60,7 +60,7 @@ interface CollectionSequence {
 
 // MOVED TO src/lib/notify-discord.ts ON 2026-08-14, imported at the top of this
 // file. It was defined here, and a second caller arrived:
-// src/app/sequences/[slug]/update/page.tsx publishes a whole new version
+// src/app/sequences/[slug]/update/UpdateSequenceClient.tsx publishes a whole new version
 // through publish_sequence_version and never told Discord about any of them.
 // The module header records how that was found.
 
@@ -283,6 +283,72 @@ function PostForm() {
   // first render instead of one render later.
   const [checkingDrafts, setCheckingDrafts] = useState(!isEditMode && !forceNew)
 
+  // Declared above the draft effect below, which calls it. A function declaration
+  // is hoisted, but an effect that calls one declared after it is what
+  // react-hooks/immutability reports as "accessed before it is declared". The body
+  // is unchanged.
+  function resumeDraft(data: any) {
+    setDraftId(data.id)
+    draftIdRef.current = data.id
+
+    let raw_steps_text = ''
+    if (Array.isArray(data.raw_steps)) {
+      raw_steps_text = data.raw_steps.map((s: SequenceStep) =>
+        typeof s === 'string' ? s : s.text || ''
+      ).join('\n')
+      setDecodedSteps(data.raw_steps)
+      setDecodedActions(Array.isArray(data.actions) ? data.actions : null)
+    }
+
+    setForm({
+      title: data.title === 'Untitled draft' ? '' : (data.title ?? ''),
+      description: data.description ?? '',
+      class_id: String(data.class_id ?? ''),
+      spec_name: data.spec_name ?? '',
+      content_type: data.content_type ?? 'mythic_plus',
+      hero_talent: data.hero_talent ?? '',
+      patch_version: data.patch_version ?? LATEST_PATCH,
+      grip_version: data.grip_version ?? '',
+      wow_build: data.wow_build ?? '',
+      step_function: data.step_function ?? 'Sequential',
+      grip_string: data.grip_string ?? '',
+      raw_steps_text,
+      talent_string: data.talent_string ?? '',
+      warcraftlogs_url: data.warcraftlogs_url ?? '',
+      performance_notes: data.performance_notes ?? '',
+      game_version: isGameVersion(data.game_version) ? data.game_version : 'retail',
+    })
+
+    // Collection draft: restore collectionTitle/collectionSequences the same
+    // way the ?edit= load path does, except checked reflects the actual
+    // stored value rather than being forced to true -- autosave now saves
+    // real checked state (see updateCollectionSequence/select-all/deselect-all),
+    // so resuming a draft has to respect whatever was left checked/unchecked,
+    // not silently re-select everything.
+    if (Array.isArray(data.collection_sequences) && data.collection_sequences.length > 0) {
+      setCollectionTitle(data.title === 'Untitled draft' ? '' : (data.title ?? ''))
+      setCollectionSequences(
+        data.collection_sequences.map((s: any, i: number) => ({
+          index: i,
+          name: s.name,
+          title: s.name,
+          talent_string: s.talent_string ?? '',
+          steps: s.steps ?? [],
+          actions: Array.isArray(s.actions) ? s.actions : null,
+          stepFunction: s.stepFunction ?? 'Sequential',
+          classID: null,
+          specID: null,
+          checked: s.checked ?? true,
+        }))
+      )
+    } else {
+      setCollectionSequences(null)
+      setCollectionTitle('')
+    }
+
+    setPendingDrafts(null)
+  }
+
   // STARTING A NEW SEQUENCE RESETS THIS FORM BY REMOUNTING IT, NOT BY LISTING
   // WHAT TO CLEAR.
   //
@@ -353,69 +419,9 @@ function PostForm() {
     }
 
     checkForDrafts()
-  }, [editId, draftIdParam, forceNew])
-
-  function resumeDraft(data: any) {
-    setDraftId(data.id)
-    draftIdRef.current = data.id
-
-    let raw_steps_text = ''
-    if (Array.isArray(data.raw_steps)) {
-      raw_steps_text = data.raw_steps.map((s: SequenceStep) =>
-        typeof s === 'string' ? s : s.text || ''
-      ).join('\n')
-      setDecodedSteps(data.raw_steps)
-      setDecodedActions(Array.isArray(data.actions) ? data.actions : null)
-    }
-
-    setForm({
-      title: data.title === 'Untitled draft' ? '' : (data.title ?? ''),
-      description: data.description ?? '',
-      class_id: String(data.class_id ?? ''),
-      spec_name: data.spec_name ?? '',
-      content_type: data.content_type ?? 'mythic_plus',
-      hero_talent: data.hero_talent ?? '',
-      patch_version: data.patch_version ?? LATEST_PATCH,
-      grip_version: data.grip_version ?? '',
-      wow_build: data.wow_build ?? '',
-      step_function: data.step_function ?? 'Sequential',
-      grip_string: data.grip_string ?? '',
-      raw_steps_text,
-      talent_string: data.talent_string ?? '',
-      warcraftlogs_url: data.warcraftlogs_url ?? '',
-      performance_notes: data.performance_notes ?? '',
-      game_version: isGameVersion(data.game_version) ? data.game_version : 'retail',
-    })
-
-    // Collection draft: restore collectionTitle/collectionSequences the same
-    // way the ?edit= load path does, except checked reflects the actual
-    // stored value rather than being forced to true -- autosave now saves
-    // real checked state (see updateCollectionSequence/select-all/deselect-all),
-    // so resuming a draft has to respect whatever was left checked/unchecked,
-    // not silently re-select everything.
-    if (Array.isArray(data.collection_sequences) && data.collection_sequences.length > 0) {
-      setCollectionTitle(data.title === 'Untitled draft' ? '' : (data.title ?? ''))
-      setCollectionSequences(
-        data.collection_sequences.map((s: any, i: number) => ({
-          index: i,
-          name: s.name,
-          title: s.name,
-          talent_string: s.talent_string ?? '',
-          steps: s.steps ?? [],
-          actions: Array.isArray(s.actions) ? s.actions : null,
-          stepFunction: s.stepFunction ?? 'Sequential',
-          classID: null,
-          specID: null,
-          checked: s.checked ?? true,
-        }))
-      )
-    } else {
-      setCollectionSequences(null)
-      setCollectionTitle('')
-    }
-
-    setPendingDrafts(null)
-  }
+    // supabase is the browser client singleton, the same object on every render,
+    // so it adds no runs to this effect.
+  }, [editId, draftIdParam, forceNew, supabase])
 
   async function discardDraft(id: string) {
     // Explicit discard only -- never automatic. Deletes a draft row the
@@ -506,7 +512,9 @@ function PostForm() {
     }
 
     loadSequence()
-  }, [editId])
+    // router and supabase keep one identity while the form is mounted (Next's router
+    // instance and the browser client singleton), so editId still drives this effect.
+  }, [editId, router, supabase])
 
   function handleStepsChange(value: string) {
     setField('raw_steps_text', value)
@@ -1622,6 +1630,10 @@ async function runDecode(exportString: string) {
               if (!idToDiscard) return
               if (!window.confirm('Discard this draft? This cannot be undone.')) return
               await discardDraft(idToDiscard)
+              // A full page load, so the form starts empty. A client-side push to /post
+              // keeps PostForm mounted (its key only changes with ?new=), and the
+              // discarded draft would stay in the form.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload clears the discarded draft
               window.location.href = '/post'
             }}
             style={{

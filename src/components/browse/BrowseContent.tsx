@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useEffectEvent, useRef } from 'react'
 import { useSearchParams, useRouter, usePathname } from 'next/navigation'
 import { Search, SlidersHorizontal, X } from 'lucide-react'
 import SequenceCard from '@/components/sequence/SequenceCard'
@@ -8,7 +8,6 @@ import { WOW_CLASSES, CONTENT_TYPES, GAME_VERSIONS, isGameVersion } from '@/lib/
 import { BrowseSequence, SequenceFilters } from '@/types'
 import { createClient } from '@/lib/supabase/client'
 import { BROWSE_PAGE_SIZE, browseFilterKey, buildBrowseQuery } from '@/lib/browse-query'
-import { orderPatchOptions } from '@/lib/patches'
 
 const SORT_OPTIONS = [
   { value: 'recent', label: 'Recent' },
@@ -23,7 +22,9 @@ interface Props {
   initialSequences?: BrowseSequence[]
   initialCount?: number
   initialCurrentPatch?: string | null
-  initialAvailablePatches?: string[]
+  // Required: the server loads it on every request (fetchBrowsePage), and the
+  // client no longer fetches it.
+  initialAvailablePatches: string[]
   initialFilterKey?: string
 }
 
@@ -46,7 +47,8 @@ export default function BrowseContent({
   const [search, setSearch] = useState(searchParams.get('search') || '')
   const [showMobileFilters, setShowMobileFilters] = useState(false)
   const [currentPatch, setCurrentPatch] = useState<string | null>(initialCurrentPatch ?? null)
-  const [availablePatches, setAvailablePatches] = useState<string[]>(initialAvailablePatches ?? [])
+  // State with no setter, so the list stays the one this page load started with.
+  const [availablePatches] = useState<string[]>(initialAvailablePatches)
 
   // The filter key the sequences currently on screen were fetched with. Seeded with the server's
   // key when the server delivered data, undefined when it did not (then the client must fetch).
@@ -121,7 +123,7 @@ export default function BrowseContent({
 
   const filterKey = browseFilterKey(filters)
 
-  // The three fetchers sit ABOVE the effects that call them, which is not a style
+  // The two fetchers sit ABOVE the effects that call them, which is not a style
   // choice. A function declaration is hoisted, so calling one from an effect above
   // it runs correctly, but the effect then closes over whatever the binding is at
   // that lexical point rather than over this render's function -- which is what
@@ -138,28 +140,6 @@ export default function BrowseContent({
         return
       }
       setCurrentPatch(data?.current_patch ?? null)
-    } catch (e) {
-      console.error(e)
-    }
-  }
-
-  async function fetchAvailablePatches() {
-    try {
-      const { data, error } = await supabase
-        .from('sequences')
-        .select('patch_version')
-        .eq('status', 'published')
-        .not('patch_version', 'is', null)
-      if (error || !data) {
-        if (error) console.error('Failed to fetch available patches:', error)
-        return
-      }
-      const values = new Set<string>()
-      for (const row of data as { patch_version: string | null }[]) {
-        const value = (row.patch_version || '').trim()
-        if (value) values.add(value)
-      }
-      setAvailablePatches(orderPatchOptions(values))
     } catch (e) {
       console.error(e)
     }
@@ -187,6 +167,10 @@ export default function BrowseContent({
   // Fetch only when the live filters differ from the filters the DISPLAYED data came from. The
   // previous one-shot fetch-latch ref could not tell "the server already has this" from "the
   // server has something else" after the first render, so it returned early forever.
+  //
+  // filters is a new object on every render, so it cannot be a dependency; filterKey stands for
+  // it. The Effect Event reads this render's filters without making them one.
+  const startFetch = useEffectEvent(() => fetchSequences(filterKey, filters))
   useEffect(() => {
     if (filterKey === displayedKey) {
       // What is on screen already matches the live filters, so any client fetch still in flight
@@ -195,21 +179,19 @@ export default function BrowseContent({
       fetchSeqRef.current++
       return
     }
-    fetchSequences(filterKey, filters)
+    startFetch()
   }, [filterKey, displayedKey])
 
   // Fetch the site-wide current patch once on mount. Not re-fetched per filter change —
   // this value changes rarely (only when admin updates it) so one fetch per page load is enough.
-  useEffect(() => {
+  // An Effect Event, so it reads the mount render's initialCurrentPatch and the effect still
+  // runs once.
+  const loadCurrentPatchOnce = useEffectEvent(() => {
     if (initialCurrentPatch !== undefined) return
     fetchCurrentPatch()
-  }, [])
-
-  // Same one-shot pattern for the list of patches that have at least one published sequence —
-  // it only grows when new sequences post on a new patch, not per filter change.
+  })
   useEffect(() => {
-    if (initialAvailablePatches !== undefined) return
-    fetchAvailablePatches()
+    loadCurrentPatchOnce()
   }, [])
 
   function handleSearch(e: React.FormEvent) {

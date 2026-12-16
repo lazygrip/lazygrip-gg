@@ -35,7 +35,9 @@ export default function NotificationsPage() {
         .eq('is_read', false)
     }
     load()
-  }, [])
+    // router and supabase keep one identity while the page is mounted (Next's
+    // router instance and the browser client singleton), so this still runs once.
+  }, [router, supabase])
 
   async function markAllRead() {
     const { data: { user } } = await supabase.auth.getUser()

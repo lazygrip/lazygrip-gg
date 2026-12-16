@@ -463,6 +463,9 @@ export default async function HomePage() {
 
                         <div className="home-lb-avatar" style={{ background: safeAvatarUrl ? 'transparent' : displayColor }}>
                           {safeAvatarUrl
+                            // Avatars are served from the Supabase storage host, which is not in
+                            // next.config.js images.remotePatterns, so next/image would refuse them.
+                            // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
                             ? <img src={safeAvatarUrl} alt={creator.username} className="home-lb-avatar-img" />
                             : initial
                           }
