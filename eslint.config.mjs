@@ -83,9 +83,8 @@ import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
 //
 // All three rules stay at 'warn', never 'off': every remaining finding prints on
 // every run and in every CI job, and the counts above make drift upward visible.
-// set-state-in-effect goes back to 'error' when it reads 0 with no disable, which
-// is what closes LAZYGRIP-SET-STATE-IN-EFFECT-FIVE-NEED-SERVER-SIDE-DATA-LOADING
-// in hub/Projects/Hub/Backlog.md. Update the counts here when a number moves.
+// set-state-in-effect goes back to 'error' when it reads 0 with no disable.
+// Update the counts here when a number moves.
 const reactCompilerRules = {
   'react-hooks/immutability': 'warn',
   'react-hooks/set-state-in-effect': 'warn',
