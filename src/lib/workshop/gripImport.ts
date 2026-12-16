@@ -621,7 +621,14 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
         String(entry.name || "").trim() === String(sequence.name || "").trim()
       ) || rawSequenceEntries[index];
       const rawSequence = mergeRawSequenceContext(rawEntry?.value, topLevelContextOverrides);
-      return importSequence(sequence, warnings, rawSequence, flavour);
+      // A sequence the decoder read with its own patch is shown with that
+      // patch's catalog, and keeps the patch.
+      const ownPatch = String(sequence.wowPatch || "").trim();
+      const imported = importSequence(sequence, warnings, rawSequence, ownPatch ? catalogFlavourForPatch(ownPatch) : flavour);
+      if (imported && ownPatch) {
+        imported.wowPatch = ownPatch;
+      }
+      return imported;
     });
   const sequences = mappedSequences.filter((sequence): sequence is LooseRecord => sequence !== null);
 
@@ -648,6 +655,13 @@ function importFromDecoded(decoded: LooseRecord, rawPayload: unknown = null): Im
 
   const envelope = meta.envelope || {};
   const builderExportMeta = resolveBuilderExportMeta(decoded, exportMeta, envelope, collectionTalentString);
+  // The model's patch is the default for every sequence, so a sequence keeps
+  // its own patch only where that patch differs from the model's.
+  for (const sequence of sequences) {
+    if (sequence.wowPatch === builderExportMeta.wowPatch) {
+      delete sequence.wowPatch;
+    }
+  }
 
   return {
     model: {
@@ -744,10 +758,11 @@ function enforceSpellNamesDefault(model: LooseRecord, flavour: CatalogFlavour): 
   }
 
   for (const sequence of model.sequences || []) {
+    const sequenceFlavour = sequence.wowPatch ? catalogFlavourForPatch(sequence.wowPatch) : flavour;
     for (const version of sequence.versions || []) {
       delete version.UseSpellIds;
       delete version.useSpellIDs;
-      applySpellDisplay(version, flavour);
+      applySpellDisplay(version, sequenceFlavour);
     }
   }
 }

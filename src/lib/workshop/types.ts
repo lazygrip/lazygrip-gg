@@ -174,6 +174,8 @@ export interface BuilderSequence {
   classId?: number;
   specId?: number | null;
   defaultVersion?: number;
+  /** The sequence's own patch, set only when it differs from exportMeta.wowPatch. It picks the sequence's catalog. */
+  wowPatch?: string;
   versions: BuilderVersion[];
   [key: string]: unknown;
 }

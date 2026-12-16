@@ -358,15 +358,21 @@ function buildVersionPayload(
 }
 
 // The patch the builder model carries picks the catalog its names are tagged
-// with: an imported Forever export keeps its Forever patch, and the build page
-// starts a new collection on the retail patch.
+// with, for every sequence without a patch of its own and for the collection's
+// variables and macros: an imported Forever export keeps its Forever patch, and
+// the build page starts a new collection on the retail patch.
 function modelCatalogFlavour(model: BuilderModel): CatalogFlavour {
   return catalogFlavourForPatch(model.exportMeta?.wowPatch);
 }
 
 function buildSequencePayload(sequence: LooseRecord, model: BuilderModel, warnings: string[], budget: StepBudget): LooseRecord {
   const name = String(sequence.name || "").trim() || "Untitled";
-  const flavour = modelCatalogFlavour(model);
+  // A sequence with its own patch, one that differs from the model's, is
+  // exported with that patch's catalog and names the patch on its entry, so
+  // importing the export again keeps it. Every other sequence uses the model's.
+  const ownPatch = String(sequence.wowPatch || "").trim();
+  const sequencePatch = ownPatch && ownPatch !== String(model.exportMeta?.wowPatch || "").trim() ? ownPatch : "";
+  const flavour = sequencePatch ? catalogFlavourForPatch(sequencePatch) : modelCatalogFlavour(model);
   const versions = (sequence.versions || [])
     .map((version: LooseRecord, index: number) => buildVersionPayload(
       version,
@@ -397,7 +403,8 @@ function buildSequencePayload(sequence: LooseRecord, model: BuilderModel, warnin
       specID: sequence.specId ? Number(sequence.specId) : null,
       defaultVersion,
       versions,
-      ...enrichSequencePayload(sequence, model, versions)
+      ...enrichSequencePayload(sequence, model, versions),
+      ...(sequencePatch ? { wowPatch: sequencePatch } : {})
     } as LooseRecord
   };
 }

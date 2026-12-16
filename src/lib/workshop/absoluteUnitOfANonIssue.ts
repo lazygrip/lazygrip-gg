@@ -64,8 +64,9 @@ function buildSinglePayload(sequence: LooseRecord, meta: LooseRecord, warnings: 
 }
 
 // A collection envelope has room for one patch. It gets the Forever patch only when
-// every sequence in it was read as Forever with that same patch; any other mix gets
-// none, so the GRIP import reads the collection as retail.
+// every sequence in it was read as Forever with that same patch. Any other mix gets
+// none on the envelope, and each sequence that has a patch carries it on its own
+// entry instead (see buildCollectionPayload), which the GRIP import reads first.
 function sharedForeverPatch(sequences: LooseRecord[]): string {
   const patch = String(sequences[0]?.wowPatch || "");
   return patch && sequences.every(sequence => sequence.wowPatch === patch) ? patch : "";
@@ -111,7 +112,11 @@ function buildCollectionPayload(sequences: LooseRecord[], meta: LooseRecord, war
   }
 
   for (const sequence of sequences) {
-    payload.sequences[sequence.name] = buildSequencePayload(sequence, meta, warnings, sequence.name);
+    const entry = buildSequencePayload(sequence, meta, warnings, sequence.name);
+    if (!wowPatch && sequence.wowPatch) {
+      entry.wowPatch = sequence.wowPatch;
+    }
+    payload.sequences[sequence.name] = entry;
   }
 
   return payload;

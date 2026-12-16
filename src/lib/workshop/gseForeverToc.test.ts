@@ -150,7 +150,7 @@ describe("a GSE collection", () => {
     expect(byName.Retail).toEqual([`/cast ${CHAOS_BOLT}`, `/cast ${RETAIL_NAME_OF_99}`]);
   });
 
-  it("exports each sequence with the catalog of its own TOC, and a mixed collection names no patch", () => {
+  it("exports each sequence with the catalog of its own TOC, and a mixed collection names no patch on its envelope", () => {
     const code = gseCode({
       Forever: gseSequence("Forever", [`/cast ${CHAOS_BOLT}`], FOREVER_TOC),
       Retail: gseSequence("Retail", [`/cast ${CHAOS_BOLT}`], RETAIL_TOC)
