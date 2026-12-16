@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, useRef } from 'react'
+import { useEffect, useEffectEvent, useState, useRef } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { Copy, Check, Bookmark, ExternalLink, ChevronDown, ChevronUp, Pencil, Trash2, CornerDownRight, Link2, Link2Off, Wrench } from 'lucide-react'
@@ -175,10 +175,6 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
   // on every post/edit/delete (setComments), and without this the effect
   // would re-run and yank the page back to the linked comment every time,
   // which is not what "arrived via a link" means after the first arrival.
-  // Guards the hash-scroll effect below from firing once. Comments re-render
-  // on every post/edit/delete (setComments), and without this the effect
-  // would re-run and yank the page back to the linked comment every time,
-  // which is not what "arrived via a link" means after the first arrival.
   // Tracks the hash string itself, not just a boolean -- SequencePageClient
   // is keyed by slug (page.tsx: key={params.slug}) so it fully remounts
   // between different sequences, but two different comment links pointing
@@ -333,7 +329,10 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
     )
   }
 
-  useEffect(() => {
+  // An Effect Event, so the effect below still runs once per slug. seeded is a new
+  // object whenever the server re-renders this page, and as a dependency it would
+  // fetch and count the view again.
+  const loadPage = useEffectEvent(() => {
     supabase.auth.getUser().then(({ data }) => setUser(data.user))
     if (seeded) {
       countSeededView(seeded.sequence.id)
@@ -344,11 +343,15 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
       fetchSequence()
     }
     fetchCurrentPatch()
+  })
+  useEffect(() => {
+    loadPage()
   }, [slug])
 
+  const loadTagBreakdown = useEffectEvent((sequenceId: string) => fetchTagBreakdown(sequenceId))
   useEffect(() => {
     if (sequence && user && user.id === sequence.author_id) {
-      fetchTagBreakdown(sequence.id)
+      loadTagBreakdown(sequence.id)
     }
   }, [sequence, user])
 
@@ -1397,6 +1400,10 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                   const str = selectedVersion?.grip_string
                   if (!str) return
                   sessionStorage.setItem('workshop_build_import', str)
+                  // A full page load, which is what the builder was written for: it picks up the
+                  // stashed import when the page loads. A client-side push would be a behaviour
+                  // change, not a lint fix.
+                  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- the builder expects a full page load
                   window.location.assign('/workshop/build')
                 }} style={{
                   display: 'flex', alignItems: 'center', gap: 6,

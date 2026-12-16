@@ -1,5 +1,5 @@
 'use client'
-import { createContext, useContext, useEffect, useState, useRef, useCallback } from 'react'
+import { createContext, useContext, useEffect, useEffectEvent, useState, useRef, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
@@ -1086,7 +1086,10 @@ export default function WorkshopBuildPage() {
     } catch { setWarnings(['Network error. Please try again.']) }
   }
 
-  function scheduleBuild(delay = 450) { if (buildTimer.current) clearTimeout(buildTimer.current); buildTimer.current = setTimeout(buildExport, delay) }
+  // An Effect Event: the effect below calls it, and only a change to model re-runs
+  // that effect, as before. A plain function here would be a new dependency on
+  // every render.
+  const scheduleBuild = useEffectEvent((delay = 450) => { if (buildTimer.current) clearTimeout(buildTimer.current); buildTimer.current = setTimeout(buildExport, delay) })
   useEffect(() => { scheduleBuild() }, [model])
 
   const activeSeq = model.sequences.find(s => s.id === activeSeqId) || model.sequences[0]

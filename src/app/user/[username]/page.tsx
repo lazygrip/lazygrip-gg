@@ -324,6 +324,9 @@ export default async function UserProfilePage(props: Props) {
             boxShadow: '0 0 0 0.5px var(--border)',
           }}>
             {safeAvatarUrl
+              // Avatars are served from the Supabase storage host, which is not in
+              // next.config.js images.remotePatterns, so next/image would refuse them.
+              // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
               ? <img src={safeAvatarUrl} alt={profile.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : initial
             }

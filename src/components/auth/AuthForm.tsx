@@ -9,12 +9,14 @@ import Button from '@/components/ui/Button'
 
 type Mode = 'login' | 'signup' | 'reset' | 'confirm-reset'
 
-// Shown when /auth/callback sends someone here after a refused sign in. Only
-// these two fixed messages are ever displayed, never text from the URL.
-const AUTH_FAILED_MESSAGE = "Sign in didn't finish. Try again, and if it keeps happening, try a different sign in method."
-const AUTH_NO_EMAIL_MESSAGE = "That account didn't share a verified email address with LazyGrip. Verify the email on the account you're signing in with, or sign up with email and password instead."
-
-export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, onSuccess?: (user: any) => void }) {
+// initialError and initialTokenHash come from the page's search params, read on
+// the server by authErrorMessage and recoveryTokenHash in src/lib/auth-params.ts.
+export default function AuthPage({ mode = 'login', onSuccess, initialError = '', initialTokenHash = null }: {
+  mode?: Mode
+  onSuccess?: (user: any) => void
+  initialError?: string
+  initialTokenHash?: string | null
+}) {
   const router = useRouter()
   const supabaseRef = useRef(createClient())
   const supabase = supabaseRef.current
@@ -24,7 +26,7 @@ export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, o
   const [confirmPassword, setConfirmPassword] = useState('')
   const [username, setUsername] = useState('')
   const [loading, setLoading] = useState(false)
-  const [error, setError] = useState('')
+  const [error, setError] = useState(initialError)
   const [success, setSuccess] = useState('')
   const [showResend, setShowResend] = useState(false)
   const [resending, setResending] = useState(false)
@@ -33,15 +35,12 @@ export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, o
   // Set when the page was opened from an email link that carries a one-time
   // token_hash (the cross-device reset flow). The token is only redeemed when the
   // person clicks the button, so a mail scanner that opens the link cannot use it up.
-  const [tokenHash, setTokenHash] = useState<string | null>(null)
+  const [tokenHash, setTokenHash] = useState<string | null>(initialTokenHash)
   const [verifying, setVerifying] = useState(false)
   const isLogin = view === 'login'
-
-  useEffect(() => {
-    const reason = new URLSearchParams(window.location.search).get('auth_error')
-    if (reason === 'no_email') setError(AUTH_NO_EMAIL_MESSAGE)
-    else if (reason) setError(AUTH_FAILED_MESSAGE)
-  }, [])
+  // Read from the prop, not from tokenHash: handleVerifyToken clears tokenHash,
+  // and that must not re-run the effect below and start its sign-out timer.
+  const hasToken = initialTokenHash !== null
 
   useEffect(() => {
     if (view !== 'confirm-reset') return
@@ -54,11 +53,7 @@ export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, o
     // link, so that's the only signal treated as valid. Anything else,
     // sign out defensively and require a new link.
     let resolved = false
-    const params = new URLSearchParams(window.location.search)
-    const th = params.get('token_hash')
-    const hasToken = !!th && params.get('type') === 'recovery'
-    if (hasToken) setTokenHash(th)
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+    const { data: listener } = supabaseRef.current.auth.onAuthStateChange((event) => {
       if (event === 'PASSWORD_RECOVERY') {
         resolved = true
         setSessionReady(true)
@@ -67,7 +62,7 @@ export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, o
 
     const timeout = hasToken ? null : setTimeout(async () => {
       if (resolved) return
-      await supabase.auth.signOut()
+      await supabaseRef.current.auth.signOut()
       setSessionError(true)
     }, 2500)
 
@@ -75,7 +70,10 @@ export default function AuthPage({ mode = 'login', onSuccess }: { mode?: Mode, o
       listener.subscription.unsubscribe()
       if (timeout) clearTimeout(timeout)
     }
-  }, [view])
+    // The client is read through its ref, which is the same object as supabase.
+    // hasToken comes from a prop that does not change while the form is mounted,
+    // so view stays the only value that re-runs this effect.
+  }, [view, hasToken])
 
   async function handleVerifyToken() {
     if (!tokenHash) return

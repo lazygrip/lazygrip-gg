@@ -57,30 +57,6 @@ export default function Header() {
     setMenuOpenFor(null)
   }
 
-  async function loadProfile(userId: string) {
-    if (!supabase) return
-    const { data } = await supabase
-      .from('profiles')
-      .select('username, avatar_url, avatar_color')
-      .eq('id', userId)
-      .single()
-    if (data) {
-      setUsername(data.username)
-      setAvatarUrl(data.avatar_url ?? null)
-      setAvatarColor(data.avatar_color ?? null)
-    }
-  }
-
-  async function loadUnread(userId: string) {
-    if (!supabase) return
-    const { count } = await supabase
-      .from('notifications')
-      .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
-      .eq('is_read', false)
-    setUnreadCount(count ?? 0)
-  }
-
   // Unread private messages, for the speech-bubble icon. An error (the function missing, a network
   // blip) leaves the count where it was: the icon is a convenience and must never break the header.
   const signedInUserId: string | null = user?.id ?? null
@@ -108,6 +84,33 @@ export default function Header() {
 
   useEffect(() => {
     if (!supabase) return
+
+    // Declared inside the effect, which is their only caller, so they are not new
+    // dependencies that would re-run it on every render.
+    async function loadProfile(userId: string) {
+      if (!supabase) return
+      const { data } = await supabase
+        .from('profiles')
+        .select('username, avatar_url, avatar_color')
+        .eq('id', userId)
+        .single()
+      if (data) {
+        setUsername(data.username)
+        setAvatarUrl(data.avatar_url ?? null)
+        setAvatarColor(data.avatar_color ?? null)
+      }
+    }
+
+    async function loadUnread(userId: string) {
+      if (!supabase) return
+      const { count } = await supabase
+        .from('notifications')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', userId)
+        .eq('is_read', false)
+      setUnreadCount(count ?? 0)
+    }
+
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user)
       if (data.user) {
@@ -129,7 +132,9 @@ export default function Header() {
       }
     })
     return () => subscription.unsubscribe()
-  }, [])
+    // In the browser createClient() returns the same cached client on every
+    // render, so this still subscribes once per mount.
+  }, [supabase])
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -145,6 +150,9 @@ export default function Header() {
     setDropdownOpen(false)
     closeMobileMenu()
     await supabase?.auth.signOut()
+    // A full page load on purpose: it drops every piece of client state and cached
+    // page data from the signed-in session, which a client-side push would keep.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- full reload after sign out
     window.location.href = '/'
   }
 
@@ -389,6 +397,9 @@ export default function Header() {
                     }}
                   >
                     {safeAvatarUrl
+                      // Avatars are served from the Supabase storage host, which is not in
+                      // next.config.js images.remotePatterns, so next/image would refuse them.
+                      // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
                       ? <img src={safeAvatarUrl} alt={username ?? 'avatar'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       : initial
                     }

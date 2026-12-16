@@ -28,26 +28,21 @@ interface CatalogState {
   allSpells: SpellEntry[];
 }
 
-// NOTE: __dirname is unreliable inside Next.js's bundled server output (the
-// bundle path at runtime does not match the source file's location on disk).
-// This repo keeps its spell catalog data at src/lib/data/, resolved from
-// process.cwd() (the project root at build/runtime), which is stable in both
-// local dev and Vercel's serverless functions.
-function resolveDataDir(): string {
-  const candidates = [
-    path.join(process.cwd(), "src", "lib", "data"),
-    path.join(process.cwd(), "data"),
-    path.join(__dirname, "..", "data")
-  ];
-  for (const candidate of candidates) {
-    if (fs.existsSync(path.join(candidate, "spell-catalog.json"))) {
-      return candidate;
-    }
-  }
-  return candidates[0];
-}
-
-const DATA_DIR = resolveDataDir();
+// The bundled catalogs live in src/lib/data, resolved from process.cwd(), which
+// is the project root in local dev, in npm test and in Vercel's functions.
+//
+// The path is one fixed folder on purpose. Turbopack works out at build time
+// which files a route reads and copies only those into the function. It can
+// follow this path, so it copies src/lib/data. Until 2026-12-16 the folder was
+// picked at run time from three candidates, which Turbopack could not follow,
+// so it traced the whole project into every route that reads a catalog (330
+// project files each) and printed four warnings. The two fallbacks were never
+// the folder in use. process.cwd()/data does not exist in this repo, and
+// __dirname/../data compiles to /ROOT/src/lib/workshop/../data in the bundle,
+// which does not exist in a deployed function. Outside the bundle it named this
+// same folder, so it was only reached when a test ran with its working
+// directory outside the project root.
+const DATA_DIR = path.join(process.cwd(), "src", "lib", "data");
 
 // One set of caches per flavour, filled on first use.
 const catalogStates = new Map<CatalogFlavour, CatalogState>();
@@ -493,7 +488,7 @@ function formatSpellReference(
 // other id stays a {spell:NNN} token, which the export leg keeps as it is.
 //
 // An id the catalog does not know falls back to what the caller had, so it still
-// shows as the bare number the user typed rather than becoming a token.
+// shows as the bare number the user typed and does not become a token.
 function readableSpellReference(
   numericId: number,
   fallback: string,
@@ -653,10 +648,15 @@ function getCatalogCandidates(flavour: CatalogFlavour): Array<{ label: string; p
     });
   }
 
+  // GRIP_EMS_ADDON_DIR names an addon checkout outside this project, so there is
+  // nothing here for the build to copy into the function. Without the ignore
+  // comment Turbopack turns this path into a pattern around "Data" and copies
+  // any project file whose path contains that word into every route that reads
+  // a catalog (measured 2026-12-16 with a test file named spellCatalogDataDir).
   if (process.env.GRIP_EMS_ADDON_DIR) {
     candidates.push({
       label: "GRIP_EMS_ADDON_DIR catalog",
-      path: path.join(path.resolve(process.env.GRIP_EMS_ADDON_DIR), "Data", files.lua),
+      path: path.join(/*turbopackIgnore: true*/ path.resolve(process.env.GRIP_EMS_ADDON_DIR), "Data", files.lua),
       loader: loadLuaCatalogFile
     });
   }
