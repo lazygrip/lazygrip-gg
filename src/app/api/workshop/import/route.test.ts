@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 import { decodeEMSPayload, encodeEMSExport } from "@/lib/workshop/emsEncoder";
+import { encodeGSEExport } from "@/lib/workshop/gseDecoder";
 
 // authorLock.ts refuses to load without its signing secret, so the secret is set
 // before the routes are imported. This is a test value, not the site's secret.
@@ -86,5 +87,38 @@ describe("the site round trip keeps each spell id", () => {
     const payload = decodeEMSPayload((await built.json()).export) as any;
     expect(payload.Macros.Mine.category).toBe("p");
     expect(payload.variables.Ready.events).toBe("PLAYER_TARGET_CHANGED");
+  });
+});
+
+// A GSE collection can mix a sequence saved on WoW Forever (TOC 16001) with one
+// saved on retail (TOC 120100). The Forever one carries its own patch through the
+// builder model, so the build page and the build route read it with the Forever
+// catalog. Chaos Bolt is 403629 in Forever and 116858 in retail.
+describe("the site round trip keeps a sequence's own patch", () => {
+  function gseSequence(name: string, toc: number): Record<string, unknown> {
+    return {
+      MetaData: { Name: name, ClassID: 9, SpecID: 267, Default: 1, TOC: toc },
+      Versions: { "1": { Actions: ["/cast Chaos Bolt"], StepFunction: "Sequential" } }
+    };
+  }
+
+  it("a mixed GSE collection keeps the Forever patch on its sequence and each sequence's own ids", async () => {
+    const code = encodeGSEExport({ Sequences: { Forever: gseSequence("Forever", 16001), Retail: gseSequence("Retail", 120100) } });
+
+    const imported = await importRoute(post("http://localhost/api/workshop/import", { code }));
+    expect(imported.status).toBe(200);
+    const { model } = await imported.json();
+    const forever = model.sequences.find((sequence: any) => sequence.name === "Forever");
+    const retail = model.sequences.find((sequence: any) => sequence.name === "Retail");
+    expect(forever.wowPatch).toBe("1.60.1");
+    expect("wowPatch" in retail).toBe(false);
+
+    const built = await buildRoute(post("http://localhost/api/workshop/build", model));
+    expect(built.status).toBe(200);
+    const payload = decodeEMSPayload((await built.json()).export) as any;
+    expect(payload.sequences.Forever.versions[0].actions[0].macro).toBe("/cast {spell:403629}");
+    expect(payload.sequences.Forever.wowPatch).toBe("1.60.1");
+    expect(payload.sequences.Retail.versions[0].actions[0].macro).toBe("/cast {spell:116858}");
+    expect(payload.sequences.Retail.wowPatch).toBeUndefined();
   });
 });

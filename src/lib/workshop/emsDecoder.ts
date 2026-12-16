@@ -203,9 +203,13 @@ function normalizeSequences(decoded: unknown, flavour: CatalogFlavour = "retail"
 
   return entries.map((entry: LooseRecord, index: number) => {
     const sequence = normalizeRecord(entry.value);
-    const versions = normalizeVersions(sequence, flavour);
+    // A collection can mix sequences from different clients, so a sequence entry
+    // may name its own patch, which picks its catalog ahead of the envelope's.
+    const ownPatch = typeof sequence.wowPatch === "string" ? sequence.wowPatch.trim() : "";
+    const sequenceFlavour = ownPatch ? catalogFlavourForPatch(ownPatch) : flavour;
+    const versions = normalizeVersions(sequence, sequenceFlavour);
     const defaultVersion = readDefaultVersion(sequence, versions.length);
-    const fallbackSteps = extractSteps(sequence, versions.map((version: LooseRecord) => version.source), flavour);
+    const fallbackSteps = extractSteps(sequence, versions.map((version: LooseRecord) => version.source), sequenceFlavour);
     const activeVersion = versions[defaultVersion - 1] || versions.find((version: LooseRecord) => version.steps.length > 0);
     const steps = activeVersion ? activeVersion.steps : fallbackSteps;
     const profile = readClassInfo(sequence);
@@ -223,6 +227,7 @@ function normalizeSequences(decoded: unknown, flavour: CatalogFlavour = "retail"
       spec: nestedProfile.spec || enrichment.specName,
       specId: nestedProfile.specId,
       defaultVersion,
+      ...(ownPatch ? { wowPatch: ownPatch } : {}),
       versions,
       steps,
       // Carried through so a converted export still reports where it came from.
