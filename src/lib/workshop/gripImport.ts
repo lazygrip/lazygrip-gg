@@ -14,8 +14,7 @@ import type { BuilderModel, ImportResult } from "./types";
 import {
   catalogFlavourForPatch,
   translateSpellTokens,
-  translateSpellTokensCarryingIds,
-  formatMacroToBareSpellIds
+  translateSpellTokensCarryingIds
 } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
 import { normalizeResetModifiers } from "./gripResetModifiers";
@@ -97,30 +96,24 @@ function normalizeRecord(value: unknown): LooseRecord {
   return value && typeof value === "object" ? value as LooseRecord : {};
 }
 
-function formatMacroForBuilder(macro: unknown, useSpellIds: boolean, flavour: CatalogFlavour): string {
+function formatMacroForBuilder(macro: unknown, flavour: CatalogFlavour): string {
   const text = String(macro || "");
   if (!text.trim()) {
     return "";
   }
-  const translated = translateSpellTokens(text, flavour);
-  return useSpellIds ? formatMacroToBareSpellIds(translated, flavour) : translated;
+  return translateSpellTokens(text, flavour);
 }
 
 // Shows the text in target[textField] by name and keeps, in
-// target[carrierField], the ids its names came from wherever the name index
-// would give another id on export. A later pass over text that already shows
+// target[carrierField], the ids its names came from wherever an export with no
+// carrier would not give the same id back. A later pass over text that already shows
 // names finds nothing new to carry and leaves the carrier as it is.
 function showImportedText(
   target: LooseRecord,
   textField: string,
   carrierField: string,
-  useSpellIds: boolean,
   flavour: CatalogFlavour
 ): void {
-  if (useSpellIds) {
-    target[textField] = formatMacroForBuilder(target[textField], true, flavour);
-    return;
-  }
   const { text, spellIds } = translateSpellTokensCarryingIds(target[textField], flavour);
   target[textField] = text.trim() ? text : "";
   if (spellIds) {
@@ -288,15 +281,15 @@ function mapStepsToBuilder(steps: LooseRecord[] | null | undefined, warnings: st
   return actions;
 }
 
-function applySpellDisplay(version: LooseRecord, useSpellIds: boolean, flavour: CatalogFlavour): void {
-  showImportedText(version, "keyPress", "keyPressSpellIds", useSpellIds, flavour);
-  showImportedText(version, "keyRelease", "keyReleaseSpellIds", useSpellIds, flavour);
-  version.useSpellIds = useSpellIds === true;
+function applySpellDisplay(version: LooseRecord, flavour: CatalogFlavour): void {
+  showImportedText(version, "keyPress", "keyPressSpellIds", flavour);
+  showImportedText(version, "keyRelease", "keyReleaseSpellIds", flavour);
+  version.useSpellIds = false;
 
   function walk(nodes: LooseRecord[] | null | undefined): void {
     for (const node of nodes || []) {
       if (node.type === "action") {
-        showImportedText(node, "macro", "spellIds", useSpellIds, flavour);
+        showImportedText(node, "macro", "spellIds", flavour);
       } else if (node.type === "loop") {
         walk(node.children);
       } else if (node.type === "if") {
@@ -347,7 +340,7 @@ function importVersion(decodedVersion: LooseRecord, warnings: string[], flavour:
     actions
   };
 
-  applySpellDisplay(version, false, flavour);
+  applySpellDisplay(version, flavour);
   return version;
 }
 
@@ -483,7 +476,7 @@ function mapImportedVariableEntry(node: LooseRecord, flavour: CatalogFlavour, fa
     name,
     description,
     type: isText ? "text" : "function",
-    value: isText ? formatMacroForBuilder(value, false, flavour) : "",
+    value: isText ? formatMacroForBuilder(value, flavour) : "",
     function: isText ? "" : (fn || DEFAULT_VARIABLE_FUNCTION),
     events: isText ? "" : parseVariableEvents(node.events || node.Events)
   };
@@ -507,7 +500,7 @@ function mapImportedMacroEntry(node: LooseRecord, flavour: CatalogFlavour, fallb
   const entry: LooseRecord = {
     macro: node.text || node.Text || node.macro || node.Macro || node.body || node.Body || ""
   };
-  showImportedText(entry, "macro", "spellIds", false, flavour);
+  showImportedText(entry, "macro", "spellIds", flavour);
   if (!name || !entry.macro.trim()) {
     return null;
   }
@@ -684,7 +677,7 @@ function importPlainMacro(text: unknown): ImportResult {
     id: newNodeId(),
     type: "action",
     // Bare macro text carries no client version, so it reads as retail.
-    macro: formatMacroForBuilder(line, false, "retail")
+    macro: formatMacroForBuilder(line, "retail")
   }));
 
   return {
@@ -747,14 +740,14 @@ function importPlainMacro(text: unknown): ImportResult {
 
 function enforceSpellNamesDefault(model: LooseRecord, flavour: CatalogFlavour): void {
   for (const macro of model.standaloneMacros || []) {
-    macro.macro = formatMacroForBuilder(macro.macro, false, flavour);
+    macro.macro = formatMacroForBuilder(macro.macro, flavour);
   }
 
   for (const sequence of model.sequences || []) {
     for (const version of sequence.versions || []) {
       delete version.UseSpellIds;
       delete version.useSpellIDs;
-      applySpellDisplay(version, false, flavour);
+      applySpellDisplay(version, flavour);
     }
   }
 }

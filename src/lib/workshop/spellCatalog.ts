@@ -23,6 +23,8 @@ const CATALOG_FILES: Record<CatalogFlavour, { json: string; lua: string }> = {
 interface CatalogState {
   catalog: Map<number, string>;
   nameIndex: Map<string, number> | null;
+  // The lowercased names that more than one catalog id carries.
+  sharedNames: Set<string> | null;
   info: CatalogInfo;
   byClass: Map<string, SpellEntry[]>;
   allSpells: SpellEntry[];
@@ -162,7 +164,8 @@ type ExportOptions = Pick<ReferenceOptions, "bareIds" | "flavour" | "carried">;
 
 // For each lowercased spell name in one macro text, the ids its cast lines held,
 // in the order the export leg meets them. The builder keeps this beside a text
-// it imported, so an unchanged export emits the ids the import had.
+// it imported, so an unchanged export emits the ids the import had. An id of 0
+// marks a place where the import had the plain name, which leaves as the name.
 type CarriedSpellIds = Record<string, number[]>;
 
 type CollectSpellId = (name: string, spellId: number) => void;
@@ -174,18 +177,30 @@ function translateSpellTokens(macroText: unknown, flavour: CatalogFlavour = "ret
 }
 
 // For a text that goes on to an export with no carrier beside it, as in the GSE
-// conversion. A token shows its name, and a bare id shows its name only when the
-// name index gives that same id back, so the export does not swap ids.
+// conversion. On a line the export tags, a token or a bare id shows its name
+// only when it is the one id that carries the name, so the export gives that
+// same id back, and any other id stays a {spell:NNN} token, which the export
+// keeps as it is. On any other line, such as #showtooltip, a token shows its
+// name: the export leaves that line alone, and GRIP-EMS does not translate a
+// token there, so the game would get the raw token.
 function translateSpellTokensKeepingIds(macroText: unknown, flavour: CatalogFlavour = "retail"): string {
-  const named = String(macroText || "").replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
-    return getSpellName(spellId, flavour) || token;
-  });
+  const named = String(macroText || "")
+    .split(/\r?\n/)
+    .map(line => line.replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
+      const name = getSpellName(spellId, flavour);
+      if (!name) {
+        return token;
+      }
+      return !isTaggedLine(line) || exportIdForName(name, flavour) === Number(spellId) ? name : token;
+    }))
+    .join("\n");
   return resolveSpellIdsInMacrotext(named, flavour);
 }
 
 // The decode view for a text the builder imports. It also gives the ids that a
-// re-export through the name index would change, or undefined when the index
-// gives every one of them.
+// re-export with no carrier would change, or undefined when that re-export
+// gives every one of them. A name that more than one id carries leaves as the
+// name, so every id shown for such a name is carried.
 function translateSpellTokensCarryingIds(
   macroText: unknown,
   flavour: CatalogFlavour = "retail"
@@ -198,8 +213,8 @@ function translateSpellTokensCarryingIds(
 
   const spellIds: CarriedSpellIds = {};
   for (const [key, ids] of Object.entries(seen)) {
-    const indexId = getSpellIdByName(key, flavour);
-    if (ids.some(spellId => spellId !== indexId)) {
+    const exportId = exportIdForName(key, flavour) ?? 0;
+    if (ids.some(spellId => spellId !== exportId)) {
       spellIds[key] = ids;
     }
   }
@@ -224,7 +239,7 @@ function translateMacroText(macroText: unknown, flavour: CatalogFlavour, collect
 
 // The export leg. A name with an id carried for it gets that id, in the order the
 // ids were carried, while the catalog still gives the id that name. Any other
-// name gets the id the name index holds.
+// name gets its id when exactly one id carries it, and stays the name otherwise.
 function formatMacroForGripExport(
   macroText: unknown,
   flavour: CatalogFlavour = "retail",
@@ -301,15 +316,18 @@ function resolveSpellIdsInLine(
   return line;
 }
 
-function tagSpellIdsInLine(line: string, options: ExportOptions = {}) {
+// The lines the export leg tags: /cast, /use and /castsequence. On any other
+// line it leaves a name as a name and a token as a token.
+function isTaggedLine(line: string): boolean {
   const lower = line.toLowerCase();
+  return lower.startsWith("/cast ") || lower.startsWith("/use ") || lower.startsWith("/castsequence");
+}
 
-  if ((lower.startsWith("/cast ") || lower.startsWith("/use ")) && !lower.startsWith("/castsequence")) {
-    return resolveCastLine(line, { tagForExport: true, ...options });
-  }
-
-  if (lower.startsWith("/castsequence")) {
-    return resolveCastSequenceLine(line, { tagForExport: true, ...options });
+function tagSpellIdsInLine(line: string, options: ExportOptions = {}) {
+  if (isTaggedLine(line)) {
+    return line.toLowerCase().startsWith("/castsequence")
+      ? resolveCastSequenceLine(line, { tagForExport: true, ...options })
+      : resolveCastLine(line, { tagForExport: true, ...options });
   }
 
   return line.replace(/\{spell:(\d+)\}/gi, (token, spellId) => {
@@ -464,17 +482,17 @@ function formatSpellReference(
   }
 
   if (tagForExport) {
-    const spellId = carried?.(value) || getSpellIdByName(value, flavour);
+    const spellId = carried?.(value) || exportIdForName(value, flavour);
     if (spellId) {
       return bareIds ? String(spellId) : `{spell:${spellId}}`;
     }
   }
 
   // A name the import already showed is carried too, so the ids after it in the
-  // same text keep their order.
-  const typedId = collect ? getSpellIdByName(value, flavour) : null;
-  if (collect && typedId) {
-    collect(value, typedId);
+  // same text keep their order. It is carried as the id it leaves as, or as 0
+  // when more than one id carries the name, so it leaves as the name again.
+  if (collect && getSpellIdByName(value, flavour)) {
+    collect(value, exportIdForName(value, flavour) ?? 0);
   }
 
   return value;
@@ -487,10 +505,10 @@ function formatSpellReference(
 // A builder import also reports each name it shows, so the builder can carry the
 // id beside the text and give it back on export.
 //
-// The text converter has no such carrier: its export leg sees only the string
-// and asks the name index, which maps one lowercased name to one id. So there a
-// name replaces an id only when the index answers with that same id, and any
-// other id stays a {spell:NNN} token, which the export leg keeps as it is.
+// The text converter has no such carrier: its export leg sees only the string,
+// and a name leaves as an id only when exactly one id carries it. So there a
+// name replaces an id only when it is that one id, and any other id stays a
+// {spell:NNN} token, which the export leg keeps as it is.
 //
 // An id the catalog does not know falls back to what the caller had, so it still
 // shows as the bare number the user typed rather than becoming a token.
@@ -505,7 +523,7 @@ function readableSpellReference(
   if (!resolvedName) {
     return fallback;
   }
-  if (nameEveryId || getSpellIdByName(resolvedName, flavour) === numericId) {
+  if (nameEveryId || exportIdForName(resolvedName, flavour) === numericId) {
     collect?.(resolvedName, numericId);
     return resolvedName;
   }
@@ -591,7 +609,7 @@ function loadSpellCatalog(flavour: CatalogFlavour = "retail"): CatalogState {
   }
 
   info.spellCount = catalog.size;
-  const state: CatalogState = { catalog, nameIndex: null, info, ...buildSpellSearchIndexes(catalog, info) };
+  const state: CatalogState = { catalog, nameIndex: null, sharedNames: null, info, ...buildSpellSearchIndexes(catalog, info) };
   catalogStates.set(key, state);
   return state;
 }
@@ -716,12 +734,29 @@ function loadNameIndex(flavour: CatalogFlavour): Map<string, number> {
   }
 
   const nameIndex = new Map<string, number>();
+  const sharedNames = new Set<string>();
   for (const [spellId, spellName] of state.catalog) {
-    nameIndex.set(spellName.toLowerCase(), spellId);
+    const key = spellName.toLowerCase();
+    if (nameIndex.has(key)) {
+      sharedNames.add(key);
+    }
+    nameIndex.set(key, spellId);
   }
 
   state.nameIndex = nameIndex;
+  state.sharedNames = sharedNames;
   return nameIndex;
+}
+
+// The id a typed name leaves the site as: the one id that carries the name.
+// A name that more than one id carries has none, so it leaves as the name and
+// GRIP-EMS picks the id for the character that runs the sequence.
+function exportIdForName(spellName: string, flavour: CatalogFlavour): number | null {
+  const spellId = getSpellIdByName(spellName, flavour);
+  if (!spellId) {
+    return null;
+  }
+  return loadSpellCatalog(flavour).sharedNames?.has(spellName.trim().toLowerCase()) ? null : spellId;
 }
 
 export type { CatalogFlavour, CarriedSpellIds };

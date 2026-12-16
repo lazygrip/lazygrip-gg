@@ -26,7 +26,8 @@ import { buildGripFromModel } from "./gripBuilder";
 // instead of letting it pass while it measures nothing.
 
 // Only in Forever. Sunder Armor has five rank ids there and none in retail; the
-// name index keeps the last id it meets, which is 11597.
+// name index keeps the last id it meets, which is 11597. A typed Sunder Armor
+// therefore exports as the name.
 const FOREVER_ONLY_ID = 11597;
 const FOREVER_ONLY_NAME = "Sunder Armor";
 // Only in retail.
@@ -244,16 +245,17 @@ function builderModel(wowPatch: string | undefined): Record<string, unknown> {
 }
 
 describe("the export leg tags names with the catalog of the sequence's patch", () => {
-  it("a model whose patch is Forever exports Forever ids everywhere", () => {
+  it("a model whose patch is Forever exports Forever ids everywhere a name has one id", () => {
     const result = buildGripFromModel(builderModel(FOREVER_PATCH) as never);
     const payload = decodeEMSPayload(result.export) as any;
     const version = payload.sequence.versions[0];
     expect(payload.wowPatch).toBe(FOREVER_PATCH);
     expect(version.keyPress).toBe(`/cast {spell:${SHARED_NAME_FOREVER_ID}}`);
-    expect(version.actions[0].macro).toBe(`/cast {spell:${FOREVER_ONLY_ID}}`);
+    // Sunder Armor has five rank ids in Forever, so it leaves as the name.
+    expect(version.actions[0].macro).toBe(`/cast ${FOREVER_ONLY_NAME}`);
     expect(version.actions[1].children[0].macro).toBe(`/cast {spell:${SHARED_NAME_FOREVER_ID}}`);
     expect(version.actions[2].children[0][0].macro).toBe(`/cast {spell:${SHARED_NAME_FOREVER_ID}}`);
-    expect(version.steps).toContain(`/cast {spell:${FOREVER_ONLY_ID}}`);
+    expect(version.steps).toContain(`/cast ${FOREVER_ONLY_NAME}`);
     expect(payload.Macros.Burst.text).toBe(`/cast {spell:${SHARED_NAME_FOREVER_ID}}`);
   });
 

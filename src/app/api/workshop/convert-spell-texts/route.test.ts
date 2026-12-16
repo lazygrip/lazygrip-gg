@@ -12,8 +12,12 @@ async function convert(body: Record<string, unknown>) {
 
 describe("convert-spell-texts", () => {
   it("uses the Forever catalog for a Forever patch", async () => {
-    const out = await convert({ direction: "toids", texts: ["/cast Holy Light"], wowPatch: FOREVER });
-    const expected = formatMacroForGripExport("/cast Holy Light", "forever").match(/\d+/)![0];
+    // Chaos Bolt has one id in each catalog, and the two ids differ. Holy Light,
+    // used here before, has one id for each rank in Forever, so it now stays
+    // the name.
+    const out = await convert({ direction: "toids", texts: ["/cast Chaos Bolt"], wowPatch: FOREVER });
+    const expected = formatMacroForGripExport("/cast Chaos Bolt", "forever").match(/\d+/)![0];
+    expect(expected).not.toBe(formatMacroForGripExport("/cast Chaos Bolt", "retail").match(/\d+/)![0]);
     expect(out.texts[0]).toBe(`/cast ${expected}`);
   });
 
