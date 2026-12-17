@@ -24,6 +24,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Create the lazygrip-update-bot token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.LG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LG_BOT_PRIVATE_KEY }}
+
       - name: Checkout repo
         uses: actions/checkout@v4
 
@@ -198,7 +205,7 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         id: cpr
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           commit-message: "Auto-update GRIP-EMS version to ${{ steps.fetch_version.outputs.version }}"
           title: "Auto-update GRIP-EMS version to ${{ steps.fetch_version.outputs.version }}"
           body: |
@@ -219,7 +226,7 @@ jobs:
       - name: Enable auto-merge
         if: steps.check.outputs.needed == 'true' && steps.cpr.outputs.pull-request-number
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
           for attempt in 1 2 3 4 5 6; do
             if gh pr merge --auto --squash "${{ steps.cpr.outputs.pull-request-number }}"; then
