@@ -29,6 +29,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+      - name: Create the lazygrip-update-bot token
+        id: app-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.LG_BOT_CLIENT_ID }}
+          private-key: ${{ secrets.LG_BOT_PRIVATE_KEY }}
+
       - name: Checkout repo
         uses: actions/checkout@v4
 
@@ -46,7 +53,7 @@ jobs:
         uses: peter-evans/create-pull-request@v6
         id: cpr
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
+          token: ${{ steps.app-token.outputs.token }}
           commit-message: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           title: "Update EMS-Changelog (newest GRIP-EMS v${{ steps.sync.outputs.newest }})"
           body: |
