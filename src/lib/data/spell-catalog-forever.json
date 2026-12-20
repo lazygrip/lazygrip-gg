@@ -1,7 +1,7 @@
 {
-  "version": "1.60.1.71427 WoW Forever",
+  "version": "1.60.1.71542 WoW Forever",
   "source": "CrossClassSpellCatalogForever.lua",
-  "generatedAt": "2026-12-15T13:22:11.405Z",
+  "generatedAt": "2026-12-20T19:08:33.589Z",
   "spellCount": 2620,
   "spells": {
     "10": "Blizzard",
