@@ -18,6 +18,8 @@ const AUDIT_UPDATED = new Date('2026-12-08')
 const DEC12_UPDATED = new Date('2026-12-12')
 // The same two guide pages again, from the December 15 audit (v2.4.26 and v2.4.27, the settings rollback).
 const DEC15_UPDATED = new Date('2026-12-15')
+// The guide pages the December 19 audit changed (Forever 1.60.2 PTR, the newest builds, Actionbutton Override 1.0.90, Release at max still open in v2.4.27).
+const DEC19_UPDATED = new Date('2026-12-19')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -117,7 +119,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/installation',
-      lastModified: PATCH_GUIDE_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -135,13 +137,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/building-sequences',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/from-gse',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -215,19 +217,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const additionalStaticPages: MetadataRoute.Sitemap = [
     {
       url: 'https://lazygrip.net/guide/settings',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: DEC15_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC15_UPDATED,
+      lastModified: DEC19_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
