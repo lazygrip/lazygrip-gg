@@ -3,7 +3,7 @@ import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
-import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
+import { collectActionTexts, mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
 
@@ -37,14 +37,16 @@ function convertDecodedGseToGripExport(decoded: DecodeResult): ConvertResult {
   const payload = isCollection
     ? buildCollectionPayload(sequences, meta, warnings)
     : buildSinglePayload(sequences[0], meta, warnings);
+  // A collection leaves out a sequence that cannot be converted, so its names come from the payload.
+  const names: unknown[] = isCollection ? Object.keys(payload.sequences) : [sequences[0].name];
 
   return {
     export: encodeEMSExport(payload, GRIP_PREFIX),
     format: "GRIP-EMS",
     version: GRIP_FORMAT_VERSION,
     type: isCollection ? "COLLECTION" : "SEQUENCE",
-    sequenceCount: sequences.length,
-    sequenceNames: sequences.map(sequence => sequence.name).filter((name): name is string => Boolean(name)),
+    sequenceCount: names.length,
+    sequenceNames: names.filter((name): name is string => Boolean(name)),
     warnings
   };
 }
@@ -53,14 +55,23 @@ function convertDecodedGseToGripExport(decoded: DecodeResult): ConvertResult {
 // its TOC gave (see readForeverPatch in gseDecoder.ts). Its export names the patch
 // on the envelope, the field a GRIP import reads to pick the Forever catalog.
 function buildSinglePayload(sequence: LooseRecord, meta: LooseRecord, warnings: string[]): LooseRecord {
+  const built = buildSequencePayload(sequence, meta, warnings);
+  if (!built) {
+    throw noConvertibleBlocks(sequence.name);
+  }
+
   return {
     format: "GRIP-EMS",
     version: GRIP_FORMAT_VERSION,
     locale: "enUS",
     ...(sequence.wowPatch ? { wowPatch: sequence.wowPatch } : {}),
     name: sequence.name,
-    sequence: buildSequencePayload(sequence, meta, warnings)
+    sequence: built
   };
+}
+
+function noConvertibleBlocks(sequenceName: unknown): Error {
+  return new Error(`Sequence "${sequenceName}" has no convertible macro blocks.`);
 }
 
 // A collection envelope has room for one patch. It gets the Forever patch only when
@@ -113,16 +124,30 @@ function buildCollectionPayload(sequences: LooseRecord[], meta: LooseRecord, war
 
   for (const sequence of sequences) {
     const entry = buildSequencePayload(sequence, meta, warnings, sequence.name);
+    if (!entry) {
+      warnings.push(`Sequence "${sequence.name}" has no macro blocks that can be converted, so it was left out.`);
+      continue;
+    }
     if (!wowPatch && sequence.wowPatch) {
       entry.wowPatch = sequence.wowPatch;
     }
     payload.sequences[sequence.name] = entry;
   }
 
+  if (!Object.keys(payload.sequences).length) {
+    throw noConvertibleBlocks(sequences[0].name);
+  }
+
   return payload;
 }
 
-function buildSequencePayload(sequence: LooseRecord, meta: LooseRecord, warnings: string[], sequenceName: string = sequence.name): LooseRecord {
+// Null when no version of the sequence has a step.
+function buildSequencePayload(
+  sequence: LooseRecord,
+  meta: LooseRecord,
+  warnings: string[],
+  sequenceName: string = sequence.name
+): LooseRecord | null {
   const exportMeta = meta.exportMeta || {};
   const sequenceMeta = (sequence.metaData || {}) as LooseRecord;
   // Each sequence is exported with the catalog of its own patch, so a collection
@@ -133,7 +158,7 @@ function buildSequencePayload(sequence: LooseRecord, meta: LooseRecord, warnings
   ).filter(Boolean);
 
   if (!versions.length) {
-    throw new Error(`Sequence "${sequenceName}" has no convertible macro blocks.`);
+    return null;
   }
 
   const helpUrl = String(sequenceMeta.HelpURL || sequenceMeta.helpUrl || exportMeta.helpUrl || "").trim();
@@ -177,10 +202,12 @@ function buildVersionPayload(
   label: string,
   flavour: CatalogFlavour = "retail"
 ): LooseRecord | null {
-  const extracted = extractKeyPressFromVersion((version as LooseRecord).blocks || []) as {
-    blocks: LooseRecord[];
-    keyPress?: string;
-  };
+  const blocks: LooseRecord[] = version.blocks || [];
+  let extracted: { blocks: LooseRecord[]; keyPress?: string } = extractKeyPressFromVersion(blocks);
+  // Blocks that share every line would all move to Key Press. A version needs a step, so its blocks then stay as they are.
+  if (!collectActionTexts(extracted.blocks).length) {
+    extracted = { blocks };
+  }
   const versionForMapping = {
     ...version,
     blocks: extracted.blocks,
@@ -227,8 +254,10 @@ function mapBlocksToActions(
 ) {
   let start = 0;
   let end = blocks.length - 1;
-  let keyPress = formatMacroForGripExport(version.keyPress || "", flavour);
-  let keyRelease = formatMacroForGripExport(version.keyRelease || "", flavour);
+  const ownKeyPress = formatMacroForGripExport(version.keyPress || "", flavour);
+  const ownKeyRelease = formatMacroForGripExport(version.keyRelease || "", flavour);
+  let keyPress = ownKeyPress;
+  let keyRelease = ownKeyRelease;
 
   if (blocks[0]?.kind === "Repeat" && blocks[0].text) {
     keyPress = mergeKeyPress(keyPress, formatMacroForGripExport(blocks[0].text, flavour));
@@ -246,6 +275,14 @@ function mapBlocksToActions(
     if (node) {
       actions.push(node);
     }
+  }
+
+  // A Repeat block runs between the steps beside it. With no step beside them, the Repeat blocks are the steps, in order.
+  if (actions.every(action => action.interval !== undefined)) {
+    const steps = blocks
+      .filter(block => block?.kind === "Repeat" && block.text)
+      .map(block => ({ type: "action", macro: formatMacroForGripExport(block.text, flavour) }));
+    return { actions: steps, keyPress: ownKeyPress, keyRelease: ownKeyRelease };
   }
 
   return { actions, keyPress, keyRelease };
