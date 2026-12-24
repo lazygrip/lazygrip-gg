@@ -3,7 +3,7 @@ import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
-import { collectActionTexts, mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
+import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
 
@@ -202,12 +202,7 @@ function buildVersionPayload(
   label: string,
   flavour: CatalogFlavour = "retail"
 ): LooseRecord | null {
-  const blocks: LooseRecord[] = version.blocks || [];
-  let extracted: { blocks: LooseRecord[]; keyPress?: string } = extractKeyPressFromVersion(blocks);
-  // Blocks that share every line would all move to Key Press. A version needs a step, so its blocks then stay as they are.
-  if (!collectActionTexts(extracted.blocks).length) {
-    extracted = { blocks };
-  }
+  const extracted = extractKeyPressFromVersion(version.blocks || []);
   const versionForMapping = {
     ...version,
     blocks: extracted.blocks,
