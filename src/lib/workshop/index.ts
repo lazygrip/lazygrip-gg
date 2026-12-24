@@ -90,12 +90,8 @@ export {
 export {
   splitMacroLines,
   joinMacroLines,
-  collectActionTexts,
   findCommonLinePrefix,
-  findSharedLines,
-  extractCommonKeyPress,
   extractKeyPressFromVersion,
-  stripKeyPressLinesFromBlocks,
   mergeKeyPress
 } from "./keyPressExtract";
 export {
