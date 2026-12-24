@@ -76,7 +76,17 @@ const SPEC_BY_ID: Record<number, { name: string; classId: number }> = {
   1473: { name: "Augmentation", classId: 13 }
 };
 
+// WoW Forever has one specialisation for each class. Its id tells the class and names no spec.
+const CLASS_BY_FOREVER_SPEC: Record<number, number> = {
+  1482: 8, 1484: 11, 1485: 3, 1486: 2, 1487: 5, 1488: 4, 1489: 7, 1490: 9, 1491: 1
+};
+
 function decodeGSEExport(input: unknown): DecodeResult {
+  return normalizeDecodedGSE(decodeGSEValue(input));
+}
+
+/** What an export string holds, as it was before the source encoded it. */
+function decodeGSEValue(input: unknown): unknown {
   const cleaned = String(input || "").trim().replace(/\s+/g, "");
 
   if (!cleaned) {
@@ -111,14 +121,11 @@ function decodeGSEExport(input: unknown): DecodeResult {
     throw new Error("The export payload could not be inflated as GSE3 data.");
   }
 
-  let decoded;
   try {
-    decoded = unwrapCborValue(new CborReader(inflated).decode());
+    return unwrapCborValue(new CborReader(inflated).decode());
   } catch (error) {
     throw new Error("The export payload is not valid GSE3 CBOR data.");
   }
-
-  return normalizeDecodedGSE(decoded);
 }
 
 // Normalize an already-decoded GSE CBOR object (map/array/collection container)
@@ -199,7 +206,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
   if (Array.isArray(container)) {
     if (container.length >= 2 && typeof container[1] === "object" && container[1] !== null) {
       return [{
-        name: typeof container[0] === "string" ? container[0] : "Sequence",
+        name: typeof container[0] === "string" ? container[0] : normalizeRecord(container[1]).MetaData?.Name || "Sequence",
         value: container[1]
       }];
     }
@@ -220,8 +227,8 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
   const sequenceMap = record.Sequences || record.sequences;
   if (sequenceMap && typeof sequenceMap === "object") {
     return Object.entries(sequenceMap)
-      .filter(([, value]) => value && typeof value === "object")
-      .map(([name, value]) => ({ name, value }));
+      .map(([name, value]) => ({ name, value: collectionMember(value) }))
+      .filter(({ value }) => value && typeof value === "object");
   }
 
   if (record.MetaData || record.metaData || record.Versions || record.Macros || record.Actions || record.actions) {
@@ -240,21 +247,27 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
     .map(([name, value]) => ({ name, value }));
 }
 
+/** A collection holds a sequence as it is, as a pair of its name and the sequence, or as an export string of its own. */
+function collectionMember(value: unknown): unknown {
+  const member = typeof value === "string" ? decodeGSEValue(value) : value;
+  return Array.isArray(member) && typeof member[1] === "object" ? member[1] : member;
+}
+
 function normalizeSequence(name: string, sequence: unknown): LooseRecord {
   const record = normalizeRecord(sequence);
   const metaData = normalizeRecord(record.MetaData || record.metaData || {});
   const profile = readClassInfo(metaData);
   const wowPatch = readForeverPatch(metaData);
   const versions = normalizeVersions(record, catalogFlavourForPatch(wowPatch));
-  const defaultVersion = readDefaultVersion(record, versions.length);
+  const defaultVersion = readDefaultVersion(record, versions);
 
   if (!versions.length) {
     throw new Error("The GSE export did not contain any macro blocks.");
   }
 
   return {
-    name: metaData.Name || metaData.name || name,
-    description: metaData.Help || metaData.help || "",
+    name,
+    description: metaData.Help || metaData.help || metaData.Notes || metaData.HelpTxt || "",
     class: profile.class,
     classId: profile.classId,
     spec: profile.spec,
@@ -263,7 +276,7 @@ function normalizeSequence(name: string, sequence: unknown): LooseRecord {
     metaData,
     ...(wowPatch ? { wowPatch } : {}),
     versions,
-    steps: versions[defaultVersion - 1]?.steps || versions[0]?.steps || []
+    steps: (versions.find(version => version.index === defaultVersion) || versions[0]).steps || []
   };
 }
 
@@ -311,6 +324,7 @@ function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavo
     index,
     name: record.Label || record.label || record.Name || record.name || `Version ${index}`,
     stepFunction: record.StepFunction || record.stepFunction || "",
+    resetOnCombat: Boolean(record.InbuiltVariables?.Combat),
     keyPress: String(record.KeyPress || record.keyPress || "").trim(),
     keyRelease: String(record.KeyRelease || record.keyRelease || "").trim(),
     blocks,
@@ -362,10 +376,18 @@ function normalizeBlock(block: unknown, index: number, depth: number, flavour: C
   }
 
   const record = normalizeRecord(block);
+  const normalized = normalizeEnabledBlock(record, index, depth, flavour);
+  // The addon that wrote the string leaves such a block out when it builds the macro.
+  return record.Disabled || record.disabled ? { ...normalized, disabled: true } : normalized;
+}
+
+function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number, flavour: CatalogFlavour): LooseRecord {
   const kind = resolveBlockKind(record);
 
   if (kind === "Loop" || kind === "If") {
-    const children = normalizeBlocks(extractNestedContainer(record), flavour, depth + 1);
+    const children = kind === "If"
+      ? normalizeBranches(record, flavour, depth + 1)
+      : normalizeBlocks(extractNestedContainer(record), flavour, depth + 1);
     return {
       index,
       kind,
@@ -386,7 +408,7 @@ function normalizeBlock(block: unknown, index: number, depth: number, flavour: C
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      interval: readNumber(record.Interval || record.interval),
+      interval: readNumber(record.Interval || record.interval || record.Repeat || record.repeat),
       text,
       children: []
     };
@@ -428,6 +450,22 @@ function normalizeBlock(block: unknown, index: number, depth: number, flavour: C
   };
 }
 
+/**
+ * The blocks of an If, those of the true branch first. Each block of the false branch says so in `branch`. Current
+ * strings hold the branches as the entries 1 and 2, each a list of blocks. Older ones name one block for each, the first
+ * of Actions and of ElseActions, or only a spell.
+ */
+function normalizeBranches(record: LooseRecord, flavour: CatalogFlavour, depth: number): LooseRecord[] {
+  const first = (list: unknown) => getChildEntries(list).slice(0, 1).map(entry => entry.value);
+  const oldSpell = record.Spell ? [{ Type: "spell", Spell: record.Spell }] : [];
+  const branches = record["1"] !== undefined || record["2"] !== undefined
+    ? [record["1"], record["2"]].map(branch => (normalizeRecord(branch).Type ? [branch] : branch))
+    : [first(record.Actions).length ? first(record.Actions) : oldSpell, first(record.ElseActions)];
+  const [whenTrue, whenFalse] = branches.map(branch => normalizeBlocks(branch, flavour, depth));
+
+  return [...whenTrue, ...whenFalse.map(block => ({ ...block, branch: "else" }))];
+}
+
 function flattenBlocks(blocks: any[], output: any[] = []): any[] {
   for (const block of blocks) {
     output.push(block);
@@ -438,16 +476,48 @@ function flattenBlocks(blocks: any[], output: any[] = []): any[] {
   return output;
 }
 
+// What a block does. "action" is the older name of a pet block.
+const BLOCK_CONTENT = new Set(["spell", "item", "toy", "macro", "pet", "action"]);
+
+/**
+ * The macro line of a block that names what it does. Only the field of that kind counts, because a block can still carry
+ * the fields of a kind it was before. A spell stays as it came: both callers translate the /cast line, where an id of a
+ * name that several ids carry stays an id.
+ */
+function typedBlockText(block: LooseRecord): string {
+  const type = String(block.type || "").toLowerCase();
+  const kind = BLOCK_CONTENT.has(type) ? type : String(block.Type || "").toLowerCase();
+  if (!BLOCK_CONTENT.has(kind) || (kind === "action" && !block.action)) {
+    return "";
+  }
+
+  const own = kind === "pet" ? block.action : block[kind];
+  const content = String(own || block.Spell || block.macro || "").trim();
+  if (!content || kind === "macro") {
+    return content;
+  }
+
+  if ((kind === "pet" || kind === "action") && /^([1-9]|10)$/.test(content)) {
+    return `/click PetActionButton${content}`;
+  }
+
+  const unit = String(block.unit || "").trim();
+  return `${kind === "item" || kind === "toy" ? "/use" : "/cast"} ${unit ? `[@${unit}] ` : ""}${content}`;
+}
+
 function extractBlockText(block: LooseRecord): string {
+  const typed = typedBlockText(block);
+  if (typed) {
+    return typed;
+  }
+
   if (block.macro) {
     return String(block.macro);
   }
 
-  if (block.spell) {
-    // Left as it came: both callers translate the /cast line this builds, where
-    // an id of a name that several ids carry stays an id.
-    const unit = block.unit ? `@${block.unit} ` : "";
-    return `/cast ${unit}${String(block.spell)}`.trim();
+  const spell = block.spell || block.Spell;
+  if (spell) {
+    return `/cast ${block.unit ? `[@${block.unit}] ` : ""}${String(spell)}`.trim();
   }
 
   if (block.item) {
@@ -658,17 +728,17 @@ function readClassInfo(record: unknown): LooseRecord {
     source.specId
   );
   const specInfo = specId ? SPEC_BY_ID[specId] : null;
-  const resolvedClassId = classId || (specInfo ? specInfo.classId : null);
+  const resolvedClassId = classId || specInfo?.classId || CLASS_BY_FOREVER_SPEC[Number(specId)] || null;
 
   return {
     class: source.Class || source.class || (resolvedClassId != null ? CLASS_BY_ID[resolvedClassId] : "") || "",
-    classId: resolvedClassId || null,
+    classId: resolvedClassId,
     spec: source.Spec || source.spec || (specInfo ? specInfo.name : ""),
     specId: specId || null
   };
 }
 
-function readDefaultVersion(sequence: unknown, versionCount: number): number {
+function readDefaultVersion(sequence: unknown, versions: LooseRecord[]): number {
   const record = normalizeRecord(sequence);
   const metaData = normalizeRecord(record.MetaData || record.metaData || {});
   const value = readNumber(
@@ -677,10 +747,7 @@ function readDefaultVersion(sequence: unknown, versionCount: number): number {
     metaData.Default,
     metaData.default
   );
-  if (!value || value < 1 || value > versionCount) {
-    return 1;
-  }
-  return value;
+  return value && versions.some(version => version.index === value) ? value : 1;
 }
 
 function readNumber(...values: unknown[]): number | null {

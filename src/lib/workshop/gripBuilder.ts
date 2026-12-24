@@ -1,4 +1,4 @@
-import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION } from "./emsEncoder";
+import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION, versionNameField } from "./emsEncoder";
 import {
   buildEnvelopeFields,
   buildCollectionExportMeta,
@@ -223,7 +223,7 @@ function createActionNormalizer(
       }
       const interval = Number(action.interval);
       if (Number.isFinite(interval) && interval > 0) {
-        node.interval = Math.min(50, Math.max(2, Math.floor(interval)));
+        node.interval = Math.min(50, Math.max(1, Math.floor(interval)));
       }
       return attachNodeMetadata(node, action);
     }
@@ -338,6 +338,7 @@ function buildVersionPayload(
   }
 
   return {
+    ...versionNameField(version.name),
     stepFunction: normalizeStepFunction(version.stepFunction),
     actions,
     steps,

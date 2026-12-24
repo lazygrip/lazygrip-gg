@@ -163,7 +163,7 @@ export default function ActionTree({ nodes, startIndex = 1 }: { nodes: ActionNod
                     (see emsDecoder.ts's isWeave/[IL:N] label). Same concept,
                     different decoder's naming -- shown the same way here so
                     neither convention silently loses the indicator. */}
-                {node.kind === 'Step' && node.interval && node.interval >= 2 && (
+                {node.kind === 'Step' && node.interval && node.interval >= 1 && (
                   <span style={{
                     fontSize: 'var(--text-xs)', fontWeight: 600, padding: '1px 5px', marginBottom: 3, display: 'inline-block',
                     background: 'var(--bg-tertiary)', color: 'var(--text-muted)',

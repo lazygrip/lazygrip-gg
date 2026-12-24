@@ -1,4 +1,4 @@
-import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION } from "./emsEncoder";
+import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION, versionNameField } from "./emsEncoder";
 import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
@@ -20,6 +20,10 @@ const INTERLEAVE_MIN = 1;
 const INTERLEAVE_DEFAULT = 2;
 const INTERLEAVE_MAX = 50;
 const LOOP_REPEAT_MAX = 50;
+// The settings of a sequence that name the version it plays in one kind of content.
+const CONTEXTS = [
+  "Normal", "Raid", "Arena", "PVP", "Mythic", "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party", "Scenario"
+];
 
 // Builds a GRIP export payload from an already-decoded block/sequence structure.
 // Used by GRIP Forge (!FRG1!) import, whose envelope wraps its inner sequences
@@ -153,13 +157,23 @@ function buildSequencePayload(
   // Each sequence is exported with the catalog of its own patch, so a collection
   // that mixes Forever and retail sequences writes each one's ids correctly.
   const flavour = catalogFlavourForPatch(sequence.wowPatch);
-  const versions = (sequence.versions || []).map((version: LooseRecord, index: number) =>
-    buildVersionPayload(version, warnings, `${sequenceName} · ${version.name || `Version ${index + 1}`}`, flavour)
-  ).filter(Boolean);
+  const versions = (sequence.versions || []).map((version: LooseRecord, index: number) => ({
+    number: version.index ?? index + 1,
+    payload: buildVersionPayload(version, warnings, `${sequenceName} · ${version.name || `Version ${index + 1}`}`, flavour)
+  })).filter((version: LooseRecord) => version.payload);
 
   if (!versions.length) {
     return null;
   }
+
+  // The source names a version by its number there. A version without a step is left out, so the numbers can move.
+  const placeOf = (number: unknown) =>
+    versions.findIndex((version: LooseRecord) => version.number === Number(number)) + 1;
+  const defaultVersion = placeOf(sequence.defaultVersion) || 1;
+  const contextOverrides = Object.fromEntries(
+    CONTEXTS.map(context => [context, placeOf(sequenceMeta[context])] as const)
+      .filter(([, place]) => place && place !== defaultVersion)
+  );
 
   const helpUrl = String(sequenceMeta.HelpURL || sequenceMeta.helpUrl || exportMeta.helpUrl || "").trim();
   const platformId = String(sequenceMeta.PlatformID || sequenceMeta.platformId || exportMeta.platformId || "").trim();
@@ -175,8 +189,9 @@ function buildSequencePayload(
     provenanceSource: "gse-legacy",
     classID: sequence.classId || meta.classId || 0,
     specID: sequence.specId || meta.specId || null,
-    defaultVersion: sequence.defaultVersion || 1,
-    versions
+    defaultVersion,
+    ...(Object.keys(contextOverrides).length ? { contextOverrides } : {}),
+    versions: versions.map((version: LooseRecord) => version.payload)
   };
 
   // Source metadata is carried through only when the source actually had a value.
@@ -203,18 +218,7 @@ function buildVersionPayload(
   flavour: CatalogFlavour = "retail"
 ): LooseRecord | null {
   const extracted = extractKeyPressFromVersion(version.blocks || []);
-  const versionForMapping = {
-    ...version,
-    blocks: extracted.blocks,
-    keyPress: mergeKeyPress(version.keyPress || "", extracted.keyPress)
-  };
-  const { actions, keyPress, keyRelease } = mapBlocksToActions(
-    versionForMapping.blocks,
-    warnings,
-    label,
-    versionForMapping,
-    flavour
-  );
+  const actions = mapBlocksToActions(extracted.blocks, warnings, label, flavour);
 
   if (!actions.length) {
     warnings.push(`${label}: no actions were produced after conversion.`);
@@ -227,12 +231,13 @@ function buildVersionPayload(
   }
 
   return {
+    ...versionNameField(version.name),
     stepFunction: mapVersionStepFunction(version.stepFunction, actions),
     actions,
     steps,
-    keyPress: keyPress || "",
-    keyRelease: keyRelease || "",
-    resetOnCombat: false,
+    keyPress: formatMacroForGripExport(mergeKeyPress(version.keyPress, extracted.keyPress), flavour),
+    keyRelease: formatMacroForGripExport(version.keyRelease || "", flavour),
+    resetOnCombat: Boolean(version.resetOnCombat),
     resetOnTarget: false,
     resetOnGear: false,
     resetOnSpec: false,
@@ -240,47 +245,32 @@ function buildVersionPayload(
   };
 }
 
+/** Without an interval of its own, a Repeat block weaves in at every second press, but only between other steps. */
+function mapBlockInPlace(block: LooseRecord, warnings: string[], label: string, flavour: CatalogFlavour): LooseRecord | null {
+  const action = mapBlockToAction(block, warnings, label, flavour);
+  if (action?.interval !== undefined && !(Number(block.interval) > 0)) {
+    delete action.interval;
+  }
+  return action;
+}
+
 function mapBlocksToActions(
   blocks: LooseRecord[],
   warnings: string[],
   label: string,
-  version: LooseRecord = {},
   flavour: CatalogFlavour = "retail"
-) {
-  let start = 0;
-  let end = blocks.length - 1;
-  const ownKeyPress = formatMacroForGripExport(version.keyPress || "", flavour);
-  const ownKeyRelease = formatMacroForGripExport(version.keyRelease || "", flavour);
-  let keyPress = ownKeyPress;
-  let keyRelease = ownKeyRelease;
-
-  if (blocks[0]?.kind === "Repeat" && blocks[0].text) {
-    keyPress = mergeKeyPress(keyPress, formatMacroForGripExport(blocks[0].text, flavour));
-    start = 1;
-  }
-
-  if (end >= start && blocks[end]?.kind === "Repeat" && blocks[end].text) {
-    keyRelease = mergeKeyPress(keyRelease, formatMacroForGripExport(blocks[end].text, flavour));
-    end -= 1;
-  }
-
-  const actions: LooseRecord[] = [];
-  for (let index = start; index <= end; index += 1) {
-    const node = mapBlockToAction(blocks[index], warnings, label, flavour);
-    if (node) {
-      actions.push(node);
-    }
-  }
+): LooseRecord[] {
+  const last = blocks.length - 1;
+  const actions = blocks
+    .map((block, index) => (index === 0 || index === last ? mapBlockInPlace : mapBlockToAction)(block, warnings, label, flavour))
+    .filter((action): action is LooseRecord => Boolean(action));
 
   // A Repeat block runs between the steps beside it. With no step beside them, the Repeat blocks are the steps, in order.
-  if (actions.every(action => action.interval !== undefined)) {
-    const steps = blocks
-      .filter(block => block?.kind === "Repeat" && block.text)
-      .map(block => ({ type: "action", macro: formatMacroForGripExport(block.text, flavour) }));
-    return { actions: steps, keyPress: ownKeyPress, keyRelease: ownKeyRelease };
+  const live = actions.filter(action => !action.disabled);
+  if (live.every(action => action.interval !== undefined)) {
+    live.forEach(action => delete action.interval);
   }
-
-  return { actions, keyPress, keyRelease };
+  return actions;
 }
 
 function mapBlockToAction(
@@ -289,9 +279,21 @@ function mapBlockToAction(
   label: string,
   flavour: CatalogFlavour = "retail"
 ): LooseRecord | null {
-  if (!block) {
-    return null;
+  const action = block ? mapEnabledBlock(block, warnings, label, flavour) : null;
+  if (action && block?.disabled) {
+    action.disabled = true;
   }
+  return action;
+}
+
+function mapEnabledBlock(
+  block: LooseRecord,
+  warnings: string[],
+  label: string,
+  flavour: CatalogFlavour
+): LooseRecord | null {
+  const mapChildren = (children: LooseRecord[] | undefined) =>
+    (children || []).map(child => mapBlockInPlace(child, warnings, label, flavour)).filter(Boolean);
 
   switch (block.kind) {
     case "Action":
@@ -308,9 +310,7 @@ function mapBlockToAction(
       };
 
     case "Loop": {
-      const children = (block.children || [])
-        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label, flavour))
-        .filter(Boolean);
+      const children = mapChildren(block.children);
 
       if (!children.length) {
         warnings.push(`${label}: skipped empty loop.`);
@@ -329,11 +329,11 @@ function mapBlockToAction(
       return mapPauseBlock(block);
 
     case "If": {
-      const children = (block.children || [])
-        .map((child: LooseRecord) => mapBlockToAction(child, warnings, label, flavour))
-        .filter(Boolean);
+      const isElse = (child: LooseRecord) => child.branch === "else";
+      const whenTrue = mapChildren(block.children?.filter((child: LooseRecord) => !isElse(child)));
+      const whenFalse = mapChildren(block.children?.filter(isElse));
 
-      if (!children.length) {
+      if (!whenTrue.length && !whenFalse.length) {
         warnings.push(`${label}: skipped empty If block.`);
         return null;
       }
@@ -341,7 +341,7 @@ function mapBlockToAction(
       return {
         type: "if",
         variable: block.variable || "= true",
-        children: [children, []]
+        children: [whenTrue, whenFalse]
       };
     }
 
@@ -375,14 +375,13 @@ function mapPauseBlock(block: LooseRecord): LooseRecord {
   return { type: "pause", clicks: 1 };
 }
 
+/**
+ * A version without a step function of its own plays its blocks in order, and each loop keeps its own function. Only
+ * Random passes from a loop to its version, as in the addon's own import, because a loop there has no random order.
+ */
 function mapVersionStepFunction(stepFunction: unknown, actions: LooseRecord[]): string {
-  const normalized = normalizeStepFunction(stepFunction);
-  if (normalized) {
-    return normalized;
-  }
-
-  const loop = actions.find(action => action.type === "loop");
-  return mapLoopStepFunction(loop?.stepFunction);
+  const loop = actions.findLast(action => action.type === "loop" && ["Sequential", "Random"].includes(action.stepFunction));
+  return normalizeStepFunction(stepFunction) || loop?.stepFunction || "Sequential";
 }
 
 function mapLoopStepFunction(stepFunction: unknown): string {
@@ -401,7 +400,7 @@ function normalizeStepFunction(stepFunction: unknown): string {
 }
 
 function clampInterval(value: unknown): number {
-  const parsed = Number(value);
+  const parsed = Number(value ?? NaN); // the decoder answers null for an absent interval, which Number reads as 0
   if (!Number.isFinite(parsed)) {
     // The DEFAULT, not the MIN: an absent or unparseable interval is not an
     // interval of 1, and the addon's import path answers 2 here.
@@ -418,8 +417,18 @@ function clampLoopRepeat(value: unknown): number {
   return Math.min(LOOP_REPEAT_MAX, Math.floor(parsed));
 }
 
+function withoutDisabled(actions: LooseRecord[]): LooseRecord[] {
+  return actions.filter(action => !action.disabled).map(action => {
+    if (!Array.isArray(action.children)) {
+      return action;
+    }
+    const children = action.type === "if" ? action.children.map(withoutDisabled) : withoutDisabled(action.children);
+    return { ...action, children };
+  });
+}
+
 function buildExportSteps(actions: LooseRecord[]): string[] {
-  return stepsFromActions(actions)
+  return stepsFromActions(withoutDisabled(actions))
     .map(step => formatStepForExport(step))
     .filter(Boolean);
 }
