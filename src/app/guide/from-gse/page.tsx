@@ -129,6 +129,44 @@ export default function FromGsePage() {
         </div>
       </GuideSection>
 
+      <GuideSection title="When it does something odd, start here">
+        <p style={{ marginBottom: 14 }}>
+          Most of what goes wrong for a switcher comes down to a handful of symptoms, and the same few checks sort out the bulk of them, so find the one that matches what you&apos;re seeing and work down it in order. Most of these come from reports we read in public threads and Discord help channels and not from testing in game, so where a fix is a check to rule something out and not a confirmed cure we say so.
+        </p>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 14 }}>
+          {[
+            {
+              title: 'You pressed the key and nothing happened',
+              desc: "Run /gems status first, because it shows whether the key-down setting is on, and then open the sequence editor and check the Keybind tab shows the key you think you set. Next, find out whether GSE is still enabled and still has something sitting on that same key, since two addons fighting over one key is the first thing to rule out when a switcher says it worked in GSE and does nothing now (we haven't reproduced that ourselves, and it is the likeliest explanation of a few reports we read, not a proven one). Turn GSE off or clear its binding for that key, /reload, and try again. If it still does nothing, bind the sequence to a plain letter key for one test, because that tells you whether the problem is the sequence or the key, and one switcher reported a sequence that wouldn't fire on numpad plus and minus (nobody pinned down why).",
+            },
+            {
+              title: 'The key makes your character yell the macro name and cast nothing',
+              desc: "A House of Macros author looked at a report of exactly this on a Fury Warrior sequence in June and said the only time he'd seen it was a stray space or a hit of the Enter key in front of a spell inside a step, which turns the line into chat text instead of a cast. That thread did not end with a confirmed cause, so treat it as the first thing to look for and not a diagnosis. Open the sequence, look at every step for a blank space before a spell name, and if you can't spot it, delete the sequence and import it again from the original string, which was the fix he suggested.",
+            },
+            {
+              title: 'The import window says it worked and the sequence isn\'t there, or it refuses the string',
+              desc: "Check that you copied the whole string, because a paste that got cut off is a known way to get a refused import in GSE (it answers an incomplete string with an unable to be imported message), and we'd rule it out here before anything else. If the string came from the gse.tools website, know that the site wraps its exports in a sealed format that GSE itself only reads and never writes, and we haven't tested whether /gems import or the Convert tool reads that wrapper. The sure way round it is to export the sequence from inside the game with GSE and paste that one instead.",
+            },
+            {
+              title: 'Some steps do nothing after the first import',
+              desc: "Run /gems repairall and read the report before you change anything by hand. It flags steps over 255 characters, stale spells and the format differences that come across from GSE, and most of it fixes itself. If a step that held a renamed spell is still dead after that, the spell name after a patch card above is where to look next. GSE users have reported a related wall where a spell that gets overridden by a talent compiles under the new name and the step goes quiet, and a spell ID in the step is the way around that kind of thing.",
+            },
+            {
+              title: 'You are playing on a client that is not in English',
+              desc: "Spell names are what break on a German, French or Chinese client, because a name written in English doesn't match what the game calls the spell. A rotation addon for WoW Forever had exactly this report in December, with an English-name rotation doing nothing on a German client. Spell IDs don't have that problem, and GRIP-EMS stores IDs, so a sequence you import from an English player should show up in your language, and if one doesn't, run /gems repairall and then tell us which one it was.",
+            },
+          ].map(item => (
+            <div key={item.title} style={{ padding: '14px 16px', background: 'var(--bg-primary)', border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)' }}>
+              <div style={{ fontSize: 'var(--text-sm)', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>{item.title}</div>
+              <div style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.65 }}>{item.desc}</div>
+            </div>
+          ))}
+        </div>
+        <GuideInfoBox>
+          Still stuck after that? The GRIP-EMS Discord at <a href="https://discord.gg/temptingus" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>discord.gg/temptingus</a> is where the developer answers, and if you can&apos;t or won&apos;t use Discord, the community subreddit at <a href="https://www.reddit.com/r/GRIPEMS/" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none' }}>r/GRIPEMS</a> is the other place to post. Put your GRIP-EMS version from /gems status and the exact steps you took in the post, because that saves everybody a round of questions.
+        </GuideInfoBox>
+      </GuideSection>
+
       <GuideSection title="You do not have to choose permanently">
         <p style={{ marginBottom: 12 }}>
           Both addons can be installed at the same time and the sequence formats do not cross-contaminate. A reasonable approach is to move one spec across first, the one whose sequence you edit and tune the most, and keep your existing GSE sequences for everything else until you have decided the tooling is worth the move for those specs too.
