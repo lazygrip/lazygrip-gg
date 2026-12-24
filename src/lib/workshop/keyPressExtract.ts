@@ -15,30 +15,6 @@ function isMacroBlock(block: LooseRecord | null | undefined): boolean {
   return (block?.kind === "Action" || block?.kind === "Repeat") && block.text;
 }
 
-function collectActionTexts(blocks: LooseRecord[], output: string[] = []): string[] {
-  for (const block of blocks || []) {
-    if (isMacroBlock(block)) {
-      output.push(block.text);
-    }
-
-    if (block?.children?.length) {
-      collectActionTexts(block.children, output);
-    }
-  }
-
-  return output;
-}
-
-function requiredOccurrences(actionCount: number): number {
-  if (actionCount < 2) {
-    return actionCount;
-  }
-  if (actionCount === 2) {
-    return 2;
-  }
-  return actionCount - 1;
-}
-
 function findCommonLinePrefix(texts: string[]): string[] {
   if (!Array.isArray(texts) || texts.length < 2) {
     return [];
@@ -60,58 +36,6 @@ function findCommonLinePrefix(texts: string[]): string[] {
   return prefixLength > 0 ? lineLists[0].slice(0, prefixLength) : [];
 }
 
-function findSharedLines(texts: string[]): string[] {
-  if (!Array.isArray(texts) || texts.length < 2) {
-    return [];
-  }
-
-  const lineLists = texts.map(splitMacroLines);
-  const minimumMatches = requiredOccurrences(texts.length);
-  const orderSource = lineLists.reduce(
-    (longest, lines) => (lines.length > longest.length ? lines : longest),
-    lineLists[0]
-  );
-  const seen = new Set();
-
-  return orderSource.filter(line => {
-    if (seen.has(line)) {
-      return false;
-    }
-    seen.add(line);
-    const matches = lineLists.filter(lines => lines.includes(line)).length;
-    return matches >= minimumMatches;
-  });
-}
-
-function applyLineRemovalToBlocks(blocks: LooseRecord[], linesToRemove: string[]): LooseRecord[] {
-  const removeSet = new Set(linesToRemove);
-  if (!removeSet.size) {
-    return blocks;
-  }
-
-  return (blocks || [])
-    .map(block => {
-      if (isMacroBlock(block)) {
-        const text = joinMacroLines(splitMacroLines(block.text).filter(line => !removeSet.has(line)));
-        if (!text) {
-          return null;
-        }
-        return { ...block, text };
-      }
-
-      if (block.children?.length) {
-        const children = applyLineRemovalToBlocks(block.children, linesToRemove);
-        if (!children.length) {
-          return null;
-        }
-        return { ...block, children };
-      }
-
-      return block;
-    })
-    .filter(Boolean) as LooseRecord[];
-}
-
 function mergeKeyPress(...parts: unknown[]): string {
   const lines: string[] = [];
   const seen = new Set();
@@ -129,102 +53,57 @@ function mergeKeyPress(...parts: unknown[]): string {
   return joinMacroLines(lines);
 }
 
-function extractCommonKeyPress(blocks: LooseRecord[]): { blocks: LooseRecord[]; keyPress: string; commonLineCount: number } {
-  const actionTexts = collectActionTexts(blocks);
-  const sharedLines = findSharedLines(actionTexts);
-
-  if (!sharedLines.length) {
-    return {
-      blocks,
-      keyPress: "",
-      commonLineCount: 0
-    };
-  }
-
-  return {
-    blocks: applyLineRemovalToBlocks(blocks, sharedLines),
-    keyPress: joinMacroLines(sharedLines),
-    commonLineCount: sharedLines.length
-  };
-}
-
-function stripKeyPressLinesFromBlocks(blocks: LooseRecord[], keyPress: unknown): LooseRecord[] {
-  const keyPressLines = new Set(splitMacroLines(keyPress));
-  if (!keyPressLines.size) {
-    return blocks;
-  }
-
-  return applyLineRemovalToBlocks(blocks, [...keyPressLines]);
-}
-
-function extractKeyPressFromVersion(blocks: LooseRecord[]) {
-  const keyPressParts: string[] = [];
-  const global = extractCommonKeyPress(blocks);
-
-  if (global.keyPress) {
-    keyPressParts.push(global.keyPress);
-  }
-
-  let nextBlocks = applyLoopKeyPressPasses(global.blocks, keyPressParts);
-  const keyPress = mergeKeyPress(...keyPressParts);
-  nextBlocks = stripKeyPressLinesFromBlocks(nextBlocks, keyPress);
-
-  return {
-    blocks: nextBlocks,
-    keyPress,
-    commonLineCount: splitMacroLines(keyPress).length
-  };
-}
-
-function hasLineSourceChildren(children: LooseRecord[] | null | undefined): boolean {
-  return (children || []).filter(child => isMacroBlock(child)).length >= 2;
-}
-
-function filterBlocksWithContent(blocks: LooseRecord[] | null | undefined): LooseRecord[] {
-  return (blocks || []).filter(block => {
-    if (block.kind === "Loop") {
-      return block.children?.length;
+/** The text of every step, in order. A Pause block is a step without text. */
+function collectStepTexts(blocks: LooseRecord[], output: string[] = []): string[] {
+  for (const block of blocks || []) {
+    if (block?.kind === "Pause") {
+      output.push("");
+    } else if (isMacroBlock(block)) {
+      output.push(block.text);
     }
-    return Boolean(block.text);
+
+    if (block?.children?.length) {
+      collectStepTexts(block.children, output);
+    }
+  }
+
+  return output;
+}
+
+function dropLeadingLines(blocks: LooseRecord[], count: number): LooseRecord[] {
+  return (blocks || []).map(block => {
+    if (isMacroBlock(block)) {
+      return { ...block, text: joinMacroLines(splitMacroLines(block.text).slice(count)) };
+    }
+    return block?.children?.length ? { ...block, children: dropLeadingLines(block.children, count) } : block;
   });
 }
 
-function applyLoopKeyPressPasses(blocks: LooseRecord[], keyPressParts: string[]): LooseRecord[] {
-  return (blocks || [])
-    .map(block => {
-      if (block.kind !== "Loop") {
-        return block;
-      }
+/**
+ * Moves the lines that every step starts with to Key Press, which runs in front of each step. Only there does the
+ * move keep the order in which the game tries the lines of a step. A spell shared further down is what the step
+ * falls back on, and in Key Press it would go first. Every step keeps at least one line.
+ */
+function extractKeyPressFromVersion(blocks: LooseRecord[]): { blocks: LooseRecord[]; keyPress: string; commonLineCount: number } {
+  const texts = collectStepTexts(blocks);
+  const spare = Math.min(...texts.map(text => splitMacroLines(text).length)) - 1;
+  const leading = findCommonLinePrefix(texts).slice(0, Math.max(0, spare));
 
-      let children = block.children || [];
+  if (!leading.length) {
+    return { blocks, keyPress: "", commonLineCount: 0 };
+  }
 
-      if (hasLineSourceChildren(children)) {
-        const loopExtract = extractCommonKeyPress(children);
-        if (loopExtract.keyPress) {
-          keyPressParts.push(loopExtract.keyPress);
-        }
-        children = filterBlocksWithContent(loopExtract.blocks);
-      } else {
-        children = applyLoopKeyPressPasses(children, keyPressParts);
-      }
-
-      if (!children.length) {
-        return null;
-      }
-
-      return { ...block, children };
-    })
-    .filter(Boolean) as LooseRecord[];
+  return {
+    blocks: dropLeadingLines(blocks, leading.length),
+    keyPress: joinMacroLines(leading),
+    commonLineCount: leading.length
+  };
 }
 
 export {
   splitMacroLines,
   joinMacroLines,
-  collectActionTexts,
   findCommonLinePrefix,
-  findSharedLines,
-  extractCommonKeyPress,
   extractKeyPressFromVersion,
-  stripKeyPressLinesFromBlocks,
   mergeKeyPress
 };

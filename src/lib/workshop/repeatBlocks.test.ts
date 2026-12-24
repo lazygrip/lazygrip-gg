@@ -4,7 +4,7 @@ import { convertDecodedGseToGripExport } from "./absoluteUnitOfANonIssue";
 import { decodeEMSPayload } from "./emsEncoder";
 import { decodeGSEExport, encodeGSEExport } from "./gseDecoder";
 
-// Two moves take text out of a version's steps: lines that the blocks share go to Key Press, and a
+// Two moves take text out of a version's steps: lines that every step starts with go to Key Press, and a
 // Repeat block at either end goes to Key Press or Key Release. Neither may take the last step, because
 // a version without a step converts to nothing. A Repeat block runs between the steps beside it; with
 // none beside it, it is a step of its own.
@@ -59,16 +59,48 @@ describe("a version with a step beside its Repeat blocks", () => {
 });
 
 describe("lines that the blocks share", () => {
+  const loop = (Actions: unknown[]) => ({ Type: "Loop", StepFunction: "Sequential", Repeat: 2, ...Actions });
+  const macrosOf = (version: any) => version.actions.map((node: any) => node.macro ?? node.type);
+
   it("stay in the steps when nothing else would be left", () => {
     const version = versionOf([action("/say one"), action("/say one")]);
     expect(version.steps).toEqual(["/say one", "/say one"]);
     expect(version.keyPress).toBe("");
   });
 
-  it("move to Key Press when every step keeps text of its own (control)", () => {
+  it("move to Key Press when every step starts with them and keeps text of its own (control)", () => {
     const version = versionOf([action("/startattack\n/say one"), action("/startattack\n/say two")]);
     expect(version.keyPress).toBe("/startattack");
     expect(version.steps).toEqual(["/say one", "/say two"]);
+  });
+
+  it("leave one line in each of several equal steps", () => {
+    const version = versionOf([action("/startattack\n/say one"), action("/startattack\n/say one")]);
+    expect(version.keyPress).toBe("/startattack");
+    expect(version.steps).toEqual(["/say one", "/say one"]);
+  });
+
+  it.each([
+    ["the spell that every step falls back on", ["/say big\n/say filler", "/say bigger\n/say filler", "/say biggest\n/say filler"]],
+    ["a step that comes back more often than another", ["/say one", "/say one", "/say two"]],
+    ["a first line that one step does not have", ["/startattack\n/say one", "/startattack\n/say two", "/say three"]]
+  ])("stay where they are, so that a press tries them in the same order: %s", (_name, texts) => {
+    const version = versionOf(texts.map(action));
+    expect(version.keyPress).toBe("");
+    expect(macrosOf(version)).toEqual(texts);
+  });
+
+  it("of a loop stay in the loop, so that the steps beside it do not get them", () => {
+    const version = versionOf([loop([action("/startattack\n/say one"), action("/startattack\n/say two")]), action("/say three")]);
+    expect(version.keyPress).toBe("");
+    expect(macrosOf({ actions: version.actions[0].children })).toEqual(["/startattack\n/say one", "/startattack\n/say two"]);
+    expect(macrosOf(version)).toEqual(["loop", "/say three"]);
+  });
+
+  it("stay in the steps beside a pause, which would send them too", () => {
+    const version = versionOf([action("/say one\n/say two"), { Type: "Pause", Clicks: 3 }, action("/say one\n/say three")]);
+    expect(version.keyPress).toBe("");
+    expect(macrosOf(version)).toEqual(["/say one\n/say two", "pause", "/say one\n/say three"]);
   });
 });
 
