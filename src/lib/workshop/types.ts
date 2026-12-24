@@ -244,7 +244,7 @@ export interface BuilderClientActionNode extends BuilderActionNode {
   name?: string;
   label?: string;
   collapsed?: boolean;
-  /** Interleave/weave interval (2-50). Absent when disabled. */
+  /** Interleave/weave interval (1-50). Absent when disabled. */
   interval?: number;
   children?: BuilderClientActionNode[];
   then?: BuilderClientActionNode[];

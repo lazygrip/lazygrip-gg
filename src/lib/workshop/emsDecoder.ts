@@ -781,7 +781,7 @@ function normalizeGripAction(action: unknown, index: number, flavour: CatalogFla
     }
 
     const interval = Number(node.interval || node.Interval);
-    const isWeave = Number.isFinite(interval) && interval >= 2;
+    const isWeave = Number.isFinite(interval) && interval >= 1;
     const customLabel = firstString(node, ["label", "Label", "name", "Name"]);
 
     return {

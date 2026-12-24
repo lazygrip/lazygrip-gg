@@ -12,6 +12,12 @@ export const EMS_PREFIX = "!EMS1!";
 export const GRIP_PREFIX = "!GRIP1!";
 export const GRIP_FORMAT_VERSION = 5;
 
+/** The name of a version, as an export carries it. A name that only counts the version, or says Default, stays out. */
+export function versionNameField(name: unknown): { name?: string } {
+  const text = String(name || "").trim();
+  return text && !/^(default|version( \d+)?)$/i.test(text) ? { name: text } : {};
+}
+
 export function encodeEMSExport(payload: unknown, prefix: string = EMS_PREFIX): string {
   const encoded = Buffer.from(encodeCbor(payload as Parameters<typeof encodeCbor>[0]));
   const compressed = zlib.deflateRawSync(encoded);

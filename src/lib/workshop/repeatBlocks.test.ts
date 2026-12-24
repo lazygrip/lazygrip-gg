@@ -4,10 +4,10 @@ import { convertDecodedGseToGripExport } from "./absoluteUnitOfANonIssue";
 import { decodeEMSPayload } from "./emsEncoder";
 import { decodeGSEExport, encodeGSEExport } from "./gseDecoder";
 
-// Two moves take text out of a version's steps: lines that every step starts with go to Key Press, and a
-// Repeat block at either end goes to Key Press or Key Release. Neither may take the last step, because
-// a version without a step converts to nothing. A Repeat block runs between the steps beside it; with
-// none beside it, it is a step of its own.
+// Lines that every step starts with go to Key Press. That may not take the last line of a step, because a
+// version without a step converts to nothing. A Repeat block runs between the steps beside it, at the
+// interval it names, wherever it stands; with no step beside it, it is a step of its own. The addon's own
+// import has done the same since v2.3.6.
 
 const repeat = (macro: string, Interval?: number) => ({ Type: "Repeat", type: "macro", macro, ...(Interval ? { Interval } : {}) });
 const action = (macro: string) => ({ Type: "Action", type: "macro", macro });
@@ -45,16 +45,29 @@ describe("a version made only of Repeat blocks", () => {
 });
 
 describe("a version with a step beside its Repeat blocks", () => {
-  it("still moves a Repeat block at either end to Key Press and Key Release (control)", () => {
-    const version = versionOf([repeat("/say one", 3), action("/say two"), repeat("/say three", 2)]);
-    expect(version.keyPress).toBe("/say one");
-    expect(version.steps).toEqual(["/say two"]);
-    expect(version.keyRelease).toBe("/say three");
+  const nodesOf = (blocks: unknown[]) => versionOf(blocks).actions.map((node: any) => [node.macro, node.interval]);
+
+  it("keeps a Repeat block at either end as its own block, with its interval", () => {
+    const blocks = [repeat("/say one", 3), action("/say two"), repeat("/say three", 5)];
+    expect(nodesOf(blocks)).toEqual([["/say one", 3], ["/say two", undefined], ["/say three", 5]]);
+    expect(versionOf(blocks).keyPress).toBe("");
+    expect(versionOf(blocks).keyRelease).toBe("");
+  });
+
+  it("makes a Repeat block without an interval a plain step at either end, and every second step between others", () => {
+    const blocks = [repeat("/say one"), action("/say two"), repeat("/say three"), action("/say four"), repeat("/say five")];
+    expect(nodesOf(blocks)).toEqual([
+      ["/say one", undefined], ["/say two", undefined], ["/say three", 2], ["/say four", undefined], ["/say five", undefined]
+    ]);
   });
 
   it("keeps the interval of a Repeat block in the middle (control)", () => {
     const version = versionOf([action("/say one"), repeat("/say two", 4), action("/say three")]);
     expect(version.actions[1]).toEqual({ type: "action", macro: "/say two", interval: 4 });
+  });
+
+  it("counts a switched-off step as no step beside it", () => {
+    expect(nodesOf([repeat("/say one", 3), { ...action("/say two"), Disabled: true }])).toEqual([["/say one", undefined], ["/say two", undefined]]);
   });
 });
 
