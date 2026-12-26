@@ -40,7 +40,7 @@ export default function FromGsePage() {
           {[
             {
               title: 'Option 1: In-game migration (recommended)',
-              desc: "With GSE installed and enabled alongside GRIP-EMS, open /gems and click Migrate, or type /gems migrate. It brings your sequences with your changes, your variables, macros and keys (v2.4.28 and later), and a report in chat says what came across and what didn't. Keys and action bars are only filled for the spec you're playing, so switch and migrate again for the others. We haven't run it ourselves.",
+              desc: "With GSE installed and enabled alongside GRIP-EMS, open /gems and click Migrate, or type /gems migrate. It brings your sequences with your changes, your variables, macros and keys (v2.4.28 and later), and a report in chat says what came across and what didn't. Keys you already use in EMS stay as they are, untick Take over my settings if you don't want your GSE click rate and reset settings, and timed pauses really wait now (one click pauses come in switched off). Keys and action bars are only filled for the spec you're playing, so switch and migrate again for the others. We haven't run it ourselves.",
             },
             {
               title: 'Option 2: The saved file on your PC (when the data is closed)',
@@ -108,7 +108,7 @@ export default function FromGsePage() {
             },
             {
               title: 'Reverse Priority for finisher steps',
-              desc: "In GRIP-EMS Reverse Priority gives the last step most of the presses and the front very few, which is rarely what a finisher rotation wants. Rebuild it as Sequential, or use Priority with your most-pressed spells at the front.",
+              desc: "In GRIP-EMS Reverse Priority gives the last step most of the presses and the front very few, which is rarely what a finisher rotation wants. Rebuild it as Sequential, or use Priority with your most-pressed spells at the front. If you imported a GSE Reverse Priority loop before v2.4.25, import it again.",
             },
             {
               title: 'Spell names after a patch',

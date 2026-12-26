@@ -240,7 +240,7 @@ export default function BuildingSequencesPage() {
 
       <GuideSection title="Hierarchical actions and the node editor">
         <p>
-          The sequence above is a flat list. The editor can also build a tree from its + Add menu: Step, Action (Interleave), Macro, Loop, Pause, If and Embed.
+          The sequence above is a flat list. The editor can also build a tree from its + Add menu: Step, Action (Interleave), Macro, Loop, Pause, If and Embed. A Loop repeats its blocks (up to 50), a Pause waits, an If picks a branch and an Embed plays another sequence.
         </p>
         <p style={{ marginTop: 12 }}>
           An If has a True and a False branch and turns them into macro conditions for you, so read the Compiled output pane before you save.

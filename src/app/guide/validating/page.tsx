@@ -61,7 +61,7 @@ export default function ValidatingPage() {
           Run /gems repairall after every patch that touches your spec, because renamed spells can quietly stop working.
         </GuideInfoBox>
         <p style={{ marginTop: 12 }}>
-          Watch for two warnings. Spell not learned means your talents don&apos;t match what the sequence was written for. Spell never casts means two global cooldown spells share a step, so the lower one never goes off.
+          Watch for two warnings. Spell not learned means your talents don&apos;t match what the sequence was written for. Spell never casts means two global cooldown spells share a step, so the lower one never goes off. A proc or form spell written outside its proc or form also gets a warning, which names the spell to write instead.
         </p>
       </GuideSection>
 

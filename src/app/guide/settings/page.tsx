@@ -105,7 +105,7 @@ export default function SettingsPage() {
       <GuideSection title="Finding your way around CVar Health">
         <p style={{ marginBottom: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Settings {'>'} CVar Health</p>
         <p style={{ marginBottom: 12 }}>
-          CVar Health lists a few hundred game settings in sections, with a health score out of 100 and a list of what&apos;s costing you points. Use the search box or the show only issues filter instead of scrolling.
+          CVar Health lists a few hundred game settings in sections, with a health score out of 100 and a list of what&apos;s costing you points. Green is good, yellow could be better, red is critical and grey is just information, and if something changes a setting between sessions a banner tells you what likely did it. Use the search box or the show only issues filter instead of scrolling.
         </p>
         <p style={{ marginBottom: 12 }}>
           Fix All Critical repairs the red rows (and ticks them for Auto-Fix, if you ever turn that on), Reset All puts Blizzard&apos;s defaults back, and Pin My Choice stops EMS touching a row. Auto-Fix CVars on Login is off until you turn it on. Do all of this out of combat, because WoW locks some of these settings in a fight.

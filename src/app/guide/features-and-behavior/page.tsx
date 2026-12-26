@@ -38,7 +38,7 @@ export default function FeaturesAndBehaviorPage() {
           A Pause holds the sequence on purpose. Every press during it casts nothing, which is how you stop one spell from clipping another or leave room for a proc. Try a one click pause first.
         </p>
         <p style={{ marginBottom: 12 }}>
-          You can set its length in clicks, milliseconds or global cooldowns. Timed pauses are worked out from your Click Rate, so they&apos;re only as accurate as that number is close to how fast you really press. To stop a press in the middle of a channel from using up a step, use Hold While Channeling on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings</Link> page instead.
+          You can set its length in clicks, milliseconds or global cooldowns. Timed pauses are worked out from your Click Rate, so they&apos;re only as accurate as that number is close to how fast you really press. A timed pause really waits since v2.4.28, so if an old sequence suddenly feels slow, set that pause to one click. To stop a press in the middle of a channel from using up a step, use Hold While Channeling on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings</Link> page instead.
         </p>
         <p style={{ marginBottom: 12 }}>
           Hold to Freeze is the manual version. Turn it on under <GuideCommand>/gems settings</GuideCommand>, pick Shift, Control or Alt, and while you hold that key your presses cast nothing and stay on the same step, including any lines you wrote for that key. It&apos;s off by default.
@@ -72,7 +72,7 @@ export default function FeaturesAndBehaviorPage() {
           Reset on target does nothing in the middle of a fight, so switching mobs mid pull won&apos;t replay your opener.
         </GuideCallout>
         <p style={{ marginBottom: 12 }}>
-          A reset modifier is separate: hold it while you press the key and the sequence starts over. Watch Left Click in particular, because a macro on an action bar key sends a left click, so a sequence on a bar with Left Click set to reset goes back to step 1 on every press.
+          A reset modifier is separate: hold it while you press the key and the sequence starts over. Watch Left Click in particular, because a macro on an action bar key sends a left click, so a sequence on a bar with Left Click set to reset goes back to step 1 on every press. A timer that runs out mid fight resets after the fight. Right click, middle click and the side buttons only reset when a macro line of your own clicks the sequence with that button, and a Shift, Ctrl or Alt variant ignores a reset on its own key.
         </p>
       </GuideSection>
 
@@ -98,7 +98,7 @@ export default function FeaturesAndBehaviorPage() {
           caption="The Conditions tab, which only shows content once a sequence has a second version, so add one from the small + next to &quot;Version N of N&quot; to unlock it."
         />
         <p style={{ marginBottom: 12 }}>
-          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then your context ticks, then the default.
+          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then your context ticks, then the default. Pinning is how you force one, say for testing, and it holds until you unpin it.
         </p>
         <p style={{ marginBottom: 12 }}>
           Per-loadout keybinds (Settings, General) are a different thing. They decide which keys fire a sequence for each talent loadout, where versions decide what the sequence does. The slash form is <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --loadout &lt;name or id&gt;</GuideCommand>.
@@ -145,7 +145,7 @@ export default function FeaturesAndBehaviorPage() {
 
       <GuideSection title="Importing sequences and macro name collisions">
         <p style={{ marginBottom: 12 }}>
-          Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again. With Auto-Accept from Friends on, <GuideCommand>/gems accept</GuideCommand> opens something a friend sent that you already have.
+          Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again. Add as version brings an import in as a version of one of your own sequences, and importing something again keeps the macros you edited unless you tick them. With Auto-Accept from Friends on, <GuideCommand>/gems accept</GuideCommand> opens something a friend sent that you already have.
         </p>
         <p style={{ marginBottom: 12 }}>
           Imported Lua code doesn&apos;t run until you&apos;ve seen it and allowed it. Moving over from GSE has its own page, <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>.
@@ -163,7 +163,7 @@ export default function FeaturesAndBehaviorPage() {
 
       <GuideSection title="Sharing sequences and authorship">
         <p style={{ marginBottom: 12 }}>
-          If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt.
+          If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again.
         </p>
         <p style={{ marginBottom: 12 }}>
           An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
