@@ -426,6 +426,110 @@ function checkSpellIds(steps: StepRef[], where: string, out: CheckFinding[]): vo
   out.push(finding("cast-spell-id", where, `${ids.length} ${ids.length === 1 ? "spell is" : "spells are"} written as a number where a name belongs: ${shown}.`, firstLine));
 }
 
+const BLOCKED_HARD = new Set(["equip", "equipset", "equipslot", "changeactionbar", "swapactionbar"]);
+const BLOCKED_PARTIAL = new Set(["cancelaura", "focus", "leavevehicle", "click"]);
+const RESET_WORDS = new Set(["target", "combat", "alt", "shift", "ctrl"]);
+
+// Line-level problems that need no spell list, found in one pass per version and
+// reported once per kind with a count, the way the other grouped findings are.
+function checkSyntax(steps: StepRef[], where: string, out: CheckFinding[]): void {
+  const hard = new Map<string, string>();
+  const partial = new Map<string, string>();
+  const contradictions: Array<{ pair: string; quote: string }> = [];
+  const unbalanced: string[] = [];
+  const resets: Array<{ token: string; quote: string }> = [];
+
+  for (const step of steps) {
+    for (const rawLine of step.text.split(/\r?\n/)) {
+      const line = rawLine.trim();
+      const match = line.match(/^\/([a-z]+)\b(.*)$/i);
+      if (!match) {
+        continue;
+      }
+      const command = match[1].toLowerCase();
+      if (BLOCKED_HARD.has(command) && !hard.has(command)) {
+        hard.set(command, quoteOf(line));
+      }
+      if (BLOCKED_PARTIAL.has(command) && !partial.has(command)) {
+        partial.set(command, quoteOf(line));
+      }
+      if (!CONDITION_COMMANDS.has(command)) {
+        continue;
+      }
+      const rest = match[2];
+      const lineQuote = quoteOf(line);
+      let opens = 0;
+      let closes = 0;
+      for (let i = 0; i < rest.length; i++) {
+        if (rest[i] === "[") {
+          opens++;
+        } else if (rest[i] === "]") {
+          closes++;
+        }
+      }
+      if (opens !== closes) {
+        unbalanced.push(lineQuote);
+      }
+      for (const group of bracketGroups(rest)) {
+        const tokens = group.inner.split(",").map((w) => w.trim().toLowerCase()).filter(Boolean);
+        // A Set lookup per token, so a group of thousands of tokens stays linear
+        // (a find() inside the loop took quadratic time).
+        const seen = new Set(tokens);
+        for (const token of tokens) {
+          if (token.startsWith("no") || token.startsWith("@")) {
+            continue;
+          }
+          const [base, arg] = token.split(":");
+          let opposite = "";
+          if (arg === undefined) {
+            if (seen.has(`no${base}`)) {
+              opposite = `no${base}`;
+            }
+          } else if (seen.has(`no${base}:${arg}`) || seen.has(`no${base}`)) {
+            opposite = seen.has(`no${base}:${arg}`) ? `no${base}:${arg}` : `no${base}`;
+          }
+          if (opposite) {
+            contradictions.push({ pair: `[${token}, ${opposite}]`, quote: lineQuote });
+          }
+        }
+        if (seen.has("harm") && seen.has("help")) {
+          contradictions.push({ pair: "[harm, help]", quote: lineQuote });
+        }
+      }
+      if (command === "castsequence") {
+        const reset = line.match(/reset=([^\s]+)/i);
+        if (reset) {
+          for (const token of reset[1].toLowerCase().split("/")) {
+            if (!(RESET_WORDS.has(token) || /^\d+(\.\d+)?$/.test(token))) {
+              resets.push({ token, quote: lineQuote });
+            }
+          }
+        }
+      }
+    }
+  }
+
+  if (hard.size > 0) {
+    const names = [...hard.keys()].map((c) => `/${c}`).join(", ");
+    out.push(finding("combat-blocked-hard", where, `${names} ${hard.size === 1 ? "is" : "are"} blocked in combat.`, [...hard.values()][0]));
+  }
+  if (partial.size > 0) {
+    const names = [...partial.keys()].map((c) => `/${c}`).join(", ");
+    out.push(finding("combat-blocked-partial", where, `${names} ${partial.size === 1 ? "is" : "are"} partly blocked in combat.`, [...partial.values()][0]));
+  }
+  if (contradictions.length > 0) {
+    const pairs = [...new Set(contradictions.map((c) => c.pair))];
+    out.push(finding("condition-contradiction", where, `${contradictions.length} ${contradictions.length === 1 ? "clause holds" : "clauses hold"} conditions that cancel each other out, such as ${pairs.slice(0, 3).join(", ")}.`, contradictions[0].quote));
+  }
+  if (unbalanced.length > 0) {
+    out.push(finding("brackets-unbalanced", where, `${unbalanced.length} ${unbalanced.length === 1 ? "line has" : "lines have"} square brackets that do not pair up.`, unbalanced[0]));
+  }
+  if (resets.length > 0) {
+    const tokens = [...new Set(resets.map((r) => r.token))];
+    out.push(finding("castsequence-reset-unknown", where, `"${tokens.slice(0, 3).join('", "')}" is not a reset option the wiki lists.`, resets[0].quote));
+  }
+}
+
 // `decoded` is the object decodeExport returns (or the decode route's trimmed
 // copy of it). `requestedFlavour` is used when the export names no game version.
 export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour = "retail"): CheckReport {
@@ -463,6 +567,7 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
       checkLengths(steps, String(version.keyPress || ""), String(version.keyRelease || ""), where, findings);
       checkSpells(steps, classKey, flavour, where, findings);
       checkSpellIds(steps, where, findings);
+      checkSyntax(steps, where, findings);
       checkConditions(steps, where, findings);
       // Bare macro lines come back as one step per line, but a plain WoW macro is
       // one block. Say so when the block as a whole is over the limit, and leave

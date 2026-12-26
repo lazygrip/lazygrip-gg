@@ -264,6 +264,54 @@ describe("spell ids where a name belongs", () => {
   });
 });
 
+describe("line-level syntax checks", () => {
+  const rulesOf = (text: string) => check(text).findings.map((f) => f.rule);
+
+  it("flags commands EMS lists as blocked in combat, hard ones as warnings and partial ones as notes", () => {
+    const hard = check("/cast Fireball\n/equipset Raid\n/changeactionbar 2");
+    const found = hard.findings.find((f) => f.rule === "combat-blocked-hard");
+    expect(found?.tier).toBe("warning");
+    expect(found?.detail).toBe("/equipset, /changeactionbar are blocked in combat.");
+    const soft = check("/focus [@mouseover]").findings.find((f) => f.rule === "combat-blocked-partial");
+    expect(soft?.tier).toBe("note");
+    expect(rulesOf("/cast Fireball\n/startattack")).not.toContain("combat-blocked-hard");
+  });
+
+  it("flags a condition together with its own no version, and harm with help", () => {
+    expect(rulesOf("/cast [combat,nocombat] Fireball")).toContain("condition-contradiction");
+    expect(rulesOf("/cast [mod:shift,nomod] Fireball")).toContain("condition-contradiction");
+    expect(rulesOf("/cast [harm,help] Fireball")).toContain("condition-contradiction");
+    expect(rulesOf("/cast [form:1,noform:1] Fireball")).toContain("condition-contradiction");
+  });
+
+  it("leaves alone conditions that only look alike", () => {
+    expect(rulesOf("/cast [combat][nocombat] Fireball")).not.toContain("condition-contradiction");
+    expect(rulesOf("/cast [mod:shift,nomod:ctrl] Fireball")).not.toContain("condition-contradiction");
+    expect(rulesOf("/cast [harm,nodead,@focus] Fireball")).not.toContain("condition-contradiction");
+    expect(rulesOf("/cast [] Fireball")).not.toContain("condition-contradiction");
+  });
+
+  it("flags brackets that do not pair up, on lines that take conditions only", () => {
+    expect(rulesOf("/cast [mod:shift Fireball")).toContain("brackets-unbalanced");
+    expect(rulesOf("/cast mod:shift] Fireball")).toContain("brackets-unbalanced");
+    expect(rulesOf("/cast [mod:shift] Fireball")).not.toContain("brackets-unbalanced");
+    expect(rulesOf("/run local t = {}; t[1] = 2")).not.toContain("brackets-unbalanced");
+  });
+
+  it("checks the reset option of /castsequence against the wiki's list", () => {
+    for (const ok of ["reset=5", "reset=combat/5", "reset=target/combat", "reset=alt/shift/ctrl", "reset=2.5"]) {
+      expect(rulesOf(`/castsequence ${ok} Fireball, Ice Lance`)).not.toContain("castsequence-reset-unknown");
+    }
+    expect(rulesOf("/castsequence reset=banana Fireball, Ice Lance")).toContain("castsequence-reset-unknown");
+    expect(rulesOf("/castsequence reset=combat/bannana Fireball, Ice Lance")).toContain("castsequence-reset-unknown");
+  });
+
+  it("groups each kind once per version", () => {
+    const text = Array(5).fill("/cast [combat,nocombat] Fireball").join("\n");
+    expect(check(text).findings.filter((f) => f.rule === "condition-contradiction")).toHaveLength(1);
+  });
+});
+
 describe("quote", () => {
   it("carries the macro line a finding is about, shortened to one line", () => {
     const report = check("/cast Fireball\n/cast [buff:Metamorphosis] Fel Rush");

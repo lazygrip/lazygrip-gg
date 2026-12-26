@@ -56,6 +56,46 @@
       "source": "Warcraft Wiki, MACRO cast page (a spell name, an item, a bag and slot or an inventory slot); EMS v2.4.30, Locale/enUS.lua (the 'could not be resolved to a name' warning)",
       "tested": null
     },
+    "combat-blocked-hard": {
+      "tier": "warning",
+      "title": "A command the game blocks in combat",
+      "why": "Blizzard stops these commands from running while you are in combat, so in a fight the line does nothing. EMS's own check flags the same commands as blocked in combat.",
+      "fix": "Move the line into a sequence you run out of combat, or put [nocombat] on it so it never tries in a fight.",
+      "source": "EMS v2.4.30, Data/MacroLint.lua (its list of combat-blocked commands) and Locale/enUS.lua",
+      "tested": null
+    },
+    "combat-blocked-partial": {
+      "tier": "note",
+      "title": "A command the game partly blocks in combat",
+      "why": "Parts of these commands are blocked in combat, so in a fight the line may do less than it does out of combat. EMS's own check flags the same commands as partially blocked in combat.",
+      "fix": "If the line only needs to run out of combat, put [nocombat] on it or move it to a sequence you run out of combat.",
+      "source": "EMS v2.4.30, Data/MacroLint.lua (its list of combat-blocked commands) and Locale/enUS.lua",
+      "tested": null
+    },
+    "condition-contradiction": {
+      "tier": "warning",
+      "title": "A condition that can never be true",
+      "why": "Conditions in one pair of brackets, separated by commas, all have to be true at the same time, so a pair like [combat,nocombat] or [harm,help] can never pass and that part of the line never runs.",
+      "fix": "Keep the one you meant, or split them into two bracket groups, as in [combat][nocombat], if you wanted either one.",
+      "source": "Blizzard forums, Macros: Essential Information (a comma means all of them, separate brackets mean either), and Warcraft Wiki, Macro conditionals (the no prefix reverses a condition)",
+      "tested": null
+    },
+    "brackets-unbalanced": {
+      "tier": "warning",
+      "title": "Square brackets that do not pair up",
+      "why": "A condition has to sit between an opening and a closing square bracket, and this line has a different number of each, so the game cannot read the condition the way it was written. What the game then does with the line is not something LazyGrip has tested.",
+      "fix": "Add the missing bracket, or take out the extra one.",
+      "source": "Warcraft Wiki, Macro conditionals (conditions are written inside square brackets)",
+      "tested": null
+    },
+    "castsequence-reset-unknown": {
+      "tier": "note",
+      "title": "A reset option the wiki does not list",
+      "why": "The reset option of /castsequence takes a number of seconds, target, combat, alt, shift or ctrl, joined with a slash. This one does not match, so the sequence may never reset the way it was meant to. The wiki list could be behind a patch, which is why this is only a note.",
+      "fix": "Check the spelling, for example reset=combat/5 or reset=target.",
+      "source": "Warcraft Wiki, MACRO castsequence page",
+      "tested": null
+    },
     "plain-text-over-limit": {
       "tier": "warning",
       "title": "Pasted as one macro, this is over 255 characters",
