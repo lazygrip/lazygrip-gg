@@ -83,10 +83,18 @@
     "two-spells-one-step": {
       "tier": "note",
       "title": "Two different spells on plain /cast lines in one step",
+      "why": "A step runs its lines in order, and the game stops a step at its first spell that uses the global cooldown, so the second spell on a step like this may never go off. GRIP-EMS says the same in its own Repair warning, that the game stops at the first global-cooldown spell whether or not it is ready, so the second one never casts from that step. Spells that sit off the global cooldown can still follow another one, and LazyGrip has no list of which those are, which is why this is only a note.",
+      "fix": "Give the second spell a step of its own, or put a condition on the first spell so that the second gets its turn, which is the fix GRIP-EMS suggests. If the second spell is off the global cooldown, nothing needs to change.",
+      "source": "GRIP-EMS v2.4.30 Repair text (Data/RepairAnalyzer.lua and Locale/enUS.lua, read December 25, 2026), and LazyGrip's own game test on WoW Forever, December 25, 2026, read from the combat log",
+      "tested": "WoW Forever, December 25, 2026, one pair: a macro with [combat,nocombat] on Rejuvenation did nothing in combat, with zero casts of it in the combat log, while, by the tester's report, Rejuvenation cast from the spellbook out of combat, and a macro with a single [combat] condition cast normally. How many times the key was pressed is the tester's word too, and Retail has not been tested"
+    },
+    "two-spells-one-step": {
+      "tier": "note",
+      "title": "Two different spells on plain /cast lines in one step",
       "why": "A step runs its lines in order, and a spell on the global cooldown blocks the next cast until that cooldown ends, so on one press the first spell goes off and the second only goes off if the first could not (on cooldown, out of energy, out of range). Spells that sit off the global cooldown can still follow another one, and LazyGrip has no list of which those are, which is why this is only a note. Written as a fallback this is fine and is how a lot of real sequences do it.",
       "fix": "If you wanted both spells to go off on one press, give each its own step. If the second is meant as a fallback for when the first cannot cast, or it is off the global cooldown, nothing needs to change.",
       "source": "LazyGrip's own game test on WoW Forever, December 25, 2026, read from the combat log",
-      "tested": "WoW Forever, December 25, 2026, one pair of spells: with /cast Claw then /cast Rake in one macro, Claw cast in all 26 presses and Rake was refused all 26 times with Not yet recovered, while Rake on its own cast 18 times. Calling that the global cooldown is a reading of the message and not something the game states, and Retail has not been tested"
+      "tested": "WoW Forever, December 25, 2026, one pair of spells: with /cast Claw then /cast Rake in one macro, Claw cast in all 26 presses and Rake was refused all 26 times with Not yet recovered, while Rake on its own cast 18 times. Calling that the global cooldown is a reading of the message and not something the game states, the test only covered the case where the first spell was ready (what happens when it is not ready is untested here), and Retail has not been tested"
     },
     "brackets-unbalanced": {
       "tier": "warning",

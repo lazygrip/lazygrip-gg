@@ -20,6 +20,8 @@ const DEC12_UPDATED = new Date('2026-12-12')
 const DEC15_UPDATED = new Date('2026-12-15')
 // The guide pages the December 19 audit changed (Forever 1.60.2 PTR, the newest builds, Actionbutton Override 1.0.90, Release at max still open in v2.4.27).
 const DEC19_UPDATED = new Date('2026-12-19')
+// The guide pages the December 25 audit changed (GRIP-EMS v2.4.28, v2.4.29 and v2.4.30, the GSE page).
+const DEC25_UPDATED = new Date('2026-12-25')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -119,7 +121,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/installation',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -131,25 +133,25 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/features-and-behavior',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/building-sequences',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/from-gse',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/validating',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -217,19 +219,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const additionalStaticPages: MetadataRoute.Sitemap = [
     {
       url: 'https://lazygrip.net/guide/settings',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC19_UPDATED,
+      lastModified: DEC25_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },

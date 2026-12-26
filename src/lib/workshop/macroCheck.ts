@@ -449,8 +449,8 @@ function checkSpellIds(steps: StepRef[], where: string, out: CheckFinding[]): vo
 }
 
 // One note per version, however many steps do it: a step with two plain /cast lines is
-// ordinary in real strings (it is how a fallback is written), so this only says what
-// happens and counts the steps.
+// common in real strings, and we cannot tell which spells are off the global cooldown, so
+// this stays a note that says what the game does and counts the steps.
 function checkCooldownPairs(steps: StepRef[], where: string, out: CheckFinding[]): void {
   let count = 0;
   let example = "";
