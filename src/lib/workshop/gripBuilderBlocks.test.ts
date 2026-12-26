@@ -27,7 +27,7 @@ describe('empty block warnings', () => {
       { type: 'if', then: [], else: [] },
       { type: 'loop', children: [step, { type: 'if', then: [], else: [] }] },
     ])
-    expect(warnings.map(w => String(w).split(',')[0].split(' has no')[0])).toEqual(['Loop 1 is empty', 'If 1', 'If 1 in Loop 2'])
+    expect(warnings.map(w => String(w).split(',')[0].split(' has nothing')[0])).toEqual(['Loop 1', 'If 1', 'If 1 in Loop 2'])
   })
 })
 

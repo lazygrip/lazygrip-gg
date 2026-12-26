@@ -244,7 +244,7 @@ function createActionNormalizer(
       const children = normalizeList(action.children || [], depth + 1, ` in ${name}`);
 
       if (!children.length) {
-        warn(`${name} is empty, so it isn't in your export yet. Add a step inside it, or delete it with the trash can.`);
+        warn(`${name} has nothing filled in, so it isn't in your export yet. Put a spell in a step inside it, or delete it with the trash can.`);
         return null;
       }
 
@@ -276,7 +276,7 @@ function createActionNormalizer(
       const elseBranch = normalizeList(action.else || action.children?.[1] || [], depth + 1, ` under Else in ${name}`);
 
       if (!thenBranch.length && !elseBranch.length) {
-        warn(`${name} has no steps under Then or Else, so it isn't in your export yet. Add a step, or delete it with the trash can.`);
+        warn(`${name} has nothing filled in under Then or Else, so it isn't in your export yet. Put a spell in a step there, or delete it with the trash can.`);
         return null;
       }
 
