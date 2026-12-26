@@ -149,3 +149,7 @@ scripts/
 ## License
 
 MIT — see [LICENSE](./LICENSE).
+
+## Third party material
+
+`src/lib/workshop/compiledLength.ts` contains material from GRIP - Enhanced Macro Sequencer by Sataana, used with permission. That file is not covered by the MIT licence in this repository and the rights in that material stay with Sataana, so please do not copy or reuse it without his written permission.

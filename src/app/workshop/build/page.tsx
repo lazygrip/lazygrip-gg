@@ -701,7 +701,9 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Then runs when this is true, Else when it isn't. Leave it blank and only Then runs.</div>
-      {checkIfCondition(action.variable || '').map(note => (
+      {checkIfCondition(action.variable || '').map(note => note.tier === 'note' ? (
+        <div key={note.text} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '4px 10px 0', lineHeight: 1.4 }}>Note: {note.text}</div>
+      ) : (
         <div key={note.text} data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c8960c', border: '0.5px solid #c8960c', background: 'rgba(200,150,12,0.08)', borderRadius: 'var(--radius-sm)', padding: '4px 8px', margin: '6px 10px 0', lineHeight: 1.4 }}>Warning: {note.text}</div>
       ))}
       <div className="wb-stack" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>

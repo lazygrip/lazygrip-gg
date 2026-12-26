@@ -120,7 +120,8 @@ export function checkIfCondition(value: string): ConditionNote[] {
       if (suggestions.length) {
         notes.push({ tier: "warning", text: `${typoSentence(word, suggestions)}. As written it won't do what you meant.` });
       } else {
-        notes.push({ tier: "warning", text: `"${word}" isn't a macro condition LazyGrip knows. Check the spelling.` });
+        // Only a note: the list can lag behind the game, so this may be a real one.
+        notes.push({ tier: "note", text: `"${word}" is not on the list of macro conditions.` });
       }
     }
   }
