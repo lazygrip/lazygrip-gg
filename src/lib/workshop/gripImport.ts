@@ -162,7 +162,7 @@ function mapRawAction(action: unknown, warnings: string[]): LooseRecord | null {
 
     const step = attachImportedMetadata({ id: newNodeId(), type: "action", macro }, node);
     const interval = Number(node.interval || node.Interval);
-    if (Number.isFinite(interval) && interval >= 2) {
+    if (Number.isFinite(interval) && interval >= 1) {
       step.interval = Math.min(50, Math.floor(interval));
     }
     return step;

@@ -561,7 +561,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
           Every
         </label>
         {action.interval !== undefined && <>
-          <input type="number" min={2} max={50} value={action.interval} onChange={e => onUpdate({ ...action, interval: Math.min(50, Math.max(2, Number(e.target.value))) })} style={{ ...S.input(), width: 42 }} />
+          <input type="number" min={1} max={50} value={action.interval} onChange={e => onUpdate({ ...action, interval: Math.min(50, Math.max(1, Number(e.target.value))) })} style={{ ...S.input(), width: 42 }} />
           <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>steps</span>
         </>}
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
