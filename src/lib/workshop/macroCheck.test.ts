@@ -1,0 +1,169 @@
+import { describe, expect, it } from "vitest";
+
+import { checkDecoded, spellNamesInStep } from "./macroCheck";
+import { decodeExport } from "./exportDecode";
+import { encodeEMSExport } from "./emsEncoder";
+
+// Hand-built decode results, in the shape the decode route returns. Spell names
+// were measured against the bundled catalogs: Fireball is a mage spell on both
+// retail and Forever, Death Strike is a death knight spell on retail only.
+
+// A step of exactly `length` bytes that is real macro text, since the decoder
+// trims trailing spaces: /cast lines of a known spell, joined with line breaks.
+function stepOfLength(length: number): string {
+  const line = "/cast Fireball";
+  let text = line;
+  while (text.length + 1 + line.length <= length) {
+    text += "\n" + line;
+  }
+  // Pad the last line's spell list up to the exact length with semicolons.
+  while (text.length < length) {
+    text += ";";
+  }
+  return text;
+}
+
+function sequence(opts: { classId?: number | null; keyPress?: string; keyRelease?: string; steps: string[] }) {
+  return {
+    meta: { exportMeta: {} },
+    sequences: [
+      {
+        name: "Test",
+        classId: opts.classId ?? null,
+        versions: [
+          {
+            name: "Main",
+            keyPress: opts.keyPress || "",
+            keyRelease: opts.keyRelease || "",
+            actions: opts.steps.map((text, i) => ({ index: i + 1, kind: "Action", depth: 0, label: "Step", text }))
+          }
+        ]
+      }
+    ]
+  };
+}
+
+describe("spellNamesInStep", () => {
+  it("takes the names off /cast and /castsequence lines, dropping conditions and the ! prefix", () => {
+    expect(spellNamesInStep("/cast [@mouseover,harm] !Fireball")).toEqual(["Fireball"]);
+    expect(spellNamesInStep("/castsequence reset=5 Fireball, Pyroblast")).toEqual(["Fireball", "Pyroblast"]);
+    expect(spellNamesInStep("/cast Fireball; Pyroblast")).toEqual(["Fireball", "Pyroblast"]);
+  });
+
+  it("leaves /use alone, since it names items as often as spells", () => {
+    expect(spellNamesInStep("/use 13\n/use Healthstone")).toEqual([]);
+  });
+
+  it("skips spell ids, variables and lines that are not casts", () => {
+    expect(spellNamesInStep("/cast 133\n/cast ~spell~\n#showtooltip\n/startattack")).toEqual([]);
+  });
+});
+
+describe("step length", () => {
+  it("is an error when the step alone reaches 255", () => {
+    const report = checkDecoded(sequence({ steps: [stepOfLength(255)] }));
+    expect(report.findings.some((f) => f.rule === "step-too-long")).toBe(true);
+    expect(report.counts.error).toBe(1);
+  });
+
+  it("is fine at 254 with nothing else on it", () => {
+    const report = checkDecoded(sequence({ steps: [stepOfLength(254)] }));
+    expect(report.findings.filter((f) => f.tier === "error")).toEqual([]);
+  });
+
+  it("counts Key Press and Key Release as their length plus one each", () => {
+    // 200 + (30 + 1) + (20 + 1) = 252: warns. 205 + 31 + 21 = 257: dropped.
+    const kp = stepOfLength(30);
+    const kr = stepOfLength(20);
+    const near = checkDecoded(sequence({ keyPress: kp, keyRelease: kr, steps: [stepOfLength(200)] }));
+    expect(near.findings.map((f) => f.rule)).toContain("step-near-limit");
+    const over = checkDecoded(sequence({ keyPress: kp, keyRelease: kr, steps: [stepOfLength(205)] }));
+    expect(over.findings.map((f) => f.rule)).toContain("modifiers-dropped");
+    expect(over.findings.map((f) => f.rule)).not.toContain("step-too-long");
+  });
+
+  it("says nothing about a short step", () => {
+    const report = checkDecoded(sequence({ steps: ["/cast Fireball"] }));
+    expect(report.findings.filter((f) => f.rule.startsWith("step-") || f.rule === "modifiers-dropped")).toEqual([]);
+  });
+});
+
+describe("spells", () => {
+  it("warns about a spell that only other classes list", () => {
+    const report = checkDecoded(sequence({ classId: 6, steps: ["/cast Fireball"] }));
+    expect(report.findings.map((f) => f.rule)).toContain("spell-other-class");
+  });
+
+  it("does not warn about a spell of the sequence's own class", () => {
+    const report = checkDecoded(sequence({ classId: 6, steps: ["/cast Death Strike"] }));
+    expect(report.findings).toEqual([]);
+  });
+
+  it("gives only a note for a name the lists do not hold", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast Notarealspellname"] }));
+    expect(report.findings.map((f) => [f.rule, f.tier])).toEqual([["spell-not-in-list", "note"]]);
+  });
+
+  it("checks against the Forever list when asked", () => {
+    const retail = checkDecoded(sequence({ classId: 6, steps: ["/cast Death Strike"] }), "retail");
+    const forever = checkDecoded(sequence({ classId: 6, steps: ["/cast Death Strike"] }), "forever");
+    expect(retail.findings).toEqual([]);
+    expect(forever.findings.map((f) => f.rule)).toContain("spell-not-in-list");
+  });
+
+  it("reports each spell name once", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast Notarealspellname", "/cast Notarealspellname"] }));
+    expect(report.findings).toHaveLength(1);
+  });
+});
+
+describe("through the real decoder", () => {
+  it("reads plain macro lines", () => {
+    const decoded = decodeExport("/cast Fireball\n/cast Pyroblast");
+    const report = checkDecoded(decoded);
+    expect(report.steps).toBeGreaterThan(0);
+    expect(report.counts.error).toBe(0);
+  });
+
+  it("warns when pasted lines are over the limit as one macro but each line is short", () => {
+    const lines = Array.from({ length: 20 }, () => "/cast Fireball").join("\n");
+    const report = checkDecoded(decodeExport(lines));
+    expect(report.findings.map((f) => [f.rule, f.tier])).toEqual([["plain-text-over-limit", "warning"]]);
+  });
+
+  it("stays quiet for pasted lines that fit as one macro", () => {
+    const report = checkDecoded(decodeExport("/cast Fireball\n/cast Pyroblast"));
+    expect(report.findings).toEqual([]);
+  });
+
+  it("finds an over-long plain step", () => {
+    const long = "/cast Fireball" + "; Fireball".repeat(30);
+    const report = checkDecoded(decodeExport(long));
+    expect(report.findings.map((f) => f.rule)).toContain("step-too-long");
+  });
+});
+
+describe("through a real EMS string", () => {
+  function emsString(wowPatch: string, macros: string[], keyPress = "") {
+    return encodeEMSExport({
+      name: "Check",
+      wowPatch,
+      sequence: { versions: [{ keyPress, actions: macros.map((macro) => ({ type: "action", macro })) }] }
+    });
+  }
+
+  it("finds an over-long step and a key press that pushes a step over", () => {
+    const long = stepOfLength(260);
+    const near = stepOfLength(240);
+    const report = checkDecoded(decodeExport(emsString("12.1.7", [long, near, "/cast Fireball"], "/cast Fireball")));
+    const rules = report.findings.map((f) => f.rule);
+    expect(rules).toContain("step-too-long");
+    expect(rules).toContain("modifiers-dropped");
+    expect(report.flavour).toBe("retail");
+  });
+
+  it("reads the game version off the string, so a Forever string is checked against Forever", () => {
+    const report = checkDecoded(decodeExport(emsString("1.60.1", ["/cast Notarealspellname"])), "retail");
+    expect(report.flavour).toBe("forever");
+  });
+});

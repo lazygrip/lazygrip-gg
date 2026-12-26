@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "updated": "2026-12-26",
+  "about": "The rules behind the macro checker at /workshop/check. One plain file on purpose: change a number, a tier or a sentence here and the checker follows, no code needed. Every rule says where it came from and whether it has been tested in game. 'tested': null means not yet, and the page says so. Tiers: error means it cannot work as written, warning means it will not do what the author probably meant, note means look at it.",
+  "limits": {
+    "macroChars": 255,
+    "warnAtChars": 200,
+    "keyLineExtra": 1
+  },
+  "rules": {
+    "step-too-long": {
+      "tier": "error",
+      "title": "A step is 255 characters or longer",
+      "why": "WoW macros stop at 255 characters. EMS says a step past the limit is silently cut off when it runs, so whatever sits after the cut never happens.",
+      "fix": "Split the step into shorter steps. EMS's own Repair can split a step at its semicolons.",
+      "source": "EMS v2.4.30: Locale/enUS.lua (the 'Step exceeds 255 chars' repair text) and Data/Defaults.lua (CHAR_COUNT_DANGER)",
+      "tested": null
+    },
+    "modifiers-dropped": {
+      "tier": "warning",
+      "title": "Key Press and Key Release do not fit on this step",
+      "why": "EMS adds Key Press and Key Release to each step, and counts each one as its own length plus 1. When the total reaches 255, that step runs without them. Only that step loses them.",
+      "fix": "Shorten the step or the Key Press and Key Release, or split the step.",
+      "source": "EMS v2.4.30: UI/StepListView.lua (the count), Locale/enUS.lua ('Steps in red had Key Press/Key Release dropped')",
+      "tested": null
+    },
+    "step-near-limit": {
+      "tier": "note",
+      "title": "A step is getting close to the limit",
+      "why": "EMS warns at 200 characters, counting Key Press and Key Release. At 255 it goes red and the step runs without them or gets cut.",
+      "fix": "Nothing is wrong yet. Keep an eye on it before you add more to this step.",
+      "source": "EMS v2.4.30: Data/Defaults.lua (CHAR_COUNT_WARNING = 200)",
+      "tested": null
+    },
+    "spell-other-class": {
+      "tier": "warning",
+      "title": "A spell is listed for a different class",
+      "why": "The spell name is in LazyGrip's spell lists, but only under other classes, and this sequence is for a different one. It will most likely never cast. A few shared or pet abilities can look like this, so this is a warning and not an error until the lists are checked against real sequences.",
+      "fix": "Check the spell name. If it is the right spell for the wrong class, the sequence is tagged for the wrong class.",
+      "source": "LazyGrip spell lists, retail 12.1.7 and Forever 1.60.1, the same lists the builder uses",
+      "tested": null
+    },
+    "spell-not-in-list": {
+      "tier": "note",
+      "title": "A spell is not in LazyGrip's spell list",
+      "why": "LazyGrip could not find this name in its list for this game version. It may be a renamed spell, a typo, a spell from another version, or something the list simply does not carry, like a racial or an item. LazyGrip cannot say which.",
+      "fix": "Check the spelling against the game. A spell ID in the step is the safest way to name it.",
+      "source": "LazyGrip spell lists, retail 12.1.7 and Forever 1.60.1",
+      "tested": null
+    },
+    "plain-text-over-limit": {
+      "tier": "warning",
+      "title": "Pasted as one macro, this is over 255 characters",
+      "why": "A plain WoW macro is one block of text and the game stops it at 255 characters, so everything past that point is lost. If you pasted these lines as separate steps of a sequence, each line is its own step and this does not apply, and the checker cannot tell which you meant.",
+      "fix": "For a plain macro, cut it down or split it into two macros. For a sequence, build it as a GRIP-EMS sequence so each line gets its own step.",
+      "source": "WoW macro limit of 255 characters, as the Warcraft Wiki's page on making a macro states it",
+      "tested": null
+    }
+  }
+}

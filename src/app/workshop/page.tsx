@@ -1,5 +1,5 @@
 'use client'
-import { Search, Wrench, ExternalLink, ArrowLeftRight } from 'lucide-react'
+import { Search, Wrench, ExternalLink, ArrowLeftRight, ShieldCheck } from 'lucide-react'
 import Card from '@/components/ui/Card'
 
 // THERE IS NOTHING TO LOAD ON THIS PAGE, AND THE GATE THAT SAID OTHERWISE COST
@@ -57,6 +57,14 @@ export default function WorkshopPage() {
             description="Paste a GSE export and get a GRIP-EMS string back, with the original author kept on it. No account needed."
             icon={<ArrowLeftRight size={20} />}
             cta="Open converter"
+          />
+          <ToolCard
+            href="/workshop/check"
+            eyebrow="Check"
+            title="Check a Macro"
+            description="Paste macro lines or a !EMS1! or GSE export and see what cannot work before you play it, like a step over 255 characters or a spell that belongs to another class."
+            icon={<ShieldCheck size={20} />}
+            cta="Open checker"
           />
           <ToolCard
             href="/workshop/decode"

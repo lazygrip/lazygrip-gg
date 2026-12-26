@@ -1,0 +1,229 @@
+import rulesFile from "@/data/macro-check-rules.json";
+import {
+  catalogFlavourForPatch,
+  classIdToCatalogKey,
+  classKeysForSpellName,
+  getSpellIdByName,
+  type CatalogFlavour
+} from "./spellCatalog";
+
+// The macro checker. It reads what decodeExport already produced (or plain macro
+// lines) and reports what will not work as written, in three tiers: error,
+// warning and note. The rules, wording and numbers live in
+// src/data/macro-check-rules.json so they can change without touching this file.
+
+export type CheckTier = "error" | "warning" | "note";
+
+export interface CheckFinding {
+  rule: string;
+  tier: CheckTier;
+  title: string;
+  why: string;
+  fix: string;
+  source: string;
+  tested: string | null;
+  where: string;
+  detail: string;
+}
+
+export interface CheckReport {
+  flavour: CatalogFlavour;
+  sequences: number;
+  steps: number;
+  findings: CheckFinding[];
+  counts: Record<CheckTier, number>;
+}
+
+interface Rule {
+  tier: CheckTier;
+  title: string;
+  why: string;
+  fix: string;
+  source: string;
+  tested: string | null;
+}
+
+const RULES = rulesFile.rules as unknown as Record<string, Rule>;
+const LIMITS = rulesFile.limits;
+
+type Loose = Record<string, unknown>;
+
+interface StepRef {
+  text: string;
+  label: string;
+}
+
+// WoW counts a macro in bytes, and so does the decoder (its own `chars` field).
+function macroLength(text: string): number {
+  return Buffer.byteLength(text, "utf8");
+}
+
+function asArray(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+// Every step of a version, in order, found by walking loops and If branches.
+function collectSteps(nodes: unknown[], prefix: string, out: StepRef[]): void {
+  nodes.forEach((raw, i) => {
+    if (!raw || typeof raw !== "object") {
+      return;
+    }
+    const node = raw as Loose;
+    const kind = String(node.kind || node.type || "");
+    const here = `${prefix}${out.length + 1}`;
+    if ((kind === "Action" || kind === "Step" || kind === "action") && typeof node.text === "string" && node.text.trim()) {
+      out.push({ text: node.text, label: `step ${out.length + 1}` });
+      return;
+    }
+    if (typeof node.macro === "string" && node.macro.trim()) {
+      out.push({ text: node.macro, label: `step ${out.length + 1}` });
+      return;
+    }
+    for (const key of ["children", "then", "else"]) {
+      collectSteps(asArray(node[key]), prefix, out);
+    }
+    void here;
+    void i;
+  });
+}
+
+// The spell names a step casts: /cast and /castsequence lines (and /castrandom),
+// with conditions and the ! prefix taken off.
+export function spellNamesInStep(text: string): string[] {
+  const names: string[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const line = rawLine.trim();
+    const match = line.match(/^\/(cast|castsequence|castrandom|use)\b\s*(.*)$/i);
+    if (!match) {
+      continue;
+    }
+    const command = match[1].toLowerCase();
+    if (command === "use") {
+      continue; // items and trinket slots, not spells
+    }
+    let rest = match[2];
+    if (command === "castsequence") {
+      rest = rest.replace(/reset=[^\s]+/gi, "");
+    }
+    // Conditions come off first: their commas are not separators. Then ; splits
+    // /cast alternatives, and , splits the spells of a /castsequence.
+    const bare = rest.replace(/\[[^\]]*\]/g, "");
+    const parts = bare.split(command === "castsequence" ? /[;,]/ : /;/);
+    for (let part of parts) {
+      part = part.replace(/^\s*!/, "").trim();
+      if (!part || /^\d+$/.test(part) || /^~.*~$/.test(part) || /^\{.*\}$/.test(part)) {
+        continue;
+      }
+      names.push(part);
+    }
+  }
+  return names;
+}
+
+function finding(rule: string, where: string, detail: string): CheckFinding {
+  const r = RULES[rule];
+  return { rule, tier: r.tier, title: r.title, why: r.why, fix: r.fix, source: r.source, tested: r.tested, where, detail };
+}
+
+// One version's steps checked for length, with Key Press and Key Release counted
+// the way EMS counts them: each one's length plus one for its line break.
+function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, where: string, out: CheckFinding[]): void {
+  const extra = Number(LIMITS.keyLineExtra) || 0;
+  const kpCost = macroLength(keyPress) > 0 ? macroLength(keyPress) + extra : 0;
+  const krCost = macroLength(keyRelease) > 0 ? macroLength(keyRelease) + extra : 0;
+  const cap = Number(LIMITS.macroChars);
+  const warn = Number(LIMITS.warnAtChars);
+
+  for (const step of steps) {
+    const own = macroLength(step.text);
+    const total = own + kpCost + krCost;
+    const at = `${where}, ${step.label}`;
+    if (own >= cap) {
+      out.push(finding("step-too-long", at, `${own} characters on its own, the limit is ${cap}.`));
+    } else if (total >= cap) {
+      out.push(finding("modifiers-dropped", at, `${own} characters in the step plus ${kpCost + krCost} for Key Press and Key Release makes ${total}, the limit is ${cap}.`));
+    } else if (total >= warn) {
+      out.push(finding("step-near-limit", at, `${total} of ${cap} characters, counting Key Press and Key Release.`));
+    }
+  }
+}
+
+function checkSpells(steps: StepRef[], classKey: string | null, flavour: CatalogFlavour, where: string, out: CheckFinding[]): void {
+  const reported = new Set<string>();
+  for (const step of steps) {
+    for (const name of spellNamesInStep(step.text)) {
+      const lower = name.toLowerCase();
+      if (reported.has(lower)) {
+        continue;
+      }
+      const known = getSpellIdByName(name, flavour) !== null;
+      const classes = classKeysForSpellName(name, flavour);
+      if (!known && classes.length === 0) {
+        reported.add(lower);
+        out.push(finding("spell-not-in-list", `${where}, ${step.label}`, `"${name}" is not in the ${flavour === "forever" ? "Forever" : "retail"} spell list.`));
+      } else if (classKey && classes.length > 0 && !classes.includes(classKey)) {
+        reported.add(lower);
+        out.push(finding("spell-other-class", `${where}, ${step.label}`, `"${name}" is listed for ${classes.join(", ")}, and this sequence is ${classKey}.`));
+      }
+    }
+  }
+}
+
+// `decoded` is the object decodeExport returns (or the decode route's trimmed
+// copy of it). `requestedFlavour` is used when the export names no game version.
+export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour = "retail"): CheckReport {
+  const data = (decoded || {}) as Loose;
+  const meta = (data.meta || {}) as Loose;
+  const exportMeta = (meta.exportMeta || {}) as Loose;
+  const envelope = (meta.envelope || {}) as Loose;
+  const patch = envelope.wowPatch || exportMeta.wowPatch;
+  const flavour: CatalogFlavour = typeof patch === "string" && patch.trim() ? catalogFlavourForPatch(patch) : requestedFlavour;
+
+  const findings: CheckFinding[] = [];
+  let stepCount = 0;
+  const sequences = asArray(data.sequences) as Loose[];
+
+  for (const seq of sequences) {
+    const name = String(seq.name || "Sequence");
+    const classKey = classIdToCatalogKey(seq.classId);
+    const versions = asArray(seq.versions) as Loose[];
+    const list = versions.length > 0 ? versions : [seq];
+    list.forEach((version, vi) => {
+      const steps: StepRef[] = [];
+      const actions = asArray(version.actions || version.blocks);
+      if (actions.length > 0) {
+        collectSteps(actions, "", steps);
+      } else {
+        for (const s of asArray(version.steps) as Loose[]) {
+          const text = [...asArray(s.preMarkers), s.text, ...asArray(s.postMarkers)].filter((p) => typeof p === "string" && p).join("\n");
+          if (text.trim()) {
+            steps.push({ text: String(s.text || text), label: `step ${steps.length + 1}` });
+          }
+        }
+      }
+      stepCount += steps.length;
+      const where = list.length > 1 ? `${name}, ${String(version.name || `version ${vi + 1}`)}` : name;
+      checkLengths(steps, String(version.keyPress || ""), String(version.keyRelease || ""), where, findings);
+      checkSpells(steps, classKey, flavour, where, findings);
+      // Bare macro lines come back as one step per line, but a plain WoW macro is
+      // one block. Say so when the block as a whole is over the limit, and leave
+      // it a warning, because the same lines are fine as steps of a sequence.
+      if (meta.format === "Plain text" && steps.length > 1) {
+        const whole = steps.map((s) => s.text).join("\n");
+        const length = macroLength(whole);
+        const lineOver = findings.some((f) => f.rule === "step-too-long" && f.where.startsWith(where));
+        if (length >= Number(LIMITS.macroChars) && !lineOver) {
+          findings.push(finding("plain-text-over-limit", where, `${length} characters as one macro, the limit is ${LIMITS.macroChars}.`));
+        }
+      }
+    });
+  }
+
+  const order: Record<CheckTier, number> = { error: 0, warning: 1, note: 2 };
+  findings.sort((a, b) => order[a.tier] - order[b.tier]);
+  const counts: Record<CheckTier, number> = { error: 0, warning: 0, note: 0 };
+  for (const f of findings) {
+    counts[f.tier] += 1;
+  }
+  return { flavour, sequences: sequences.length, steps: stepCount, findings, counts };
+}

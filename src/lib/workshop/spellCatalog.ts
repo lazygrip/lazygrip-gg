@@ -780,6 +780,39 @@ function nameHasSeveralIds(spellName: unknown, flavour: CatalogFlavour): boolean
   return ambiguous.has(name);
 }
 
+// Which classes list a spell name in this catalog's per-class lists, as catalog
+// keys such as "deathknight". Empty when no class list holds the name, which
+// is also the answer for a spell that is not a class spell at all. Built once
+// per catalog, like the name index.
+const classKeysByName = new Map<CatalogFlavour, Map<string, string[]>>();
+
+function classKeysForSpellName(spellName: unknown, flavour: CatalogFlavour = "retail"): string[] {
+  const name = String(spellName || "").trim().toLowerCase();
+  if (!name) {
+    return [];
+  }
+
+  const key = normalizeFlavour(flavour);
+  let index = classKeysByName.get(key);
+  if (!index) {
+    index = new Map<string, string[]>();
+    for (const [classKey, spells] of loadSpellCatalog(key).byClass) {
+      for (const spell of spells) {
+        const lower = spell.name.toLowerCase();
+        const keys = index.get(lower);
+        if (!keys) {
+          index.set(lower, [classKey]);
+        } else if (!keys.includes(classKey)) {
+          keys.push(classKey);
+        }
+      }
+    }
+    classKeysByName.set(key, index);
+  }
+
+  return [...(index.get(name) || [])];
+}
+
 export type { CatalogFlavour, CarriedSpellIds };
 
 export {
@@ -789,6 +822,7 @@ export {
   getCatalogInfo,
   searchSpells,
   classIdToCatalogKey,
+  classKeysForSpellName,
   translateSpellTokens,
   translateSpellTokensCarryingIds,
   translateSpellTokensKeepingIds,
