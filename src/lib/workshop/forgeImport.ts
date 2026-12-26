@@ -1,14 +1,20 @@
 import { decodeCborExport } from "./serialization";
+import { normalizeDecodedEMS } from "./emsDecoder";
 import { normalizeDecodedGSE } from "./gseDecoder";
 import type { DecodeResult, ForgeAttribution, ForgeCollection, ForgeEnvelope } from "./types";
 
-export const FORGE_FORMAT_VERSION = 1;
+export const FORGE_FORMAT_VERSION = 2;
 
 // Decode a GRIP Forge export (!FRG1!). The envelope wraps a COLLECTION payload
-// (GSE-format sequences) with a forge attribution block:
-//   { type: "FORGE_EXPORT", formatVersion, forge: { author, ... },
-//     payload: { type: "COLLECTION", payload: { Sequences } } }
-// Mirrors GRIP-EMS Serialization.Decode + LegacyImport.ValidateForgeEnvelope.
+// with a forge attribution block:
+//   { type: "FORGE_EXPORT", formatVersion, forge: { author, ... }, payload }
+// The payload of version 1 holds GSE-format sequences:
+//   { type: "COLLECTION", payload: { Sequences } }
+// The payload of version 2 is what a !GRIP1! collection holds:
+//   { format: "GRIP-EMS", type: "COLLECTION", sequences, ... }
+// Mirrors GRIP-EMS Serialization.Decode + LegacyImport.ValidateForgeEnvelope:
+// the shape of the payload tells the two apart, also when formatVersion names the
+// other one or is missing. Only a version above the newest one is refused.
 export function decodeForgeExport(input: unknown): ForgeEnvelope {
   const decoded = decodeCborExport(input, "FRG1") as Record<string, any> | null;
 
@@ -29,17 +35,22 @@ export function decodeForgeExport(input: unknown): ForgeEnvelope {
   }
 
   const collection = decoded.payload as ForgeCollection | undefined;
-  if (!collection || typeof collection !== "object" || collection.type !== "COLLECTION") {
+  const native = collection?.format === "GRIP-EMS";
+  if (!collection || typeof collection !== "object" || (!native && collection.type !== "COLLECTION")) {
     throw new Error("Forge export payload is not a COLLECTION.");
   }
 
-  return { forge, collection };
+  return { forge, collection, native };
 }
 
-// Decode a Forge export for the inspect/decode UI (inner sequences as GSE shape).
+// Decode a Forge export for the inspect/decode UI. The sequences of a native
+// payload come in the shape of a !GRIP1! export, the older ones in the GSE shape.
 export function decodeForgeForInspect(input: unknown): DecodeResult {
-  const { forge, collection } = decodeForgeExport(input);
-  const decoded = normalizeDecodedGSE(collection);
+  const { forge, collection, native } = decodeForgeExport(input);
+  const decoded = native ? normalizeDecodedEMS(collection) : normalizeDecodedGSE(collection);
+  const exportMeta = decoded.meta.exportMeta || {};
+  // Only a native payload has an envelope of its own: the client and the addon version that wrote it.
+  const envelope = decoded.meta.envelope || {};
 
   return {
     ...decoded,
@@ -48,17 +59,20 @@ export function decodeForgeForInspect(input: unknown): DecodeResult {
       format: "FRG1",
       forge,
       exportMeta: {
-        ...(decoded.meta?.exportMeta || {}),
+        ...exportMeta,
         author: String(forge.author || "").trim(),
-        description: String(forge.notes || "").trim(),
-        talentString: String(forge.talentString || "").trim() || null,
-        url: ""
+        description: String(forge.notes || "").trim() || (native ? exportMeta.description : ""),
+        talentString: String(forge.talentString || "").trim() || (native && exportMeta.talentString) || null,
+        url: native ? exportMeta.url : ""
       },
+      // addonVersion is the version of GRIP-EMS: the post form and the Discord card
+      // show it as that. The tool and its version stay in `forge`.
       envelope: {
-        exportedAt: forge.exportedAt || null,
-        wowPatch: null,
-        wowBuild: null,
-        addonVersion: String(forge.toolVersion || forge.tool || "").trim() || null
+        ...envelope,
+        exportedAt: forge.exportedAt || envelope.exportedAt || null,
+        wowPatch: envelope.wowPatch || null,
+        wowBuild: envelope.wowBuild || null,
+        addonVersion: envelope.addonVersion || null
       },
       specId: Number(forge.specID || forge.specId) || decoded.meta?.specId || null
     }

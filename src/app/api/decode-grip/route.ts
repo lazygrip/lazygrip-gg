@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { decodeEMSExport, decodeGSEExport } from '@/lib/workshop/index'
+import { decodeExport } from '@/lib/workshop/exportDecode'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
 
 export async function POST(req: NextRequest) {
@@ -17,34 +17,8 @@ export async function POST(req: NextRequest) {
   const cleaned = code.trim().replace(/\s+/g, '')
 
   try {
-    if (/^!GSE3!/i.test(cleaned)) {
-      const decoded = decodeGSEExport(cleaned)
-      return NextResponse.json({
-        meta: { ...decoded.meta, format: 'GSE3' },
-        sequences: decoded.sequences.map(seq => ({
-          name: seq.name,
-          description: seq.description,
-          class: seq.class,
-          classId: seq.classId,
-          spec: seq.spec,
-          specId: seq.specId,
-          defaultVersion: seq.defaultVersion,
-          versions: (seq.versions || []).map((v: any) => ({
-            index: v.index,
-            name: v.name,
-            stepFunction: v.stepFunction,
-            keyPress: v.keyPress,
-            keyRelease: v.keyRelease,
-            actions: v.blocks,
-            steps: v.steps,
-          })),
-          steps: seq.steps,
-        })),
-      })
-    }
-
-    if (/^!(EMS1|GRIP1)!/i.test(cleaned)) {
-      const decoded = decodeEMSExport(cleaned)
+    if (/^!(EMS1|GRIP1|GSE3|FRG1)!/i.test(cleaned)) {
+      const decoded = decodeExport(cleaned)
       return NextResponse.json({
         meta: decoded.meta,
         sequences: decoded.sequences.map(seq => ({
@@ -61,7 +35,8 @@ export async function POST(req: NextRequest) {
             stepFunction: v.stepFunction,
             keyPress: v.keyPress,
             keyRelease: v.keyRelease,
-            actions: v.actions,
+            // A tree read from GSE blocks, in a !GSE3! export or a version 1 !FRG1! one, is called `blocks`.
+            actions: v.actions ?? v.blocks,
             steps: v.steps,
           })),
           steps: seq.steps,
@@ -69,7 +44,7 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    return NextResponse.json({ error: 'Paste an !EMS1!, !GRIP1!, or GSE export code.' }, { status: 422 })
+    return NextResponse.json({ error: 'Paste an !EMS1!, !GRIP1!, !FRG1!, or GSE export code.' }, { status: 422 })
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : 'Failed to decode export.'
     return NextResponse.json({ error: message }, { status: 422 })

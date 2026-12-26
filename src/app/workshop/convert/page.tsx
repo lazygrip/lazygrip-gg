@@ -98,7 +98,7 @@ export default function WorkshopConvertPage() {
               id="gse-input"
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder="Paste a !GSE3! export..."
+              placeholder="Paste a !GSE3! or !FRG1! export..."
               rows={8}
               spellCheck={false}
               style={{

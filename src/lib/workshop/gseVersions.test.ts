@@ -84,6 +84,49 @@ describe("the version that a kind of content plays", () => {
   });
 });
 
+// LI.RepairSequence in the addon's Import/LegacyImport.lua looks at Versions, Macros and
+// MacroVersions in that order, and takes the first one that holds something.
+describe("the field that holds the versions", () => {
+  const versions = (text: string) => ({ "1": { Actions: [action(text)] } });
+  const MetaData = { Name: "Old", ClassID: 3, SpecID: 253, Default: 1 };
+  const textsOf = (payload: unknown) =>
+    (decodeGSEExport(encodeGSEExport(payload)).sequences as any[]).map(one => one.steps.map((step: any) => step.text));
+
+  it.each([
+    ["MacroVersions alone", { MacroVersions: versions("/say old") }, "/say old"],
+    ["MacroVersions beside an empty Versions", { Versions: {}, MacroVersions: versions("/say old") }, "/say old"],
+    ["MacroVersions beside an empty list in Macros", { Macros: [], MacroVersions: versions("/say old") }, "/say old"],
+    ["Versions beside MacroVersions (control)", { MacroVersions: versions("/say old"), Versions: versions("/say new") }, "/say new"],
+    ["Macros beside MacroVersions (control)", { MacroVersions: versions("/say old"), Macros: versions("/say new") }, "/say new"],
+    ["Versions beside Macros (control)", { Macros: versions("/say old"), Versions: versions("/say new") }, "/say new"]
+  ])("is read: %s", (_name, fields, text) => {
+    expect(textsOf({ Sequences: { Old: { MetaData, ...fields } } })).toEqual([[text]]);
+  });
+
+  it.each([
+    ["on its own", { MacroVersions: versions("/say old") }],
+    ["under its name", { Old: { MacroVersions: versions("/say old") } }]
+  ])("is found as MacroVersions in a sequence without MetaData, %s", (_name, payload) => {
+    expect(textsOf(payload)).toEqual([["/say old"]]);
+  });
+
+  it("is carried by a conversion", () => {
+    const report = convertGseToEms(encodeGSEExport({ Sequences: { Old: { MetaData, MacroVersions: versions("/say old") } } }));
+    expect((decodeEMSPayload(report.export) as any).sequence.versions[0].steps).toEqual(["/say old"]);
+  });
+
+  // The older versions hold these two as lists of lines, and an empty list can arrive as {}.
+  it.each([
+    ["a list of lines", ["/say one", "/say two"], "/say one\n/say two"],
+    ["an empty table", {}, ""],
+    ["one text (control)", "/say one", "/say one"]
+  ])("can hold Key Press and Key Release as %s", (_name, lines, text) => {
+    const Versions = { "1": { KeyPress: lines, KeyRelease: lines, Actions: [action("/say old")] } };
+    const [version] = decodeGSEExport(encodeGSEExport({ Sequences: { Old: { MetaData, Versions } } })).sequences[0].versions as any[];
+    expect([version.keyPress, version.keyRelease]).toEqual([text, text]);
+  });
+});
+
 describe("the description of a sequence", () => {
   it.each([["Help"], ["Notes"], ["HelpTxt"]])("comes from %s", field => {
     expect(sequenceOf({ "1": { Actions: [action("/say one")] } }, { [field]: "How to use it" }).description).toBe("How to use it");

@@ -1,8 +1,9 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { playedSteps } from '@/lib/sequence-steps'
 import CopyButton, { CopyBox } from '@/components/ui/CopyButton'
-import ActionTree, { type ActionNode } from '@/components/sequence/ActionTree'
+import ActionTree, { countActionSteps, type ActionNode } from '@/components/sequence/ActionTree'
 
 interface DecodeResult {
   meta: Record<string, unknown>
@@ -27,6 +28,7 @@ interface DecodeResult {
 
 function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['versions'][0] }) {
   const hasActions = Array.isArray(version.actions) && version.actions.length > 0
+  const steps = playedSteps(version.steps)
 
   return (
     <div style={{ padding: '14px 16px' }}>
@@ -38,7 +40,7 @@ function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['v
           </span>
         )}
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-          {hasActions ? version.actions.length : version.steps.length} steps
+          {hasActions ? countActionSteps(version.actions) : steps.length} steps
         </span>
       </div>
 
@@ -53,7 +55,7 @@ function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['v
         ? <ActionTree nodes={version.actions} />
         : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {version.steps.map((step: any, i: number) => (
+            {steps.map((step: any, i: number) => (
               <div key={i} style={{ display: 'flex', gap: 10, padding: '5px 0', borderBottom: '0.5px solid var(--border)', fontSize: 'var(--text-xs)' }}>
                 <span style={{ color: 'var(--text-muted)', flexShrink: 0, minWidth: 20, textAlign: 'right' }}>{i + 1}</span>
                 <pre style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', margin: 0, whiteSpace: 'pre-wrap', flex: 1 }}>
@@ -139,7 +141,7 @@ export default function WorkshopDecodePage() {
           <div>
             <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: 4 }}>Inspect</p>
             <h1 style={{ fontSize: 22, fontWeight: 700, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: 6 }}>Decode Export</h1>
-            <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>View loops, actions, and steps from !EMS1!, !GRIP1!, or GSE export strings, or just paste bare macro lines with no envelope at all.</p>
+            <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>View loops, actions, and steps from !EMS1!, !GRIP1!, !FRG1!, or GSE export strings, or just paste bare macro lines with no envelope at all.</p>
           </div>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -147,7 +149,7 @@ export default function WorkshopDecodePage() {
             <textarea
               value={input}
               onChange={e => setInput(e.target.value)}
-              placeholder="Paste !EMS1!, !GRIP1!, a GSE export, or bare macro lines..."
+              placeholder="Paste !EMS1!, !GRIP1!, !FRG1!, a GSE export, or bare macro lines..."
               rows={8}
               spellCheck={false}
               style={{

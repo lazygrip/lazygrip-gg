@@ -1,4 +1,5 @@
 import rulesFile from "@/data/macro-check-rules.json";
+import { playedSteps } from "@/lib/sequence-steps";
 import {
   catalogFlavourForPatch,
   classIdToCatalogKey,
@@ -119,16 +120,21 @@ function asArray(value: unknown): unknown[] {
   return Array.isArray(value) ? value : [];
 }
 
-// Every step of a version, in order, found by walking loops and If branches.
+// Every step of a version that plays, in order, found by walking loops and If branches.
+// A switched-off block does not play, and neither does anything inside it. The tree on
+// the page gives those no number, so the step numbers here agree with it.
 function collectSteps(nodes: unknown[], prefix: string, out: StepRef[]): void {
   nodes.forEach((raw, i) => {
     if (!raw || typeof raw !== "object") {
       return;
     }
     const node = raw as Loose;
+    if (node.disabled) {
+      return;
+    }
     const kind = String(node.kind || node.type || "");
     const here = `${prefix}${out.length + 1}`;
-    if ((kind === "Action" || kind === "Step" || kind === "action") && typeof node.text === "string" && node.text.trim()) {
+    if ((kind === "Action" || kind === "Step" || kind === "Repeat" || kind === "action") && typeof node.text === "string" && node.text.trim()) {
       out.push({ text: node.text, label: `step ${out.length + 1}` });
       return;
     }
@@ -601,7 +607,7 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
       if (actions.length > 0) {
         collectSteps(actions, "", steps);
       } else {
-        for (const s of asArray(version.steps) as Loose[]) {
+        for (const s of playedSteps(asArray(version.steps) as Loose[])) {
           const text = [...asArray(s.preMarkers), s.text, ...asArray(s.postMarkers)].filter((p) => typeof p === "string" && p).join("\n");
           if (text.trim()) {
             steps.push({ text: String(s.text || text), label: `step ${steps.length + 1}` });
