@@ -308,6 +308,8 @@ function PostForm() {
       ).join('\n')
       setDecodedSteps(data.raw_steps)
       setDecodedActions(Array.isArray(data.actions) ? data.actions : null)
+      // Until the steps text is edited. handleStepsChange clears the two above then.
+      setStepsAutoPopulated(true)
     }
 
     setForm({
@@ -1742,7 +1744,7 @@ async function runDecode(exportString: string) {
                   <label style={{ fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--text-secondary)' }}>
                     Steps (plain text)
                   </label>
-                  {stepsAutoPopulated && (
+                  {stepsAutoPopulated && form.grip_string.trim() && (
                     <span style={{
                       fontSize: 'var(--text-xs)', color: 'var(--accent)', fontFamily: 'var(--font-sans)',
                       padding: '2px 7px', background: 'rgba(29,158,117,0.1)',

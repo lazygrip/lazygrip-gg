@@ -59,13 +59,14 @@ const row = {
 }
 const { supabase, rpc } = vi.hoisted(() => {
   const rpc = vi.fn(async (..._call: [string, Record<string, any>]) => ({ data: null, error: null }))
-  const query: any = { select: () => query, eq: () => query, single: async () => ({ data: row, error: null }) }
+  const query: any = { select: () => query, eq: () => query, order: async () => ({ data: [row], error: null }), single: async () => ({ data: row, error: null }) }
   return { rpc, supabase: { rpc, from: () => query, auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) } } }
 })
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => supabase }))
+const address = vi.hoisted(() => ({ query: 'edit=s&mode=edit' }))
 vi.mock('next/navigation', () => {
   const router = { push: () => {} }
-  return { useRouter: () => router, useSearchParams: () => new URLSearchParams('edit=s&mode=edit') }
+  return { useRouter: () => router, useSearchParams: () => new URLSearchParams(address.query) }
 })
 vi.mock('@/lib/useUsernameGate', () => ({ useUsernameGate: () => ({ checkGate: async () => ({ ok: true }) }) }))
 vi.mock('@/lib/notify-discord', () => ({ notifyDiscord: () => {} }))
@@ -84,7 +85,7 @@ const form = () => hooks.render(PostForm)
 const stepsBox = () => find(form(), element => element.type === 'textarea' && element.props.rows === 8)
 const titleBox = () => find(form(), element => element.type === 'input' && element.props.required)
 const written = () => {
-  const [name, sent] = rpc.mock.lastCall!
+  const [name, sent] = rpc.mock.calls.findLast(call => 'p_raw_steps' in call[1])!
   return { name, steps: JSON.parse(sent.p_raw_steps), actions: JSON.parse(sent.p_actions), count: sent.p_step_count }
 }
 const autosave = () => vi.advanceTimersByTimeAsync(800)
@@ -118,6 +119,31 @@ describe('the edit form of a published sequence', () => {
       steps: [{ index: 1, text: '/say typed', char_count: 10 }, { index: 2, text: '/say more', char_count: 9 }],
       actions: null,
       count: 2,
+    })
+  })
+})
+
+describe('a draft that is opened again', () => {
+  beforeEach(async () => {
+    vi.useFakeTimers()
+    address.query = ''
+    hooks.reset()
+    rpc.mockClear()
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+  })
+  afterEach(() => { vi.useRealTimers(); address.query = 'edit=s&mode=edit' })
+
+  it('saves the typed steps after one change of the steps text', async () => {
+    expect(stepsBox().props.value).toBe('/say one')
+    stepsBox().props.onChange({ target: { value: '/say typed' } })
+    form()
+    await autosave()
+    expect(written()).toEqual({
+      name: 'update_draft_sequence',
+      steps: [{ index: 1, text: '/say typed', char_count: 10 }],
+      actions: null,
+      count: 1,
     })
   })
 })
