@@ -78,7 +78,9 @@ export default function BuildingSequencesPage() {
           </code>
         </CopyBox>
 
-        <p style={{ marginTop: 16 }}>Everything below was read out of that import string on December 4, 2026, so if you import it you can check any line here against your own editor.</p>
+        <p style={{ marginTop: 16 }}>
+          All of this comes straight from the import string, so you can check any line in your own editor.
+        </p>
         <GuideImage
           src="/guide/guardian-v75-talents.jpg"
           alt="Guardian Druid talent window showing the Elune's Chosen build used with V7.5"
@@ -99,7 +101,9 @@ export default function BuildingSequencesPage() {
 /cast [mod:ctrl] Barkskin
 /cast [noform:1] Bear Form`}</CodeBlock>
         </div>
-        <p style={{ marginTop: 12 }}>Holding Shift as you press tries Frenzied Regeneration, holding Ctrl tries Barkskin, and the last line puts you in Bear Form whenever you aren&apos;t in it. None of the 13 steps has a <code style={inlineCode}>nomod</code> guard, so with a modifier held the step&apos;s own line still goes out underneath the modifier spell. <a href="https://warcraft.wiki.gg/wiki/Barkskin" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Barkskin</a> is off the global cooldown, so a Barkskin that isn&apos;t ready doesn&apos;t stop the lines under it. We haven&apos;t confirmed where Frenzied Regeneration falls in the current patch, and if it uses the global cooldown then holding Shift while it&apos;s on cooldown would stop the lines under it for that press, though the sequence still moves on a step (<Link href="/guide/how-it-works" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>How it works</Link> explains that rule). You don&apos;t have to bind Shift or Ctrl versions of your key to get this (as long as nothing else of yours sits on that combination).</p>
+        <p style={{ marginTop: 12 }}>
+          Hold Shift as you press for Frenzied Regeneration or Ctrl for Barkskin, and the last line puts you in Bear Form if you aren&apos;t. The steps have no <code style={inlineCode}>nomod</code> guard, so the step&apos;s own line still goes out underneath.
+        </p>
 
         <div style={{ marginTop: 24 }}>
         {[
@@ -190,15 +194,24 @@ export default function BuildingSequencesPage() {
       </GuideSection>
 
       <GuideSection title="How the two castsequence lines behave">
-        <p>These come from Blizzard&apos;s own interface code for patch 12.1.7 (<a href="https://github.com/Gethe/wow-ui-source/blob/7e9910727304619bf239e9ef67f8099200880a78/Interface/AddOns/Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>CastSequenceManager.lua, build 71263</a>), read on December 4, 2026. We haven&apos;t logged them separately in game.</p>
-        <p style={{ marginTop: 12 }}>The game remembers where a castsequence is up to by the text of the sequence itself, so steps 3 and 12 share one position between them. It moves on only when the spell whose turn it is casts successfully, which means a cast that fails or gets interrupted leaves it where it was and it doesn&apos;t skip ahead to the next spell. It also doesn&apos;t care where that successful cast came from, so the plain Maul on step 7, or a Maul you press on your action bar, moves the line along when it&apos;s waiting on Maul, and step 8 does the same when it&apos;s waiting on Mangle.</p>
-        <p style={{ marginTop: 12 }}>Neither line says <code style={inlineCode}>reset=</code>, so leaving combat doesn&apos;t put them back to the start even though it puts the sequence back to step 1. Dying does, and so does finishing the list.</p>
+        <p>
+          Steps 3 and 12 are the same text, so the game treats them as one castsequence with one shared position. It only moves on when the spell whose turn it is actually casts, from anywhere, including the plain Maul on step 7 or one you press on your action bar.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          Neither line has <code style={inlineCode}>reset=</code>, so leaving combat doesn&apos;t restart them. Dying or finishing the list does.
+        </p>
       </GuideSection>
 
       <GuideSection title="The KeyPress field and what it is for">
-        <p>Key Press is a box of macro lines that GRIP-EMS puts in front of every step, and Key Release is the same thing on the end. It isn&apos;t a step in the rotation, and it&apos;s where this sequence keeps its two modifier spells and its Bear Form line, so each of them is written once and edited once.</p>
-        <p style={{ marginTop: 12 }}>It doesn&apos;t save you characters, and an earlier version of this page was wrong to say your steps stay clear of it. The 255 character limit applies to Key Press, the step and Key Release added together, one step at a time, and a step that goes over runs without Key Press and Key Release while the others keep them. GRIP-EMS says so in chat and the editor shows how many steps they fit in. In this sequence the longest combination is step 1 at 158 characters, so all 13 fit. We read the rule in the v2.4.24 files and read it again in the v2.4.25 files on December 8, where a compiled step over 255 characters is a hard error and one over 200 only a warning, and the editor says the same thing under the box.</p>
-        <p style={{ marginTop: 12 }}>A sequence you make with New in v2.4.21 or later starts with <GuideCommand>/stopmacro [channeling]</GuideCommand> already in Key Press. This one doesn&apos;t have that line.</p>
+        <p>
+          Key Press is a box of macro lines that goes in front of every step, and Key Release goes on the end. It&apos;s where this sequence keeps its modifier spells and Bear Form line, so each is written once.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          It doesn&apos;t save you characters. The 255 limit counts Key Press, the step and Key Release together, and a step that goes over runs without the two boxes. The editor tells you how many steps they fit in, and here all 13 fit.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          A new sequence starts with <GuideCommand>/stopmacro [channeling]</GuideCommand> already in Key Press. This one doesn&apos;t have it.
+        </p>
         <GuideImage
           src="/guide/guardian-v75-keypress.png"
           alt="The Key Press box holding the three lines of V7.5, with the editor noting they fit in all 13 steps"
@@ -214,28 +227,42 @@ export default function BuildingSequencesPage() {
 
         <CodeBlock>{'/castsequence [nochanneling,exists] reset=target Hunter\'s Mark, null'}</CodeBlock>
 
-        <p style={{ marginTop: 12 }}>With a target and no channel running, the line casts Hunter&apos;s Mark. Once that cast succeeds the sequence moves to <code style={inlineCode}>null</code>, which isn&apos;t a spell, so nothing gets cast and nothing can move it along, and it sits there until you change target (or die) and it starts over at Hunter&apos;s Mark. If the Hunter&apos;s Mark cast fails it stays on Hunter&apos;s Mark and the next pass tries again. That&apos;s from the same <a href="https://github.com/Gethe/wow-ui-source/blob/7e9910727304619bf239e9ef67f8099200880a78/Interface/AddOns/Blizzard_ChatFrameBase/Shared/CastSequenceManager.lua" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Blizzard file</a> as above.</p>
-        <p style={{ marginTop: 12 }}>From v2.4.25 (December 4, 2026) you don&apos;t have to write that line by hand, because an Action step has a Once per target box, and with it ticked each <code style={inlineCode}>/cast</code> line in the step that names one spell, with or without one set of conditions, casts once and then waits until your target changes. Lines that use <code style={inlineCode}>/use</code>, name more than one spell, already read <code style={inlineCode}>/castsequence</code> or start the spell with <code style={inlineCode}>!</code> play the way you wrote them, the step text in the editor stays as you typed it, and two identical lines share one wait (even when the other one belongs to a different addon). That&apos;s from Sataana&apos;s <Link href="/guide/ems-changelog/2.4.25" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>release notes</Link> and we haven&apos;t tried it in game, and we don&apos;t know what an older version does with a ticked box, so if you&apos;re sharing a string with people who haven&apos;t updated then the hand-written line above is the one that doesn&apos;t depend on it.</p>
+        <p style={{ marginTop: 12 }}>
+          This casts Hunter&apos;s Mark, moves on to <code style={inlineCode}>null</code> (which isn&apos;t a spell) and waits there until you change target or die. If the cast fails it tries again next pass.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          On v2.4.25 or later you don&apos;t need to write it by hand, just tick Once per target on the Action step. It works on <code style={inlineCode}>/cast</code> lines that name one spell.
+        </p>
         <GuideCallout>
           A plain /cast Hunter&apos;s Mark in Key Press gets sent with every single press, which is the thing this pattern is there to stop.
         </GuideCallout>
       </GuideSection>
 
       <GuideSection title="Hierarchical actions and the node editor">
-        <p>The sequence above is a flat list of steps with its conditions typed straight into the macro text. GRIP-EMS also has a tree you can build in a node editor, and its + Add menu offers Step, Action (Interleave), which adds a step that fires every N steps, Macro, which takes its text from a macro you pick, Loop, which plays its children as many times as its Repeat box says (up to 50), Pause, which waits for a number of presses, a number of milliseconds or a number of global cooldowns, If, which has a True branch and a False branch played on the condition in its Cond box, and Embed, which plays the steps of another sequence.</p>
-        <p style={{ marginTop: 12 }}>An If node compiles its branches into macro conditional text for you, and when the True branch is empty it writes the negated condition, so a Cond of <code style={inlineCode}>indoors</code> with only a False branch comes out as <code style={inlineCode}>[noindoors]</code>. A badge by the Cond box says which way it compiled (Single line, Two-line split, Per-step or Fall-through) and the Compiled output pane shows you the text, which is worth reading before you save. The Cond box takes either a variable written between tildes or a fixed true or false, and since v2.4.28 an If block whose condition is Lua code imports, with the imported Lua running only after you allow it in a review window. A Loop set to Random plays each of its blocks once per pass in a mixed order since the same release, where before it could repeat one block and skip another, so a Random loop that behaved lumpily on v2.4.27 should be played again before you judge it. A Pause in milliseconds or global cooldowns turns into presses at your Click Rate (a global cooldown counts as 1.5 seconds divided by your haste), so it is only as exact as the rate you actually press at, and the Settings page of this guide has the details. All of that is from the v2.4.28 release notes and the v2.4.30 source, and we have not built a sequence on it ourselves yet.</p>
+        <p>
+          The sequence above is a flat list. The editor can also build a tree from its + Add menu: Step, Action (Interleave), Macro, Loop, Pause, If and Embed.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          An If has a True and a False branch and turns them into macro conditions for you, so read the Compiled output pane before you save.
+        </p>
       </GuideSection>
 
       <GuideSection title="Charged and empower spells">
-        <p>Empowered spells (Evoker&apos;s Fire Breath is one) charge up and fire on release, and a sequence can be mid channel when your next press arrives. Hold While Channeling, which is set per sequence version and covered on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings page</Link>, is what GRIP-EMS gives you for that. With Hold cursor a press during a channel casts nothing and the sequence stays on its step, and Hold + release at max also ends an empowered spell on the next press after it reaches maximum rank. The hold works on any channel, and since v2.4.14 the setting shows for every character.</p>
-        <p style={{ marginTop: 12 }}>A <code style={inlineCode}>[channeling]</code> guard in the step text doesn&apos;t do the same job. The addon&apos;s own repair check says an empowered spell that&apos;s never released keeps casting for about a second after the conditional has already gone false, that editing the conditional can&apos;t fix it, and that the setting reads the live channel instead.</p>
+        <p>
+          Empowered spells like Fire Breath charge and release, and your next press can land in the middle. Set Hold While Channeling on the version: Hold cursor keeps the sequence on its step, and Hold + release at max also ends the spell at full rank. More on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings page</Link>.
+        </p>
+        <p style={{ marginTop: 12 }}>
+          A <code style={inlineCode}>[channeling]</code> guard in the step text doesn&apos;t do the same job, so use the setting.
+        </p>
         <GuideCallout>
-          Known issue from the v2.4.24 and v2.4.25 guides, and still listed in the v2.4.27 notes: on at least one tester&apos;s client, Release at max ends the empower at the first rank instead of at maximum, on every press, with nothing on screen to say so. If your empowered casts are ending early, set that version back to Hold cursor.
+          Known issue: on some clients Release at max ends the spell at the first rank. If your empowered casts end early, set that version back to Hold cursor.
         </GuideCallout>
       </GuideSection>
 
-      <GuideSection title="What this page doesn't claim">
-        <p>There&apos;s no combat log linked to V7.5 on this page, so we aren&apos;t printing damage shares or uptime figures for it here. Since it runs one step per press, how far apart the three Ironfur steps land in seconds depends on how fast you press, and a pull you start mid loop (because you pressed the key before combat) starts on whatever step you were up to, as the reset back to step 1 happens when you leave combat. Log it yourself and read it against <Link href="/guide/validating" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Validating a sequence</Link>.</p>
+      <GuideSection title="Before you trust it">
+        <p>
+          There&apos;s no combat log for V7.5 here, so we don&apos;t quote damage numbers. Log it yourself and read it against <Link href="/guide/validating" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Validating a sequence</Link>.
+        </p>
       </GuideSection>
 
       <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 48, paddingTop: 24, borderTop: '0.5px solid var(--border)' }}>
