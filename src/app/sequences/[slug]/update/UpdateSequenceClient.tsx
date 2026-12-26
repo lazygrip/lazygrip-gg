@@ -6,6 +6,8 @@ import { SequenceStep, ActionNode } from '@/types'
 import { Wand2, X } from 'lucide-react'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { notifyDiscord } from '@/lib/notify-discord'
+import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
+import { playedSteps } from '@/lib/sequence-steps'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import type { EditableCollectionEntry, UpdateFormDefaults, UpdatePageData } from '@/lib/sequence-update'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
@@ -158,7 +160,8 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
       const firstVersionActions = data.sequences?.[0]?.versions?.[0]?.actions
       setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
       // Display in textarea with step separators so multiline steps are readable.
-      const stepsText = steps.map(s => s.text).join('\n---\n')
+      // Plain text cannot say that a step is switched off, so it holds the steps that play.
+      const stepsText = playedSteps(steps).map(s => s.text).join('\n---\n')
       setRawSteps(stepsText)
       setStepsAutoPopulated(true)
       setSequenceOptions(null)
@@ -180,7 +183,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
     if (decodeTimeoutRef.current) clearTimeout(decodeTimeoutRef.current)
 
     const trimmed = value.trim()
-    if (!trimmed || (!trimmed.toUpperCase().startsWith('!GRIP1!') && !trimmed.toUpperCase().startsWith('!EMS1!'))) {
+    if (!trimmed || !isAutoDecodedExport(trimmed)) {
       return
     }
 
@@ -220,7 +223,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
         setDecodedSteps(steps)
         const firstVersionActions = seq.versions?.[0]?.actions
         setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
-        setRawSteps(steps.map((s: SequenceStep) => s.text).join('\n---\n'))
+        setRawSteps(playedSteps(steps).map((s: SequenceStep) => s.text).join('\n---\n'))
         setStepsAutoPopulated(true)
         // Keep the full export string so the complete bundle is stored
         setGripString(pendingExportString)
@@ -734,7 +737,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
                     />
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10 }}>
                       <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)' }}>
-                        {entry.steps.length} steps
+                        {playedSteps(entry.steps).length} steps
                       </span>
                       <div>
                         <label style={{ display: 'block', fontSize: 'var(--text-xs)', fontWeight: 500, color: 'var(--text-secondary)', marginBottom: 4, fontFamily: 'var(--font-sans)' }}>

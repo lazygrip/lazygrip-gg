@@ -83,9 +83,9 @@ export interface ForgeAttribution {
   [key: string]: unknown;
 }
 
-// The inner COLLECTION payload wrapped by a Forge envelope (GSE-format sequences).
+// The payload wrapped by a Forge envelope: a GSE-format COLLECTION in version 1, a native GRIP-EMS one in version 2.
 export interface ForgeCollection {
-  type: "COLLECTION";
+  type?: string;
   [key: string]: unknown;
 }
 
@@ -93,6 +93,8 @@ export interface ForgeCollection {
 export interface ForgeEnvelope {
   forge: ForgeAttribution;
   collection: ForgeCollection;
+  /** True when the payload is the native GRIP-EMS shape, which the reader of !GRIP1! strings reads. */
+  native: boolean;
 }
 
 // --- Builder / import / export API shapes (Tier 2) ---

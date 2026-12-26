@@ -10,6 +10,7 @@
 // builder enforces, so converting never hands a sequence to whoever pasted it. A source
 // with no author is reported as such and is never given one. Encrypted or protected
 // GSE strings are refused by the decoder and stay refused.
+import { playedSteps } from "@/lib/sequence-steps";
 import { detectExportFormat } from "./serialization";
 import {
   importToBuilderModel,
@@ -30,7 +31,7 @@ export interface ConvertedSequenceSummary {
 export interface ConvertReport {
   /** The converted !GRIP1! export, ready to paste into GRIP-EMS with /gems import. */
   export: string;
-  /** What the pasted string was: GSE3 or FRG1 (a GRIP Forge export of GSE sequences). */
+  /** What the pasted string was: GSE3 or FRG1 (a GRIP Forge export, of either version). */
   source: "GSE3" | "FRG1";
   sequences: ConvertedSequenceSummary[];
   /** The author named in the source string, or null when the source names none. */
@@ -61,7 +62,7 @@ export function convertGseToEms(input: unknown): ConvertReport {
   }
   if (format !== "GSE3" && format !== "FRG1") {
     throw new ConvertInputError(
-      "That does not look like a GSE export. A GSE export starts with !GSE3!. If it is plain macro text, the builder can import it."
+      "That does not look like a GSE export. A GSE export starts with !GSE3! and a GRIP Forge export with !FRG1!. If it is plain macro text, the builder can import it."
     );
   }
 
@@ -80,7 +81,7 @@ export function convertGseToEms(input: unknown): ConvertReport {
   const sequences: ConvertedSequenceSummary[] = (decoded.sequences || []).map((seq: Loose) => {
     const versions: Loose[] = Array.isArray(seq.versions) ? seq.versions : [];
     const stepCount = versions.reduce((total, v) => {
-      const count = Array.isArray(v.steps) ? v.steps.length : Array.isArray(v.actions) ? v.actions.length : 0;
+      const count = Array.isArray(v.steps) ? playedSteps(v.steps).length : Array.isArray(v.actions) ? v.actions.length : 0;
       return total + count;
     }, 0);
     return {

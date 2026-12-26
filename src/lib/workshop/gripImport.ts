@@ -1,4 +1,4 @@
-import { decodeEMSExport } from "./emsDecoder";
+import { decodeEMSExport, normalizeDecodedEMS } from "./emsDecoder";
 import { normalizeDecodedGSE, decodeGSEExport } from "./gseDecoder";
 import { convertDecodedGseToGripExport } from "./absoluteUnitOfANonIssue";
 import { decodeForgeExport } from "./forgeImport";
@@ -775,9 +775,11 @@ function envelopeCatalogFlavour(envelope: unknown): CatalogFlavour {
 }
 
 // Surface GRIP Forge envelope attribution onto the imported model. The inner
-// sequences use the shared block-format metadata, so class/spec/author already
-// resolve from that; here we carry the forge-only fields (talent loadout,
-// tooling, authoring notes) that the shared payload does not include.
+// sequences carry their own metadata, so class/spec/author already resolve
+// from that; here we carry the forge-only fields (talent loadout, tooling,
+// authoring notes) that the payload does not include. Where no sequence names an
+// author, the author of the envelope is locked as one named in a sequence is,
+// because enforceAuthorLock removes an author that is not locked.
 function applyForgeAttribution(imported: LooseRecord, forge: LooseRecord): void {
   if (!imported?.model || !forge) {
     return;
@@ -792,6 +794,9 @@ function applyForgeAttribution(imported: LooseRecord, forge: LooseRecord): void 
   const exportMeta = imported.model.exportMeta || (imported.model.exportMeta = {});
   if (author && !String(exportMeta.author || "").trim()) {
     exportMeta.author = author;
+    exportMeta.originalAuthor = author;
+    exportMeta.lockedAuthor = author;
+    exportMeta.authorLocked = true;
   }
 
   for (const sequence of imported.model.sequences || []) {
@@ -850,7 +855,13 @@ function importToBuilderModel(input: unknown): ImportResult {
   }
 
   if (format === "FRG1") {
-    const { forge, collection } = decodeForgeExport(code);
+    const { forge, collection, native } = decodeForgeExport(code);
+    if (native) {
+      const imported = importFromDecoded(normalizeDecodedEMS(collection), collection);
+      applyForgeAttribution(imported, forge);
+      enforceSpellNamesDefault(imported.model, envelopeCatalogFlavour(imported.envelope));
+      return imported;
+    }
     const decodedGse = normalizeDecodedGSE(collection);
     const converted = convertDecodedGseToGripExport(decodedGse);
     const rawPayload = decodeEMSPayload(converted.export);

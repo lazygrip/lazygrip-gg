@@ -45,6 +45,11 @@ export type ActionNode = {
   repeat?: number
   interval?: number
   variable?: string
+  // Set on a block that its author switched off. The game skips it and everything inside it.
+  disabled?: boolean
+  // Which branch of its If block a child is in. Trees stored before 2026-12-26
+  // can hold an If whose children do not say.
+  branch?: 'then' | 'else'
   children?: ActionNode[]
 }
 
@@ -168,6 +173,9 @@ export type SequenceStep = {
   text: string
   char_count: number
   label?: string
+  // Set on a step that does not run, because the author switched it or a block
+  // around it off. Lists stored before 2026-12-26 do not say.
+  disabled?: boolean
 }
 
 export type KeybindInfo = {

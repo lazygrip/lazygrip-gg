@@ -13,6 +13,7 @@ import { sequenceTagline } from '@/lib/sequence-seo'
 import RenderedContent from '@/components/editor/RenderedContent'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { normalizeCollectionEntries } from '@/lib/collection-entries'
+import { playedSteps } from '@/lib/sequence-steps'
 import type { SequencePageResult } from '@/lib/sequence-server'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import { trackEvent } from '@/lib/analytics'
@@ -875,7 +876,11 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
   // actionsSteps carries the hierarchical Loop/If/Action tree (see
   // ActionNode in src/types/index.ts) when the selected version has it;
   // falls back to the flat array for versions saved before migration 025.
-  const steps = selectedVersion?.raw_steps || sequence.raw_steps || []
+  //
+  // Both flat lists here, this one and activeSteps for a collection, stand for what
+  // the sequence plays, so a step that is stored as switched off is not in them.
+  const steps = playedSteps(selectedVersion?.raw_steps || sequence.raw_steps || [])
+  const activeSteps = playedSteps(activeEntry?.steps ?? [])
   const actionsTree = selectedVersion?.actions ?? sequence.actions ?? null
   const visibleSteps = showAllSteps ? steps : steps.slice(0, 8)
   // Whether there's a real, non-empty actions tree to render through
@@ -1495,13 +1500,13 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                     not just truthiness: activeEntry.actions can be a real,
                     persisted, but empty array, and the render ternary below
                     already treats that as "no tree" and falls back to
-                    activeEntry.steps -- this badge needs to agree with that
+                    activeSteps -- this badge needs to agree with that
                     or it shows "0 steps" next to a list that's actually
                     rendering N real steps from the flat fallback. */}
                 <Badge color="#888">
                   {activeEntry.actions && activeEntry.actions.length > 0
                     ? countActionSteps(activeEntry.actions)
-                    : activeEntry.steps.length} steps
+                    : activeSteps.length} steps
                 </Badge>
               </div>
 
@@ -1541,7 +1546,7 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
               ) : (
                 <>
                   <div style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)' }}>
-                    {(showAllSteps ? activeEntry.steps : activeEntry.steps.slice(0, 8)).map((step: any, i: number) => (
+                    {(showAllSteps ? activeSteps : activeSteps.slice(0, 8)).map((step: any, i: number) => (
                       <div key={i} style={{
                         display: 'flex', gap: 10, padding: '6px 0',
                         borderBottom: '0.5px solid var(--border)',
@@ -1563,7 +1568,7 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                       </div>
                     ))}
                   </div>
-                  {activeEntry.steps.length > 8 && (
+                  {activeSteps.length > 8 && (
                     <button onClick={() => setShowAllSteps(s => !s)} style={{
                       display: 'flex', alignItems: 'center', gap: 4,
                       marginTop: 12, background: 'none', border: 'none',
@@ -1572,7 +1577,7 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                     }}>
                       {showAllSteps
                         ? <><ChevronUp size={13} /> Show fewer steps</>
-                        : <><ChevronDown size={13} /> Show all {activeEntry.steps.length} steps</>
+                        : <><ChevronDown size={13} /> Show all {activeSteps.length} steps</>
                       }
                     </button>
                   )}
