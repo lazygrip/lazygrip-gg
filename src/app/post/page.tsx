@@ -11,6 +11,7 @@ import { notifyDiscord } from '@/lib/notify-discord'
 import { trackEvent } from '@/lib/analytics'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
+import MacroCheckHeadsUp from '@/components/post/MacroCheckHeadsUp'
 import { LATEST_PATCH, PATCH_VERSIONS } from '@/lib/patches'
 
 const EMPTY_FORM = {
@@ -1719,6 +1720,7 @@ async function runDecode(exportString: string) {
                   {decodeError}
                 </p>
               )}
+              <MacroCheckHeadsUp code={form.grip_string} gameVersion={form.game_version} />
             </div>
 
             {/* Single sequence steps textarea -- hidden when collection detected */}
