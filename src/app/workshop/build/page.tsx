@@ -16,6 +16,8 @@ import { compiledStepLengths, overLimitMessage, type StepLength } from '@/lib/wo
 import { checkIfCondition } from '@/lib/workshop/conditionCheck'
 import { StepNotes, StepNotesContext, useStepNotes } from './StepNotes'
 import ProblemBar from './ProblemBar'
+import GuideLink from './GuideLink'
+import { LOSE_WORK, blockHasContent, fingerprint, hasTypedStep, leavesBuilder, okToDelete } from './unsaved'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -606,7 +608,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
         <div style={{ fontSize: 'var(--text-xs)', color: overLimit ? '#c0392b' : nearLimit ? '#c8960c' : 'var(--text-muted)', textAlign: 'right', marginTop: 4, lineHeight: 1.4 }}>
           {total} / 255 characters · {stepLen} from step{compiled?.joined ? ` · ${conditionLen} from the If joining Then and Else into one line` : conditionLen > 0 ? ` · ${conditionLen} from the If condition` : ''}{keyPressLen > 0 ? ` · ${keyPressLen} from Key Press and Release` : ''}
         </div>
-        {overMessage && <div data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c0392b', marginTop: 4, lineHeight: 1.4 }}>{overMessage}</div>}
+        {overMessage && <div data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c0392b', marginTop: 4, lineHeight: 1.4 }}>{overMessage} <GuideLink to="building-sequences#the-keypress-field-and-what-it-is-for">The 255 limit in the guide</GuideLink></div>}
         <StepNotes id={action.id} text={action.macro || ''} />
       </div>
     </div>
@@ -655,7 +657,7 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
   depth: number; classId: number; keyPressLen: number; droppableId?: string; dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
   function updateChild(i: number, u: BuilderAction) { const c = [...(action.children || [])]; c[i] = u; onUpdate({ ...action, children: c }) }
-  function deleteChild(i: number) { onUpdate({ ...action, children: (action.children || []).filter((_, j) => j !== i) }) }
+  function deleteChild(i: number) { if (okToDelete(blockHasContent((action.children || [])[i]), 'this block')) onUpdate({ ...action, children: (action.children || []).filter((_, j) => j !== i) }) }
   function moveChild(i: number, dir: -1 | 1) { const c = [...(action.children || [])]; const t = i + dir; if (t < 0 || t >= c.length) return; [c[i], c[t]] = [c[t], c[i]]; onUpdate({ ...action, children: c }) }
   function cloneChild(i: number) { const c = [...(action.children || [])]; c.splice(i + 1, 0, deepCloneAction(c[i])); onUpdate({ ...action, children: c }) }
   function addChild(type: BuilderAction['type']) {
@@ -690,7 +692,7 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
   depth: number; classId: number; keyPressLen: number; droppableThenId?: string; droppableElseId?: string; dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
   function updateBranch(branch: 'then' | 'else', i: number, u: BuilderAction) { const a = [...(action[branch] || [])]; a[i] = u; onUpdate({ ...action, [branch]: a }) }
-  function deleteBranch(branch: 'then' | 'else', i: number) { onUpdate({ ...action, [branch]: (action[branch] || []).filter((_, j) => j !== i) }) }
+  function deleteBranch(branch: 'then' | 'else', i: number) { if (okToDelete(blockHasContent((action[branch] || [])[i]), 'this block')) onUpdate({ ...action, [branch]: (action[branch] || []).filter((_, j) => j !== i) }) }
   function moveBranch(branch: 'then' | 'else', i: number, dir: -1 | 1) { const a = [...(action[branch] || [])]; const t = i + dir; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; onUpdate({ ...action, [branch]: a }) }
   function cloneBranch(branch: 'then' | 'else', i: number) { const a = [...(action[branch] || [])]; a.splice(i + 1, 0, deepCloneAction(a[i])); onUpdate({ ...action, [branch]: a }) }
   return (
@@ -987,7 +989,7 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
 
   function updateActions(actions: BuilderAction[]) { onUpdate({ ...version, actions }) }
   function updateAction(i: number, u: BuilderAction) { const a = [...version.actions]; a[i] = u; updateActions(a) }
-  function deleteAction(i: number) { updateActions(version.actions.filter((_, j) => j !== i)) }
+  function deleteAction(i: number) { if (okToDelete(blockHasContent(version.actions[i]), 'this block')) updateActions(version.actions.filter((_, j) => j !== i)) }
   function moveAction(i: number, dir: -1 | 1) { const a = [...version.actions]; const t = i + dir; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; updateActions(a) }
   function cloneAction(i: number) { const a = [...version.actions]; a.splice(i + 1, 0, deepCloneAction(a[i])); updateActions(a) }
   function addAction(type: BuilderAction['type']) {
@@ -1031,13 +1033,16 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
           </div>
         </div>
         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-4px 0 0' }}>{version.stepFunction}: {STEP_FUNCTION_HELP[version.stepFunction]}</p>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-8px 0 0', lineHeight: 1.5 }}>Reset on sends you back to step 1: when you leave combat, change target out of combat, swap gear out of combat, change spec, or stop pressing for the Idle number of seconds. <GuideLink to="features-and-behavior#reset-conditions">Reset conditions in the guide</GuideLink></p>
         <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             <label style={S.label()}>Key Press</label>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional. These lines go out in front of every step. The one already there picks a new enemy when you don&apos;t have a live one. <GuideLink to="building-sequences#the-keypress-field-and-what-it-is-for">Key Press in the guide</GuideLink></p>
             <MacroTextarea value={version.keyPress} onChange={v => onUpdate({ ...version, keyPress: v })} rows={3} classId={classId} style={S.textarea()} />
           </div>
-          <div>
+          <div style={{ display: 'flex', flexDirection: 'column' }}>
             <label style={S.label()}>Key Release</label>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional, and most people leave it empty. These lines go on the end of every step, and like Key Press they count toward the 255.</p>
             <MacroTextarea value={version.keyRelease} onChange={v => onUpdate({ ...version, keyRelease: v })} placeholder="Optional" rows={3} classId={classId} style={S.textarea()} />
           </div>
         </div>
@@ -1060,12 +1065,12 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
                 }
               } catch { onUpdate({ ...version, useSpellIds: toIds }) }
             }} />
-            <button className="wb-resetall" onClick={() => onUpdate({ ...version, actions: [] })} style={{ ...S.btn(), fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: 4 }} title="Reset all blocks">
+            <button className="wb-resetall" onClick={() => { if (okToDelete(version.actions.length > 0, 'every block in this version')) onUpdate({ ...version, actions: [] }) }} style={{ ...S.btn(), fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: 4 }} title="Reset all blocks">
               <RotateCcw size={11} /> Reset all
             </button>
           </div>
           {version.actions.length > 0 && (
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step.</p>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step. Tick Every on a step to have it dropped in again every so many steps, which suits buffs and cooldowns. <GuideLink to="features-and-behavior#interleave-weave">Every in the guide</GuideLink></p>
           )}
           <StepLengthContext.Provider value={compiledStepLengths(version.actions)}>
           <StepNotesContext.Provider value={stepNotes}>
@@ -1080,11 +1085,16 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
+// The back button can't be stopped, so work is held here while the tab stays
+// open on the site, and picked up again on the way back. A refresh clears it,
+// which is what the leave warning is for.
+let kept: { model: BuilderModel; seqId: string; verId: string } | null = null
+
 export default function WorkshopBuildPage() {
   const [loading, setLoading] = useState(true)
-  const [model, setModel] = useState<BuilderModel>(defaultModel)
-  const [activeSeqId, setActiveSeqId] = useState<string>('')
-  const [activeVerId, setActiveVerId] = useState<string>('')
+  const [model, setModel] = useState<BuilderModel>(() => kept?.model ?? defaultModel())
+  const [activeSeqId, setActiveSeqId] = useState<string>(() => kept?.seqId ?? '')
+  const [activeVerId, setActiveVerId] = useState<string>(() => kept?.verId ?? '')
   const [exportCode, setExportCode] = useState('')
   const [warnings, setWarnings] = useState<string[]>([])
   const [copied, setCopied] = useState(false)
@@ -1132,11 +1142,36 @@ export default function WorkshopBuildPage() {
     })
   }, [router])
 
+  // Anything that differs from a blank builder is worth a warning before it goes.
+  const blank = useRef('')
+  function hasWork(): boolean {
+    if (!blank.current) blank.current = fingerprint(defaultModel())
+    return fingerprint(modelRef.current) !== blank.current
+  }
+
+  const warnBeforeUnload = useEffectEvent((e: BeforeUnloadEvent) => { if (hasWork()) { e.preventDefault(); e.returnValue = '' } })
+  // Links inside the site change page without unloading it, so they are asked here.
+  const askBeforeLink = useEffectEvent((e: MouseEvent) => {
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null
+    if (!a || !leavesBuilder(e, { href: a.href, target: a.target, download: a.hasAttribute('download') }, window.location.href)) return
+    if (hasWork() && !window.confirm(LOSE_WORK)) { e.preventDefault(); e.stopPropagation() }
+  })
+  useEffect(() => {
+    const unload = (e: BeforeUnloadEvent) => warnBeforeUnload(e)
+    const click = (e: MouseEvent) => askBeforeLink(e)
+    window.addEventListener('beforeunload', unload)
+    document.addEventListener('click', click, true)
+    return () => {
+      window.removeEventListener('beforeunload', unload)
+      document.removeEventListener('click', click, true)
+    }
+  }, [])
+
   async function buildExport() {
     const currentModel = modelRef.current
     const serialized = JSON.stringify(currentModel)
     if (serialized === lastPayload.current) return
-    const hasContent = currentModel.sequences.some(s => s.versions.some(v => v.actions.some(a => a.type === 'action' && (a.macro || '').trim())))
+    const hasContent = currentModel.sequences.some(s => s.versions.some(v => hasTypedStep(v.actions)))
     if (!hasContent) { setExportCode(''); setWarnings([]); return }
     try {
       const res = await fetch('/api/workshop/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: serialized })
@@ -1164,6 +1199,9 @@ export default function WorkshopBuildPage() {
     })
   }, [user])
 
+  const keepWork = useEffectEvent(() => { kept = hasWork() ? { model: modelRef.current, seqId: activeSeqId, verId: activeVerId } : null })
+  useEffect(() => () => keepWork(), [])
+
   const activeSeq = model.sequences.find(s => s.id === activeSeqId) || model.sequences[0]
   const activeVer = activeSeq?.versions.find(v => v.id === activeVerId) || activeSeq?.versions[0]
 
@@ -1181,6 +1219,8 @@ export default function WorkshopBuildPage() {
   function deleteSequence(id: string) {
     const remaining = model.sequences.filter(s => s.id !== id)
     if (!remaining.length) return
+    const doomed = model.sequences.find(s => s.id === id)
+    if (!okToDelete(Boolean(doomed?.versions.some(v => v.actions.length)), 'this sequence')) return
     setModel(m => ({ ...m, sequences: remaining }))
     if (activeSeqId === id) { setActiveSeqId(remaining[0].id); setActiveVerId(remaining[0].versions[0].id) }
   }
@@ -1195,6 +1235,7 @@ export default function WorkshopBuildPage() {
   }
   function deleteVersion(id: string) {
     if (activeSeq.versions.length <= 1) return
+    if (!okToDelete(Boolean(activeSeq.versions.find(v => v.id === id)?.actions.length), 'this version')) return
     const remaining = activeSeq.versions.filter(v => v.id !== id)
     updateSeq({ ...activeSeq, versions: remaining })
     if (activeVerId === id) setActiveVerId(remaining[0].id)
@@ -1202,6 +1243,7 @@ export default function WorkshopBuildPage() {
 
   async function importIntoBuilder() {
     if (!importInput.trim()) { setImportError('Paste a GRIP export or macro text to import.'); return }
+    if (hasWork() && !window.confirm("Importing replaces what you've built here. Carry on?")) return
     try {
       const res = await fetch('/api/workshop/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: importInput.trim() }) })
       const data = await res.json()
@@ -1311,7 +1353,7 @@ export default function WorkshopBuildPage() {
       {GAME_VERSIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
     </select>
   {user ? (
-    <Link href={`/post?gv=${gameVersion}`} style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
+    <Link href={`/post?gv=${gameVersion}`} target="_blank" style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
       Share on LazyGrip
     </Link>
   ) : (
@@ -1333,6 +1375,17 @@ export default function WorkshopBuildPage() {
     <RotateCcw size={12} /> Reset Builder
   </button>
 </div>
+
+      {exportCode && (
+        <div style={{ marginBottom: 12, padding: '10px 14px', border: '0.5px solid var(--accent)', borderRadius: 'var(--radius-md)', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+          <p style={{ margin: 0 }}><strong style={{ color: 'var(--text-primary)' }}>Next, get it into the game.</strong> Click Copy, then in game type <code>/gems import</code>, paste it in and import. After that open the sequence in the GRIP-EMS editor, go to the Keybind tab and press the key you want, and that key plays it.</p>
+          <p style={{ margin: '4px 0 0' }}>Sharing it too? Copy it first and paste it into the share page, which opens in a new tab so your build stays put.</p>
+          <p style={{ margin: '4px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
+            <GuideLink to="features-and-behavior#importing-sequences-and-macro-name-collisions">How importing works</GuideLink>
+            <GuideLink to="installation#what-you-will-not-see-and-why">How to bind a key</GuideLink>
+          </p>
+        </div>
+      )}
 
       {/* Import bar */}
       <div style={{ marginBottom: 12, border: '0.5px solid var(--border)', borderRadius: 'var(--radius-md)', overflow: 'hidden' }}>
@@ -1365,6 +1418,28 @@ export default function WorkshopBuildPage() {
 
       {/* Sequence workspace */}
       <div style={{ background: 'var(--bg-secondary)', border: '0.5px solid var(--border)', borderRadius: '0 var(--radius-lg) var(--radius-lg) var(--radius-lg)', padding: '16px' }}>
+
+        {/* The three things to set first, out in the open */}
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>Start here. Name your sequence and pick your class, so the spell list knows what you play.</p>
+        <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr', gap: 12, marginBottom: 16 }}>
+          <div>
+            <label style={S.label()}>Sequence name</label>
+            <CopyField text={activeSeq.name} label="Copy sequence name"><input aria-label="Sequence name" value={activeSeq.name} onChange={e => updateSeq({ ...activeSeq, name: e.target.value })} style={{ ...S.input(), width: '100%', fontFamily: 'var(--font-mono)' }} /></CopyField>
+          </div>
+          <div>
+            <label style={S.label()}>Class</label>
+            <select aria-label="Class" value={activeSeq.classId} onChange={e => updateSeq({ ...activeSeq, classId: Number(e.target.value), specId: null })} style={{ ...S.select(), width: '100%' }}>
+              {CLASS_OPTIONS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+            </select>
+          </div>
+          <div>
+            <label style={S.label()}>Spec</label>
+            <select aria-label="Spec" value={activeSeq.specId ?? ''} onChange={e => updateSeq({ ...activeSeq, specId: e.target.value ? Number(e.target.value) : null })} style={{ ...S.select(), width: '100%' }} disabled={!activeSeq.classId}>
+              <option value="">Any / unknown</option>
+              {(getClassById(activeSeq.classId)?.specs || []).map(spec => <option key={spec.id} value={spec.id}>{spec.name}</option>)}
+            </select>
+          </div>
+        </div>
 
         {/* Config panel */}
         <div style={{ marginBottom: 16 }}>
@@ -1409,21 +1484,6 @@ export default function WorkshopBuildPage() {
                   </div>
                 </div>
               )}
-              <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-                <div>
-                  <label style={S.label()}>Class</label>
-                  <select value={activeSeq.classId} onChange={e => updateSeq({ ...activeSeq, classId: Number(e.target.value), specId: null })} style={{ ...S.select(), width: '100%' }}>
-                    {CLASS_OPTIONS.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label style={S.label()}>Spec</label>
-                  <select value={activeSeq.specId ?? ''} onChange={e => updateSeq({ ...activeSeq, specId: e.target.value ? Number(e.target.value) : null })} style={{ ...S.select(), width: '100%' }} disabled={!activeSeq.classId}>
-                    <option value="">Any / unknown</option>
-                    {(getClassById(activeSeq.classId)?.specs || []).map(spec => <option key={spec.id} value={spec.id}>{spec.name}</option>)}
-                  </select>
-                </div>
-              </div>
               <div>
                 <label style={S.label()}>WoW patch</label>
                 <CopyField text={model.exportMeta.wowPatch || ''} label="Copy WoW patch" width={200}><input value={model.exportMeta.wowPatch || ''} onChange={e => setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, wowPatch: e.target.value } }))} placeholder="Optional, e.g. 12.1.7" style={{ ...S.input(), width: '100%' }} /></CopyField>
@@ -1434,10 +1494,6 @@ export default function WorkshopBuildPage() {
                   <input value={model.exportMeta.talentString || ''} onChange={e => setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, talentString: e.target.value } }))} placeholder="Optional, applies to all sequences unless overridden below" style={{ ...S.input(), width: '100%', fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', paddingRight: 44 }} />
                   <CopyButton text={model.exportMeta.talentString || ''} label="Copy collection talent string" size={12} style={{ position: 'absolute', top: '50%', right: 4, transform: 'translateY(-50%)' }} />
                 </div>
-              </div>
-              <div>
-                <label style={S.label()}>Sequence name</label>
-                <CopyField text={activeSeq.name} label="Copy sequence name"><input value={activeSeq.name} onChange={e => updateSeq({ ...activeSeq, name: e.target.value })} style={{ ...S.input(), width: '100%', fontFamily: 'var(--font-mono)' }} /></CopyField>
               </div>
               <div>
                 <label style={S.label()}>Description</label>
