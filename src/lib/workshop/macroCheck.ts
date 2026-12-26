@@ -1,5 +1,6 @@
 import rulesFile from "@/data/macro-check-rules.json";
 import { playedSteps } from "@/lib/sequence-steps";
+import { keyLinesLength, macroLength } from "./macroLength";
 import {
   catalogFlavourForPatch,
   classIdToCatalogKey,
@@ -68,20 +69,6 @@ type Loose = Record<string, unknown>;
 interface StepRef {
   text: string;
   label: string;
-}
-
-// How EMS counts a macro: its own D.TextLength takes the UTF-8 bytes of the text
-// and drops the continuation bytes (0x80 to 0xBF), so a letter outside ASCII is
-// one character, not two or three. Measured in EMS v2.4.30, Data/Defaults.lua.
-function macroLength(text: string): number {
-  const bytes = Buffer.from(text, "utf8");
-  let continuation = 0;
-  for (const byte of bytes) {
-    if (byte >= 0x80 && byte <= 0xbf) {
-      continuation += 1;
-    }
-  }
-  return bytes.length - continuation;
 }
 
 // The text inside each [..] group of a line, found in one pass. A [ with no ]
@@ -322,9 +309,7 @@ function listOf(labels: string[]): string {
 }
 
 function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, where: string, out: CheckFinding[]): void {
-  const extra = Number(LIMITS.keyLineExtra) || 0;
-  const kpCost = macroLength(keyPress) > 0 ? macroLength(keyPress) + extra : 0;
-  const krCost = macroLength(keyRelease) > 0 ? macroLength(keyRelease) + extra : 0;
+  const keyCost = keyLinesLength(keyPress, keyRelease);
   const cap = Number(LIMITS.macroChars);
   const warn = Number(LIMITS.warnAtChars);
 
@@ -336,11 +321,10 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
 
   for (const step of steps) {
     const own = macroLength(step.text);
-    const total = own + kpCost + krCost;
+    const total = own + keyCost;
     if (own > cap) {
       const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the most a step can hold is ${cap}.`, quoteOf(step.text));
       // Leave room for Key Press and Key Release when they fit alongside a step at all.
-      const keyCost = kpCost + krCost;
       const suggestion = splitStep(step.text, cap - (keyCost <= 150 ? keyCost : 0));
       if (suggestion) {
         found.suggestion = suggestion;
@@ -585,6 +569,46 @@ function checkSyntax(steps: StepRef[], where: string, out: CheckFinding[]): void
     const tokens = [...new Set(resets.map((r) => r.token))];
     out.push(finding("castsequence-reset-unknown", where, `"${tokens.slice(0, 3).join('", "')}" is not a reset option the wiki lists.`, resets[0].quote));
   }
+}
+
+export interface StepCheckContext {
+  classId?: unknown;
+  wowPatch?: unknown;
+  keyPress?: string;
+  keyRelease?: string;
+}
+
+// One step on its own, for the line under each step box in the Workshop builder.
+// The same rules as checkDecoded, minus the "getting close to 255" note, which the
+// character counter next to the box already shows.
+export function checkStep(text: string, context: StepCheckContext = {}): CheckFinding[] {
+  if (!text.trim()) {
+    return [];
+  }
+  const flavour = catalogFlavourForPatch(context.wowPatch);
+  const classKey = classIdToCatalogKey(context.classId);
+  const steps: StepRef[] = [{ text, label: "this step" }];
+  const where = "This step";
+  const findings: CheckFinding[] = [];
+  checkLengths(steps, context.keyPress || "", context.keyRelease || "", where, findings);
+  checkSpells(steps, classKey, flavour, where, findings);
+  checkSpellIds(steps, where, findings);
+  checkSyntax(steps, where, findings);
+  checkCooldownPairs(steps, where, findings);
+  checkConditions(steps, where, findings);
+
+  const order: Record<CheckTier, number> = { error: 0, warning: 1, note: 2 };
+  return findings
+    .filter((f) => f.rule !== "step-near-limit")
+    .map((f) => {
+      // The grouped wording ("1 step (1) goes past...") reads badly under a single box.
+      if (f.rule === "modifiers-dropped") {
+        const total = macroLength(text) + keyLinesLength(context.keyPress || "", context.keyRelease || "");
+        return { ...f, detail: `${total} characters with Key Press and Key Release added, the most that fits is ${LIMITS.macroChars}.` };
+      }
+      return f;
+    })
+    .sort((a, b) => order[a.tier] - order[b.tier]);
 }
 
 // `decoded` is the object decodeExport returns (or the decode route's trimmed

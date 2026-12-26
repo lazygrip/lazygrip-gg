@@ -11,6 +11,8 @@ import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
 import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
 import { patchForSequence } from '@/lib/workshop/patchForSequence'
+import { keyLinesLength, macroLength } from '@/lib/workshop/macroLength'
+import { StepNotes, StepNotesContext, useStepNotes } from './StepNotes'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -229,14 +231,12 @@ function getDebugWarnings(model: BuilderModel): DebugWarning[] {
   for (const seq of model.sequences) {
     for (let vi = 0; vi < seq.versions.length; vi++) {
       const ver = seq.versions[vi]
-      const keyPressLen = (ver.keyPress || '').length
-      const keyReleaseLen = (ver.keyRelease || '').length
-      const keyTotal = keyPressLen + keyReleaseLen
+      const keyTotal = keyLinesLength(ver.keyPress || '', ver.keyRelease || '')
       const vLabel = seq.versions.length > 1 ? `${seq.name} · ${ver.name || `Version ${vi + 1}`}` : seq.name
       for (let ai = 0; ai < ver.actions.length; ai++) {
         const action = ver.actions[ai]
         if (action.type === 'action') {
-          const stepLen = (action.macro || '').length
+          const stepLen = macroLength(action.macro || '')
           const total = stepLen + keyTotal
           if (total > 255) {
             warnings.push({ path: `${vLabel} · Step #${ai + 1}`, message: `Over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
@@ -246,7 +246,7 @@ function getDebugWarnings(model: BuilderModel): DebugWarning[] {
           for (let ci = 0; ci < (action.children || []).length; ci++) {
             const child = action.children![ci]
             if (child.type === 'action') {
-              const stepLen = (child.macro || '').length
+              const stepLen = macroLength(child.macro || '')
               const total = stepLen + keyTotal
               if (total > 255) {
                 warnings.push({ path: `${vLabel} · Loop #${ai + 1} · Step #${ci + 1}`, message: `Over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
@@ -521,7 +521,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   onDelete: () => void; onMoveUp: () => void; onMoveDown: () => void; onClone: () => void
   classId: number; keyPressLen: number; dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
-  const stepLen = (action.macro || '').length
+  const stepLen = macroLength(action.macro || '')
   const total = stepLen + keyPressLen
   const overLimit = total > 255
   const nearLimit = total > 200
@@ -571,6 +571,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
         <div style={{ fontSize: 'var(--text-xs)', color: overLimit ? '#c0392b' : nearLimit ? '#c8960c' : 'var(--text-muted)', textAlign: 'right', marginTop: 4, lineHeight: 1.4 }}>
           {total} / 255 characters {keyPressLen > 0 ? `(incl. key bind)` : ''} · {stepLen} from step{keyPressLen > 0 ? ` · ${keyPressLen} from key bind` : ''}
         </div>
+        <StepNotes id={action.id} text={action.macro || ''} />
       </div>
     </div>
   )
@@ -935,7 +936,8 @@ function applyReorderToActions(actions: BuilderAction[], sourceId: string, sourc
 
 function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion; onUpdate: (v: BuilderVersion) => void; classId: number }) {
   const wowPatch = useContext(PatchContext)
-  const keyPressLen = (version.keyPress || '').length + (version.keyRelease || '').length
+  const keyPressLen = keyLinesLength(version.keyPress || '', version.keyRelease || '')
+  const stepNotes = useStepNotes(version.actions, { classId, wowPatch, keyPress: version.keyPress || '', keyRelease: version.keyRelease || '' })
 
   function updateActions(actions: BuilderAction[]) { onUpdate({ ...version, actions }) }
   function updateAction(i: number, u: BuilderAction) { const a = [...version.actions]; a[i] = u; updateActions(a) }
@@ -1015,7 +1017,9 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
               <RotateCcw size={11} /> Reset all
             </button>
           </div>
-          <BlockList actions={version.actions} onUpdate={updateAction} onDelete={deleteAction} onMove={moveAction} onClone={cloneAction} classId={classId} keyPressLen={keyPressLen} droppableId="root" />
+          <StepNotesContext.Provider value={stepNotes}>
+            <BlockList actions={version.actions} onUpdate={updateAction} onDelete={deleteAction} onMove={moveAction} onClone={cloneAction} classId={classId} keyPressLen={keyPressLen} droppableId="root" />
+          </StepNotesContext.Provider>
         </div>
       </div>
     </DragDropContext>
