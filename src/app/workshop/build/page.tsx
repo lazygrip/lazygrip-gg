@@ -1024,7 +1024,7 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-4px 0 0' }}>{version.stepFunction}: {STEP_FUNCTION_HELP[version.stepFunction]}</p>
         <div>
           <button type="button" className="wb-wrapbtn" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
-            <span style={{ fontWeight: 600, color: 'var(--accent)', fontSize: 'var(--text-sm)' }}>{moreOpen ? '▼' : '▶'} More options</span> Key Press, Key Release and reset settings. You can skip these on your first go.{inUse && ` Already set: ${inUse}.`}
+            <span style={{ fontWeight: 600, color: 'var(--accent)', fontSize: 'var(--text-sm)' }}>{moreOpen ? '▼' : '▶'} More options</span> Key Press, Key Release and reset settings. You can skip these on your first go.{inUse && <>{' '}<span style={{ display: 'inline-block', background: '#2563eb', color: 'white', fontWeight: 700, padding: '2px 8px', borderRadius: 'var(--radius-md)' }}>Already set: {inUse}</span></>}
           </button>
           {moreOpen && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
