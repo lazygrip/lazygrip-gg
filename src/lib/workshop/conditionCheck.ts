@@ -116,8 +116,14 @@ export function checkIfCondition(value: string): ConditionNote[] {
       }
       if (!word || seen.has(word) || isKnownCondition(word)) continue;
       seen.add(word);
+      const base = word.startsWith("no") && word.length > 2 ? word.slice(2) : word;
+      const removed = REMOVED[word] || REMOVED[base];
       const suggestions = typoSuggestions(word);
-      if (suggestions.length) {
+      if (removed) {
+        notes.push({ tier: "warning", text: `"${word}" won't work. ${removed}` });
+      } else if (NOT_CONDITIONALS.has(word) || NOT_CONDITIONALS.has(base)) {
+        notes.push({ tier: "warning", text: `"${word}" isn't a macro condition, so as written it won't do what you meant. Macros can't check that.` });
+      } else if (suggestions.length) {
         notes.push({ tier: "warning", text: `${typoSentence(word, suggestions)}. As written it won't do what you meant.` });
       } else {
         // Only a note: the list can lag behind the game, so this may be a real one.

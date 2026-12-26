@@ -57,6 +57,7 @@ describe('mistyped conditions', () => {
   it('warns under the If box', () => {
     expect(checkIfCondition('combt')[0].text).toContain('"combat"')
     expect(checkIfCondition('combt')[0].tier).toBe('warning')
+    for (const bad of ['buff', 'nodebuff', 'cooldown', 'talent:1/1']) expect(checkIfCondition(bad).map(n => n.tier), bad).toEqual(['warning'])
     expect(checkIfCondition('zzzzzz').map(n => n.tier)).toEqual(['note'])
     for (const ok of ['', '= true', '~Burst~', 'combat', '[combat,mod:shift][harm]', '@focus,nodead']) expect(checkIfCondition(ok), ok).toEqual([])
   })
