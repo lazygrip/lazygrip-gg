@@ -12,6 +12,7 @@ import { MAX_BUILD_DEPTH, MAX_BUILD_STEPS } from "./limits";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
+import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
 
 type LooseRecord = Record<string, any>;
 
@@ -187,14 +188,6 @@ function attachNodeMetadata(target: LooseRecord, action: LooseRecord): LooseReco
   return target;
 }
 
-// The condition shapes EMS refuses to read (MS.ParseCondBoxInput, v2.4.31). It
-// leaves the whole If out in game without saying so, so the builder says it.
-function conditionEmsCannotRead(condition: string): boolean {
-  if (condition.includes(";")) return true;
-  if (!condition.startsWith("[")) return /[[\]]/.test(condition);
-  return !/^(\[\s*[^\]\s][^\]]*\]\s*)+$/.test(condition);
-}
-
 function prefixWarning(contextLabel: string, message: string): string {
   return contextLabel ? `${contextLabel}: ${message}` : message;
 }
@@ -291,7 +284,7 @@ function createActionNormalizer(
       const node: LooseRecord = { type: "if", variable, children: [thenBranch, elseBranch] };
       // EMS decides these when it compiles. Without the flag it reads the text as
       // a macro condition and writes "/cast [= true] Spell".
-      if (/^=\s*(true|false)$/.test(variable) || /^~\w+~$/.test(variable)) {
+      if (isVarCondition(variable)) {
         node.varCond = true;
       } else if (conditionEmsCannotRead(variable)) {
         warn(`GRIP-EMS can't read the condition on ${name}, so it'd leave that whole If out in game. Check it for a semicolon or a missing or empty bracket.`);

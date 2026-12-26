@@ -12,7 +12,10 @@ import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
 import { patchForSequence } from '@/lib/workshop/patchForSequence'
 import { keyLinesLength, macroLength } from '@/lib/workshop/macroLength'
+import { compiledStepLengths, overLimitMessage, type StepLength } from '@/lib/workshop/compiledLength'
+import { checkIfCondition } from '@/lib/workshop/conditionCheck'
 import { StepNotes, StepNotesContext, useStepNotes } from './StepNotes'
+import ProblemBar from './ProblemBar'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -137,6 +140,13 @@ interface DebugWarning {
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const STEP_FUNCTIONS: StepFunction[] = ['Sequential', 'Priority', 'ReversePriority', 'Random']
+const STEP_FUNCTION_HELP: Record<StepFunction, string> = {
+  Sequential: 'one step per key press, top to bottom, then back to the top.',
+  Priority: 'plays step 1, then 1 2, then 1 2 3 and so on, so the top steps come up most.',
+  ReversePriority: 'like Priority turned upside down, so the bottom steps come up most.',
+  Random: 'picks any step on each key press.',
+}
+const StepLengthContext = createContext<Map<string, StepLength>>(new Map())
 const CLASS_OPTIONS = [
   [0, 'Any / unknown'], [1, 'Warrior'], [2, 'Paladin'], [3, 'Hunter'], [4, 'Rogue'],
   [5, 'Priest'], [6, 'Death Knight'], [7, 'Shaman'], [8, 'Mage'], [9, 'Warlock'],
@@ -237,16 +247,15 @@ function getDebugWarnings(model: BuilderModel): DebugWarning[] {
       const keyTotal = keyLinesLength(ver.keyPress || '', ver.keyRelease || '')
       const vLabel = seq.versions.length > 1 ? `${seq.name} · ${ver.name || `Version ${vi + 1}`}` : seq.name
       // Named the way the blocks are labelled on screen, at any depth.
+      const lengths = compiledStepLengths(ver.actions)
       const check = (list: BuilderAction[], inside: string) => {
         const seen: Record<string, number> = {}
         for (const action of list) {
           seen[action.type] = (seen[action.type] || 0) + 1
           const name = `${action.type === 'action' ? 'Step' : action.type === 'loop' ? 'Loop' : 'If'} ${seen[action.type]}`
           if (action.type === 'action') {
-            const total = macroLength(action.macro || '') + keyTotal
-            if (total > 255) {
-              warnings.push({ path: `${vLabel} · ${inside}${name}`, message: `over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
-            }
+            const message = overLimitMessage(lengths.get(action.id)?.length ?? macroLength(action.macro || ''), keyTotal)
+            if (message) warnings.push({ path: `${vLabel} · ${inside}${name}`, message, type: 'error' })
           }
           if (action.type === 'loop') check(action.children || [], `${inside}${name} · `)
           if (action.type === 'if') {
@@ -369,6 +378,13 @@ function isForeverPatch(patch?: string): boolean {
 // model's (patchForSequence).
 const PatchContext = createContext('')
 
+// The word is already one of the offers and no other offer continues it.
+function finished(typed: string, offers: string[]): boolean {
+  if (!typed) return false
+  const lower = offers.map(o => o.toLowerCase())
+  return lower.includes(typed) && !lower.some(o => o !== typed && o.startsWith(typed))
+}
+
 function useMacroAutocomplete(classId: number) {
   const patch = useContext(PatchContext)
   const patchRef = useRef(patch)
@@ -380,7 +396,15 @@ function useMacroAutocomplete(classId: number) {
   const classIdRef = useRef(classId)
   useEffect(() => { classIdRef.current = classId }, [classId])
 
-  const close = useCallback(() => { setSuggestions([]); setActiveIndex(0); setQuery(null) }, [])
+  // Bumped by every keystroke and every close, so a spell search that answers
+  // late cannot reopen the list over the notes.
+  const latest = useRef(0)
+
+  const close = useCallback(() => {
+    latest.current += 1
+    if (fetchTimer.current) clearTimeout(fetchTimer.current)
+    setSuggestions([]); setActiveIndex(0); setQuery(null)
+  }, [])
 
   const fetchSuggestions = useCallback(async (q: AutocompleteQuery) => {
     if (q.mode === 'command') {
@@ -390,14 +414,20 @@ function useMacroAutocomplete(classId: number) {
     }
     if (q.mode === 'conditional' || q.mode === 'conditional-inner') {
       const lower = q.query.toLowerCase()
-      setSuggestions(CONDITIONALS.filter(c => !lower || c.key.toLowerCase().startsWith(lower) || c.label.toLowerCase().includes(lower)).slice(0, 12).map(c => ({ kind: 'conditional' as const, label: q.mode === 'conditional-inner' ? c.key : `[${c.key}]`, detail: c.label, insert: q.mode === 'conditional-inner' ? c.key : `[${c.key}] `, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
+      const matches = CONDITIONALS.filter(c => !lower || c.key.toLowerCase().startsWith(lower) || c.label.toLowerCase().includes(lower))
+      // Typed in full and nothing longer to offer: get out of the way.
+      if (finished(lower, matches.map(c => c.key))) { setSuggestions([]); return }
+      setSuggestions(matches.slice(0, 12).map(c => ({ kind: 'conditional' as const, label: q.mode === 'conditional-inner' ? c.key : `[${c.key}]`, detail: c.label, insert: q.mode === 'conditional-inner' ? c.key : `[${c.key}] `, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
       setActiveIndex(0); return
     }
     if (q.mode === 'spell' && q.query.length >= 2) {
       try {
         const params = new URLSearchParams({ q: q.query, classId: String(classIdRef.current), limit: '12', patch: patchRef.current })
+        const asked = latest.current
         const res = await fetch(`/api/workshop/spells?${params}`)
         const data = await res.json()
+        if (asked !== latest.current) return
+        if (finished(q.query.toLowerCase(), (data.results || []).map((s: { name: string }) => s.name))) { setSuggestions([]); return }
         setSuggestions((data.results || []).map((spell: { id: number; name: string }) => ({ kind: 'spell' as const, label: spell.name, detail: `ID: ${spell.id}`, insert: spell.name, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
         setActiveIndex(0)
       } catch { setSuggestions([]) }
@@ -407,6 +437,7 @@ function useMacroAutocomplete(classId: number) {
   }, [])
 
   const onTextareaChange = useCallback((text: string, cursorPos: number) => {
+    latest.current += 1
     if (fetchTimer.current) clearTimeout(fetchTimer.current)
     const q = getAutocompleteQuery(text, cursorPos)
     if (!q) { close(); return }
@@ -523,8 +554,11 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   classId: number; keyPressLen: number; dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
   const stepLen = macroLength(action.macro || '')
-  const total = stepLen + keyPressLen
-  const overLimit = total > 255
+  const compiled = useContext(StepLengthContext).get(action.id)
+  const conditionLen = compiled ? compiled.length - stepLen : 0
+  const total = stepLen + conditionLen + keyPressLen
+  const overMessage = overLimitMessage(stepLen + conditionLen, keyPressLen)
+  const overLimit = overMessage !== null
   const nearLimit = total > 200
   const [converting, setConverting] = useState(false)
   const wowPatch = useContext(PatchContext)
@@ -552,7 +586,7 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   }
 
   return (
-    <div style={S.blockContainer('action')}>
+    <div data-wb-block style={S.blockContainer('action')}>
       <div className="wb-bh" style={S.blockHeader('action')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.action.badge)}>{blockIndex !== undefined ? `Step ${blockIndex + 1}` : 'Step'}</span>
         <input placeholder="Name (optional)" value={action.name || ''} onChange={e => onUpdate({ ...action, name: e.target.value })} style={{ ...S.input(), width: 110, fontSize: 'var(--text-xs)' }} />
@@ -570,8 +604,9 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
       <div style={{ padding: '8px 10px' }}>
         <MacroTextarea value={action.macro || ''} onChange={v => onUpdate({ ...action, macro: v })} placeholder="/cast Spell Name" rows={3} classId={classId} style={{ ...S.textarea(), minHeight: 56, borderColor: overLimit ? '#c0392b' : undefined }} />
         <div style={{ fontSize: 'var(--text-xs)', color: overLimit ? '#c0392b' : nearLimit ? '#c8960c' : 'var(--text-muted)', textAlign: 'right', marginTop: 4, lineHeight: 1.4 }}>
-          {total} / 255 characters {keyPressLen > 0 ? `(incl. key bind)` : ''} · {stepLen} from step{keyPressLen > 0 ? ` · ${keyPressLen} from key bind` : ''}
+          {total} / 255 characters · {stepLen} from step{compiled?.joined ? ` · ${conditionLen} from the If joining Then and Else into one line` : conditionLen > 0 ? ` · ${conditionLen} from the If condition` : ''}{keyPressLen > 0 ? ` · ${keyPressLen} from Key Press and Release` : ''}
         </div>
+        {overMessage && <div data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c0392b', marginTop: 4, lineHeight: 1.4 }}>{overMessage}</div>}
         <StepNotes id={action.id} text={action.macro || ''} />
       </div>
     </div>
@@ -588,7 +623,7 @@ function PauseBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
       <div className="wb-bh" style={S.blockHeader('pause')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.pause.badge)}>{blockIndex !== undefined ? `Pause ${blockIndex + 1}` : 'Pause'}</span>
         <input type="number" min={1} max={20} value={action.clicks ?? 1} onChange={e => onUpdate({ ...action, clicks: Math.max(1, Number(e.target.value)) })} style={{ ...S.input(), width: 48 }} />
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>clicks</span>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>presses</span>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>Waits, doing nothing, for this many key presses.</div>
@@ -605,6 +640,7 @@ function EmbedBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
     <div style={S.blockContainer('embed')}>
       <div className="wb-bh" style={S.blockHeader('embed')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.embed.badge)}>{blockIndex !== undefined ? `Embed ${blockIndex + 1}` : 'Embed'}</span>
+        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>(plays another sequence)</span>
         <input placeholder="Sequence name" value={action.sequence || ''} onChange={e => onUpdate({ ...action, sequence: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 120 }} />
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
@@ -623,7 +659,7 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
   function moveChild(i: number, dir: -1 | 1) { const c = [...(action.children || [])]; const t = i + dir; if (t < 0 || t >= c.length) return; [c[i], c[t]] = [c[t], c[i]]; onUpdate({ ...action, children: c }) }
   function cloneChild(i: number) { const c = [...(action.children || [])]; c.splice(i + 1, 0, deepCloneAction(c[i])); onUpdate({ ...action, children: c }) }
   function addChild(type: BuilderAction['type']) {
-    const child: BuilderAction = type === 'action' ? { id: nid(), type: 'action', macro: '' } : type === 'pause' ? { id: nid(), type: 'pause', clicks: 1 } : type === 'embed' ? { id: nid(), type: 'embed', sequence: '' } : type === 'loop' ? { id: nid(), type: 'loop', stepFunction: 'Sequential', repeat: 1, children: [] } : { id: nid(), type: 'if', variable: '= true', then: [], else: [] }
+    const child: BuilderAction = type === 'action' ? { id: nid(), type: 'action', macro: '' } : type === 'pause' ? { id: nid(), type: 'pause', clicks: 1 } : type === 'embed' ? { id: nid(), type: 'embed', sequence: '' } : type === 'loop' ? { id: nid(), type: 'loop', stepFunction: 'Sequential', repeat: 1, children: [] } : { id: nid(), type: 'if', variable: '', then: [], else: [] }
     onUpdate({ ...action, children: [...(action.children || []), child] })
   }
   return (
@@ -639,7 +675,7 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>times</span>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Repeats the steps inside it as many times as you set.</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Repeats the steps inside it as many times as you set. {action.stepFunction || 'Sequential'}: {STEP_FUNCTION_HELP[action.stepFunction || 'Sequential']}</div>
       <div style={{ padding: '8px 10px' }}>
         <BlockList actions={action.children || []} onUpdate={updateChild} onDelete={deleteChild} onMove={moveChild} onClone={cloneChild} depth={depth + 1} classId={classId} keyPressLen={keyPressLen} droppableId={droppableId} />
         <AddBlockBar onAdd={addChild} />
@@ -658,13 +694,16 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
   function moveBranch(branch: 'then' | 'else', i: number, dir: -1 | 1) { const a = [...(action[branch] || [])]; const t = i + dir; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; onUpdate({ ...action, [branch]: a }) }
   function cloneBranch(branch: 'then' | 'else', i: number) { const a = [...(action[branch] || [])]; a.splice(i + 1, 0, deepCloneAction(a[i])); onUpdate({ ...action, [branch]: a }) }
   return (
-    <div style={S.blockContainer('if')}>
+    <div data-wb-block style={S.blockContainer('if')}>
       <div className="wb-bh" style={S.blockHeader('if')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.if.badge)}>{blockIndex !== undefined ? `If ${blockIndex + 1}` : 'If'}</span>
         <input aria-label="Condition" placeholder="Condition, like combat or mod:shift" value={action.variable || ''} onChange={e => onUpdate({ ...action, variable: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 100, fontSize: 'var(--text-xs)' }} />
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Type a condition and your Then spells only fire when it's met, and your Else spells when it isn't. Left at = true or blank, Then always runs and Else is left out.</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Then runs when this is true, Else when it isn't. Leave it blank and only Then runs.</div>
+      {checkIfCondition(action.variable || '').map(note => (
+        <div key={note.text} data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c8960c', border: '0.5px solid #c8960c', background: 'rgba(200,150,12,0.08)', borderRadius: 'var(--radius-sm)', padding: '4px 8px', margin: '6px 10px 0', lineHeight: 1.4 }}>Warning: {note.text}</div>
+      ))}
       <div className="wb-stack" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {(['then', 'else'] as const).map(branch => (
           <div key={branch}>
@@ -950,7 +989,7 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
   function moveAction(i: number, dir: -1 | 1) { const a = [...version.actions]; const t = i + dir; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; updateActions(a) }
   function cloneAction(i: number) { const a = [...version.actions]; a.splice(i + 1, 0, deepCloneAction(a[i])); updateActions(a) }
   function addAction(type: BuilderAction['type']) {
-    const node: BuilderAction = type === 'action' ? { id: nid(), type: 'action', macro: '' } : type === 'pause' ? { id: nid(), type: 'pause', clicks: 1 } : type === 'embed' ? { id: nid(), type: 'embed', sequence: '' } : type === 'loop' ? { id: nid(), type: 'loop', stepFunction: 'Sequential', repeat: 1, children: [] } : { id: nid(), type: 'if', variable: '= true', then: [], else: [] }
+    const node: BuilderAction = type === 'action' ? { id: nid(), type: 'action', macro: '' } : type === 'pause' ? { id: nid(), type: 'pause', clicks: 1 } : type === 'embed' ? { id: nid(), type: 'embed', sequence: '' } : type === 'loop' ? { id: nid(), type: 'loop', stepFunction: 'Sequential', repeat: 1, children: [] } : { id: nid(), type: 'if', variable: '', then: [], else: [] }
     updateActions([...version.actions, node])
   }
 
@@ -989,6 +1028,7 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
             </label>
           </div>
         </div>
+        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-4px 0 0' }}>{version.stepFunction}: {STEP_FUNCTION_HELP[version.stepFunction]}</p>
         <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
           <div>
             <label style={S.label()}>Key Press</label>
@@ -1023,11 +1063,13 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
             </button>
           </div>
           {version.actions.length > 0 && (
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything.</p>
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step.</p>
           )}
+          <StepLengthContext.Provider value={compiledStepLengths(version.actions)}>
           <StepNotesContext.Provider value={stepNotes}>
             <BlockList actions={version.actions} onUpdate={updateAction} onDelete={deleteAction} onMove={moveAction} onClone={cloneAction} classId={classId} keyPressLen={keyPressLen} droppableId="root" />
           </StepNotesContext.Provider>
+          </StepLengthContext.Provider>
         </div>
       </div>
     </DragDropContext>
@@ -1481,9 +1523,11 @@ export default function WorkshopBuildPage() {
         )}
       </div>
 
+      <ProblemBar />
+
       {/* Build warnings */}
       {warnings.length > 0 && (
-        <div style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(255,180,0,0.07)', border: '0.5px solid rgba(255,180,0,0.25)', borderRadius: 'var(--radius-lg)' }}>
+        <div data-wb-problem="list" style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(255,180,0,0.07)', border: '0.5px solid rgba(255,180,0,0.25)', borderRadius: 'var(--radius-lg)' }}>
           <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c8960c', marginBottom: 6 }}>Check these before you copy</p>
           <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 6 }}>These update as you build. Each one is something that won&apos;t come through in your export the way you see it on screen.</p>
           {warnings.map((w, i) => <p key={i} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>• {typeof w === 'string' ? w : (w as any).message || JSON.stringify(w)}</p>)}
@@ -1494,10 +1538,10 @@ export default function WorkshopBuildPage() {
       {debugWarnings.length > 0 && (
         <div style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(192,57,43,0.07)', border: '0.5px solid rgba(192,57,43,0.3)', borderRadius: 'var(--radius-lg)' }}>
           <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c0392b', marginBottom: 6 }}>Character limit issues</p>
-          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 6 }}>A step can hold 255 characters, and your Key Press and Key Release count toward it. Shorten whichever is listed here.</p>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 6 }}>A step can hold 255 characters, and your Key Press, Key Release and any If condition around it all count. Shorten whatever is listed here.</p>
           {debugWarnings.map((w, i) => (
             <p key={i} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
-              <span style={{ color: '#c0392b', fontWeight: 500 }}>• {w.path}</span> is {w.message}
+              <span style={{ color: '#c0392b', fontWeight: 500 }}>• {w.path}</span>: {w.message}
             </p>
           ))}
         </div>

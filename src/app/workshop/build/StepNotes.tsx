@@ -82,11 +82,16 @@ const TIERS = {
 
 export function StepNotes({ id, text }: { id: string; text: string }) {
   const entry = useContext(StepNotesContext)[id]
-  if (!entry || entry.text !== text || !entry.findings.length) return null
+  // Too long has its own single message under the box, which also counts any If
+  // condition around the step, so the checker's two length findings are left out.
+  const findings = entry && entry.text === text
+    ? entry.findings.filter(f => f.rule !== 'modifiers-dropped' && f.rule !== 'step-too-long')
+    : []
+  if (!findings.length) return null
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4, fontSize: 'var(--text-xs)', lineHeight: 1.4 }}>
-      {entry.findings.map(f => (
-        <details key={f.rule + f.detail}>
+      {findings.map(f => (
+        <details key={f.rule + f.detail} data-wb-problem={f.tier === 'note' ? undefined : ''} style={f.rule === 'condition-typo' ? { border: `0.5px solid ${TIERS.warning.color}`, borderRadius: 'var(--radius-sm)', padding: '4px 8px', background: 'rgba(200,150,12,0.08)' } : undefined}>
           <summary style={{ cursor: 'pointer', color: TIERS[f.tier].color }}>{TIERS[f.tier].label}: {f.title}</summary>
           <div style={{ color: 'var(--text-secondary)', padding: '4px 0 6px 14px' }}>
             <div>{f.detail}</div>

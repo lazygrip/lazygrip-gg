@@ -128,6 +128,14 @@
       "source": "Warcraft Wiki, Macro conditionals page (last edited 27 Oct 2025, newest patch 11.2.7)",
       "tested": null
     },
+    "condition-typo": {
+      "tier": "warning",
+      "title": "A condition that looks mistyped",
+      "why": "LazyGrip does not recognise this word as a macro conditional, and it is only a letter or so away from one it does know.",
+      "fix": "Correct the spelling. If the word is right and works in game, tell us so the list can be updated.",
+      "source": "Warcraft Wiki, Macro conditionals page (last edited 27 Oct 2025)",
+      "tested": null
+    },
     "condition-unknown": {
       "tier": "note",
       "title": "A condition that is not on the wiki's list",

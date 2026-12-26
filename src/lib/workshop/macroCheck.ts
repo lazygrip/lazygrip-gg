@@ -1,6 +1,7 @@
 import rulesFile from "@/data/macro-check-rules.json";
 import { playedSteps } from "@/lib/sequence-steps";
 import { keyLinesLength, macroLength } from "./macroLength";
+import { isKnownCondition, modKeyTypo, typoSentence, typoSuggestions } from "./conditionCheck";
 import {
   catalogFlavourForPatch,
   classIdToCatalogKey,
@@ -52,7 +53,6 @@ interface Rule {
 const RULES = rulesFile.rules as unknown as Record<string, Rule>;
 const LIMITS = rulesFile.limits;
 const CONDITIONS = rulesFile.conditions;
-const VALID_CONDITIONS = new Set(CONDITIONS.valid.map((c) => c.toLowerCase()));
 const NOT_CONDITIONALS = new Set(CONDITIONS.notConditionals.map((c) => c.toLowerCase()));
 const REMOVED_CONDITIONS = CONDITIONS.removed as Record<string, string>;
 
@@ -377,15 +377,37 @@ export function conditionWordsInStep(text: string): string[] {
   return words;
 }
 
+// "mod:shfit": the word is fine and the key after it is not.
+function checkModKeys(step: StepRef, where: string, reported: Set<string>, out: CheckFinding[]): void {
+  for (const rawLine of step.text.split(/\r?\n/)) {
+    const match = rawLine.trim().match(/^\/([a-z]+)\b(.*)$/i);
+    if (!match || !CONDITION_COMMANDS.has(match[1].toLowerCase())) {
+      continue;
+    }
+    for (const group of bracketGroups(match[2])) {
+      for (const token of group.inner.split(",")) {
+        const typo = modKeyTypo(token);
+        if (!typo || reported.has(`mod:${typo.word}`)) {
+          continue;
+        }
+        reported.add(`mod:${typo.word}`);
+        const sentence = typoSentence(typo.word, [typo.suggestion]);
+        out.push({ ...finding("condition-typo", `${where}, ${step.label}`, `${sentence}. As written it won't do what you meant.`, quoteOf(step.text, typo.word)), title: sentence });
+      }
+    }
+  }
+}
+
 function checkConditions(steps: StepRef[], where: string, out: CheckFinding[]): void {
   const reported = new Set<string>();
   for (const step of steps) {
+    checkModKeys(step, where, reported, out);
     for (const word of conditionWordsInStep(step.text)) {
       if (!word || reported.has(word)) {
         continue;
       }
       const base = word.startsWith("no") && word.length > 2 ? word.slice(2) : word;
-      if (VALID_CONDITIONS.has(word) || VALID_CONDITIONS.has(base)) {
+      if (isKnownCondition(word)) {
         continue;
       }
       reported.add(word);
@@ -394,6 +416,9 @@ function checkConditions(steps: StepRef[], where: string, out: CheckFinding[]): 
         out.push(finding("condition-removed", at, `"${word}": ${REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]}`, quoteOf(step.text, word)));
       } else if (NOT_CONDITIONALS.has(word) || NOT_CONDITIONALS.has(base)) {
         out.push(finding("condition-not-a-conditional", at, `"${word}" is not a macro condition.`, quoteOf(step.text, word)));
+      } else if (typoSuggestions(word).length) {
+        const sentence = typoSentence(word, typoSuggestions(word));
+        out.push({ ...finding("condition-typo", at, `${sentence}. As written it won't do what you meant.`, quoteOf(step.text, word)), title: sentence });
       } else {
         out.push(finding("condition-unknown", at, `"${word}" is not on the list of macro conditions.`, quoteOf(step.text, word)));
       }
