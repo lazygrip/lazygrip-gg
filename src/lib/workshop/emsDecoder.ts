@@ -547,17 +547,25 @@ function stepsFromActions(actions: unknown, flavour: CatalogFlavour = "retail"):
     return [];
   }
 
-  const flattened: Array<Record<string, any>> = [];
+  const flattened: FlatSteps = { all: [], live: [] };
   flattenActions(actions, flattened, flavour);
-  return flattened.map((step, index) => ({
+  return flattened.all.map((step, index) => ({
     number: index + 1,
     text: step.text,
     preMarkers: step.preMarkers || [],
     postMarkers: step.postMarkers || [],
     chars: stepCharCount(step),
     limit: 255,
+    ...(step.disabled ? { disabled: true } : {}),
     source: step.source || null
   }));
+}
+
+// The steps of a tree in order. `live` holds the ones that play. The markers of a loop
+// and of an If block go on those, so the list keeps them when the others are left out.
+interface FlatSteps {
+  all: LooseRecord[];
+  live: LooseRecord[];
 }
 
 function stepCharCount(step: LooseRecord): number {
@@ -567,76 +575,94 @@ function stepCharCount(step: LooseRecord): number {
   return Buffer.byteLength((step.charText || step.text || "") + markerText, "utf8") + markerSeparators;
 }
 
-function flattenActions(actions: unknown[], output: LooseRecord[], flavour: CatalogFlavour): void {
+function flattenActions(actions: unknown[], output: FlatSteps, flavour: CatalogFlavour): void {
   for (const action of actions) {
     const node = normalizeRecord(action);
-    const type = String(node.type || node.Type || "").toLowerCase();
-
-    if (type === "action") {
-      appendMacroSteps(output, node.macro || node.Macro || "", node, flavour);
+    if (!node.disabled && !node.Disabled) {
+      flattenAction(node, output, flavour);
       continue;
     }
 
-    if (type === "loop") {
-      const stepFunction = node.stepFunction || node.StepFunction || "Sequential";
-      const label = `(/Loop-${stepFunction}-Start)`;
-      const endLabel = `(/Loop-${stepFunction}-End)`;
-      const before = output.length;
-      const children = Array.isArray(node.children) ? node.children : [];
-      let attachedStart = false;
-
-      if (output[output.length - 1]) {
-        output[output.length - 1].postMarkers = output[output.length - 1].postMarkers || [];
-        output[output.length - 1].postMarkers.push(label);
-        attachedStart = true;
-      }
-
-      flattenActions(children, output, flavour);
-
-      if (output.length > before) {
-        if (!attachedStart && output[before]) {
-          output[before].preMarkers = output[before].preMarkers || [];
-          output[before].preMarkers.push(label);
-        }
-        output[output.length - 1].postMarkers = output[output.length - 1].postMarkers || [];
-        output[output.length - 1].postMarkers.push(endLabel);
-      }
-      continue;
-    }
-
-    if (type === "if") {
-      const condition = node.variable || node.Variable || node.condition || node.Condition || "";
-      appendMarker(output, `(/If ${condition})`);
-      const children = Array.isArray(node.children) ? node.children : [];
-      for (const branch of children) {
-        if (Array.isArray(branch)) {
-          flattenActions(branch, output, flavour);
-        }
-      }
-      appendMarker(output, "(/EndIf)");
-      continue;
-    }
-
-    if (type === "pause") {
-      const text = node.ms ? `/pause ${node.ms}ms` : node.gcd ? `/pause ${node.gcd} gcd` : `/pause ${node.clicks || 1} clicks`;
-      appendMacroSteps(output, text, node, flavour);
-      continue;
-    }
-
-    if (type === "embed") {
-      appendMacroSteps(output, `/embed ${node.sequence || node.Sequence || ""}`.trim(), node, flavour);
+    // A switched-off block stays in the list, with a mark on every step it holds.
+    const hidden: FlatSteps = { all: [], live: [] };
+    flattenAction(node, hidden, flavour);
+    for (const step of hidden.all) {
+      step.disabled = true;
+      output.all.push(step);
     }
   }
 }
 
-function appendMacroSteps(output: LooseRecord[], macro: unknown, source: LooseRecord, flavour: CatalogFlavour): void {
+function flattenAction(node: LooseRecord, output: FlatSteps, flavour: CatalogFlavour): void {
+  const { live } = output;
+  const type = String(node.type || node.Type || "").toLowerCase();
+
+  if (type === "action") {
+    appendMacroSteps(output, node.macro || node.Macro || "", node, flavour);
+    return;
+  }
+
+  if (type === "loop") {
+    const stepFunction = node.stepFunction || node.StepFunction || "Sequential";
+    const label = `(/Loop-${stepFunction}-Start)`;
+    const endLabel = `(/Loop-${stepFunction}-End)`;
+    const before = live.length;
+    const children = Array.isArray(node.children) ? node.children : [];
+    let attachedStart = false;
+
+    if (live[live.length - 1]) {
+      live[live.length - 1].postMarkers = live[live.length - 1].postMarkers || [];
+      live[live.length - 1].postMarkers.push(label);
+      attachedStart = true;
+    }
+
+    flattenActions(children, output, flavour);
+
+    if (live.length > before) {
+      if (!attachedStart && live[before]) {
+        live[before].preMarkers = live[before].preMarkers || [];
+        live[before].preMarkers.push(label);
+      }
+      live[live.length - 1].postMarkers = live[live.length - 1].postMarkers || [];
+      live[live.length - 1].postMarkers.push(endLabel);
+    }
+    return;
+  }
+
+  if (type === "if") {
+    const condition = node.variable || node.Variable || node.condition || node.Condition || "";
+    appendMarker(live, `(/If ${condition})`);
+    const children = Array.isArray(node.children) ? node.children : [];
+    for (const branch of children) {
+      if (Array.isArray(branch)) {
+        flattenActions(branch, output, flavour);
+      }
+    }
+    appendMarker(live, "(/EndIf)");
+    return;
+  }
+
+  if (type === "pause") {
+    const text = node.ms ? `/pause ${node.ms}ms` : node.gcd ? `/pause ${node.gcd} gcd` : `/pause ${node.clicks || 1} clicks`;
+    appendMacroSteps(output, text, node, flavour);
+    return;
+  }
+
+  if (type === "embed") {
+    appendMacroSteps(output, `/embed ${node.sequence || node.Sequence || ""}`.trim(), node, flavour);
+  }
+}
+
+function appendMacroSteps(output: FlatSteps, macro: unknown, source: LooseRecord, flavour: CatalogFlavour): void {
   String(macro || "")
     .split(/\r?\n/)
     .map((line: string) => line.trim())
     .filter(Boolean)
     .forEach((line: string) => {
       const translated = translateSpellTokens(line, flavour);
-      output.push({ text: translated.replace(/\s{2,}/g, " "), charText: translated, source });
+      const step = { text: translated.replace(/\s{2,}/g, " "), charText: translated, source };
+      output.all.push(step);
+      output.live.push(step);
     });
 }
 

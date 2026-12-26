@@ -170,19 +170,26 @@ describe("a GRIP Forge export of either version", () => {
 });
 
 describe("a GRIP Forge export that does not fit its version", () => {
-  const readers = () => [
-    ["inspect", m.forge.decodeForgeForInspect], ["import", m.idx.importToBuilderModel], ["convert", m.convert.convertGseToEms],
-  ] as const;
-
+  // The addon reads the payload by its shape, whatever version the envelope names:
+  // "payload kind follows the shape, not formatVersion" in its Test/TestSuite.lua.
   it.each([
-    ["a native payload under version 1", 1, nativePayload, "says it is version 1, but its contents are version 2"],
-    ["a native payload without a version", undefined, nativePayload, "says it is version 1, but its contents are version 2"],
-    ["an older payload under version 2", 2, olderPayload, "says it is version 2, but its contents are version 1"],
-  ])("is refused with what to do instead: %s", (_name, version, payload, message) => {
-    for (const [reader, read] of readers()) {
-      expect(() => read(forgeString(version, payload())), reader).toThrow(message);
-      expect(() => read(forgeString(version, payload())), reader).toThrow("Export it again from GRIP Forge");
-    }
+    ["a native payload under version 1", 1, nativePayload, true],
+    ["a native payload without a version", undefined, nativePayload, true],
+    ["an older payload under version 2", 2, olderPayload, false],
+  ])("is read by the shape of its payload: %s", (_name, version, payload, native) => {
+    const code = forgeString(version, payload());
+    expect(m.forge.decodeForgeExport(code).native).toBe(native);
+
+    const inspected = m.forge.decodeForgeForInspect(code);
+    expect(inspected.meta).toMatchObject({ format: "FRG1", forge: FORGE });
+    const [seen] = inspected.sequences[0].versions as any[];
+    expect(seen.actions ?? seen.blocks).toMatchObject(TREE);
+
+    const { model } = m.idx.importToBuilderModel(code) as any;
+    expect(model.sequences[0]).toMatchObject({ name: "Bear", classId: 11, specId: 104 });
+
+    const converted = m.idx.decodeEMSExport(m.convert.convertGseToEms(code).export).sequences[0] as any;
+    expect(converted.versions[0].actions).toMatchObject(TREE);
   });
 
   it("keeps the message for a version above 2", () => {

@@ -12,9 +12,9 @@ export const FORGE_FORMAT_VERSION = 2;
 //   { type: "COLLECTION", payload: { Sequences } }
 // The payload of version 2 is what a !GRIP1! collection holds:
 //   { format: "GRIP-EMS", type: "COLLECTION", sequences, ... }
-// Mirrors GRIP-EMS Serialization.Decode + LegacyImport.ValidateForgeEnvelope,
-// which tells the two apart by the payload. The addon stops there. This also
-// refuses a payload that does not belong to the version the envelope names.
+// Mirrors GRIP-EMS Serialization.Decode + LegacyImport.ValidateForgeEnvelope:
+// the shape of the payload tells the two apart, also when formatVersion names the
+// other one or is missing. Only a version above the newest one is refused.
 export function decodeForgeExport(input: unknown): ForgeEnvelope {
   const decoded = decodeCborExport(input, "FRG1") as Record<string, any> | null;
 
@@ -38,15 +38,6 @@ export function decodeForgeExport(input: unknown): ForgeEnvelope {
   const native = collection?.format === "GRIP-EMS";
   if (!collection || typeof collection !== "object" || (!native && collection.type !== "COLLECTION")) {
     throw new Error("Forge export payload is not a COLLECTION.");
-  }
-
-  // An envelope without a version is as old as version 1.
-  const namedVersion = formatVersion >= 2 ? 2 : 1;
-  const payloadVersion = native ? 2 : 1;
-  if (namedVersion !== payloadVersion) {
-    throw new Error(
-      `This Forge export says it is version ${namedVersion}, but its contents are version ${payloadVersion}. Export it again from GRIP Forge and paste the new string.`
-    );
   }
 
   return { forge, collection, native };

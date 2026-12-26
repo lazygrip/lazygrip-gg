@@ -231,7 +231,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
       .filter(({ value }) => value && typeof value === "object");
   }
 
-  if (record.MetaData || record.metaData || record.Versions || record.Macros || record.Actions || record.actions) {
+  if (record.MetaData || record.metaData || record.Versions || record.Macros || record.MacroVersions || record.Actions || record.actions) {
     return [{
       name: record.MetaData?.Name || record.metaData?.name || "Sequence",
       value: record
@@ -242,7 +242,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
     .filter(([, value]) => value && typeof value === "object")
     .filter(([, value]) => {
       const sequence = normalizeRecord(value);
-      return sequence.MetaData || sequence.metaData || sequence.Versions || sequence.Macros || sequence.Actions || sequence.actions;
+      return sequence.MetaData || sequence.metaData || sequence.Versions || sequence.Macros || sequence.MacroVersions || sequence.Actions || sequence.actions;
     })
     .map(([name, value]) => ({ name, value }));
 }
@@ -297,7 +297,9 @@ function readForeverPatch(metaData: LooseRecord): string {
 
 function normalizeVersions(sequence: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const record = normalizeRecord(sequence);
-  const versionEntries = record.Versions || record.Macros || record.versions || record.macros;
+  // The order of LI.RepairSequence in GRIP-EMS, which passes over one that is empty.
+  const versionEntries = [record.Versions, record.Macros, record.MacroVersions, record.versions, record.macros]
+    .find(entries => entries && typeof entries === "object" && Object.keys(entries).length > 0);
 
   let versions: LooseRecord[] = [];
   if (versionEntries) {
@@ -325,8 +327,8 @@ function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavo
     name: record.Label || record.label || record.Name || record.name || `Version ${index}`,
     stepFunction: record.StepFunction || record.stepFunction || "",
     resetOnCombat: Boolean(record.InbuiltVariables?.Combat),
-    keyPress: String(record.KeyPress || record.keyPress || "").trim(),
-    keyRelease: String(record.KeyRelease || record.keyRelease || "").trim(),
+    keyPress: joinKeyLines(record.KeyPress || record.keyPress),
+    keyRelease: joinKeyLines(record.KeyRelease || record.keyRelease),
     blocks,
     steps: flatSteps.map((step: LooseRecord, stepIndex: number) => ({
       number: stepIndex + 1,
@@ -336,10 +338,17 @@ function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavo
       depth: step.depth,
       chars: step.text.length,
       limit: 255,
+      ...(step.disabled ? { disabled: true } : {}),
       preMarkers: step.label ? [step.label] : [],
       postMarkers: []
     }))
   };
+}
+
+/** Key Press or Key Release: one text, or in an older string a list of lines. */
+function joinKeyLines(value: unknown): string {
+  const lines = typeof value === "object" ? getChildEntries(value).map(entry => entry.value) : [value];
+  return lines.filter(line => typeof line === "string").join("\n").trim();
 }
 
 function normalizeBlocks(container: unknown, flavour: CatalogFlavour, depth: number = 0): LooseRecord[] {
@@ -469,11 +478,13 @@ function normalizeBranches(record: LooseRecord, flavour: CatalogFlavour, depth: 
   ];
 }
 
-function flattenBlocks(blocks: any[], output: any[] = []): any[] {
+// Everything inside a switched-off block is off too.
+function flattenBlocks(blocks: any[], output: any[] = [], insideOff = false): any[] {
   for (const block of blocks) {
-    output.push(block);
+    const disabled = insideOff || Boolean(block.disabled);
+    output.push({ ...block, disabled });
     if (block.children?.length) {
-      flattenBlocks(block.children, output);
+      flattenBlocks(block.children, output, disabled);
     }
   }
   return output;

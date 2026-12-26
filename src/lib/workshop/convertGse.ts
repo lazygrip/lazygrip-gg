@@ -10,6 +10,7 @@
 // builder enforces, so converting never hands a sequence to whoever pasted it. A source
 // with no author is reported as such and is never given one. Encrypted or protected
 // GSE strings are refused by the decoder and stay refused.
+import { playedSteps } from "@/lib/sequence-steps";
 import { detectExportFormat } from "./serialization";
 import {
   importToBuilderModel,
@@ -80,7 +81,7 @@ export function convertGseToEms(input: unknown): ConvertReport {
   const sequences: ConvertedSequenceSummary[] = (decoded.sequences || []).map((seq: Loose) => {
     const versions: Loose[] = Array.isArray(seq.versions) ? seq.versions : [];
     const stepCount = versions.reduce((total, v) => {
-      const count = Array.isArray(v.steps) ? v.steps.length : Array.isArray(v.actions) ? v.actions.length : 0;
+      const count = Array.isArray(v.steps) ? playedSteps(v.steps).length : Array.isArray(v.actions) ? v.actions.length : 0;
       return total + count;
     }, 0);
     return {

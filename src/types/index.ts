@@ -173,6 +173,9 @@ export type SequenceStep = {
   text: string
   char_count: number
   label?: string
+  // Set on a step that does not run, because the author switched it or a block
+  // around it off. Lists stored before 2026-12-26 do not say.
+  disabled?: boolean
 }
 
 export type KeybindInfo = {

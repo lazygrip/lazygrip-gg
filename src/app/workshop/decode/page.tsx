@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import { playedSteps } from '@/lib/sequence-steps'
 import CopyButton, { CopyBox } from '@/components/ui/CopyButton'
 import ActionTree, { countActionSteps, type ActionNode } from '@/components/sequence/ActionTree'
 
@@ -27,6 +28,7 @@ interface DecodeResult {
 
 function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['versions'][0] }) {
   const hasActions = Array.isArray(version.actions) && version.actions.length > 0
+  const steps = playedSteps(version.steps)
 
   return (
     <div style={{ padding: '14px 16px' }}>
@@ -38,7 +40,7 @@ function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['v
           </span>
         )}
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>
-          {hasActions ? countActionSteps(version.actions) : version.steps.length} steps
+          {hasActions ? countActionSteps(version.actions) : steps.length} steps
         </span>
       </div>
 
@@ -53,7 +55,7 @@ function VersionStepView({ version }: { version: DecodeResult['sequences'][0]['v
         ? <ActionTree nodes={version.actions} />
         : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            {version.steps.map((step: any, i: number) => (
+            {steps.map((step: any, i: number) => (
               <div key={i} style={{ display: 'flex', gap: 10, padding: '5px 0', borderBottom: '0.5px solid var(--border)', fontSize: 'var(--text-xs)' }}>
                 <span style={{ color: 'var(--text-muted)', flexShrink: 0, minWidth: 20, textAlign: 'right' }}>{i + 1}</span>
                 <pre style={{ fontFamily: 'var(--font-mono)', color: 'var(--text-primary)', margin: 0, whiteSpace: 'pre-wrap', flex: 1 }}>

@@ -14,6 +14,7 @@ import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklis
 import MacroCheckHeadsUp from '@/components/post/MacroCheckHeadsUp'
 import { LATEST_PATCH, PATCH_VERSIONS } from '@/lib/patches'
 import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
+import { playedSteps, toSequenceStep } from '@/lib/sequence-steps'
 
 const EMPTY_FORM = {
   title: '',
@@ -202,6 +203,10 @@ function PostForm() {
   // decode response's `.actions` was read into nothing and the flat `.steps`
   // was the only thing that survived past runDecode. See migration 025.
   const [decodedActions, setDecodedActions] = useState<ActionNode[] | null>(null)
+  // Mirrors the two above for the same reason formRef exists: the first hand edit of the
+  // steps clears them, and the autosave it schedules must not see the old list.
+  const decodedRef = useRef({ steps: decodedSteps, actions: decodedActions })
+  useEffect(() => { decodedRef.current = { steps: decodedSteps, actions: decodedActions } }, [decodedSteps, decodedActions])
   // Original author as declared in the export's exportMeta.author field, single-sequence
   // imports only. Not user-editable; flows straight through to create_sequence_with_version.
   const [originalAuthor, setOriginalAuthor] = useState<string | null>(null)
@@ -294,9 +299,11 @@ function PostForm() {
     setDraftId(data.id)
     draftIdRef.current = data.id
 
+    // Plain text cannot say that a step is switched off, so the box holds the steps
+    // that play. The list that is saved keeps the others with their mark.
     let raw_steps_text = ''
     if (Array.isArray(data.raw_steps)) {
-      raw_steps_text = data.raw_steps.map((s: SequenceStep) =>
+      raw_steps_text = playedSteps<SequenceStep>(data.raw_steps).map(s =>
         typeof s === 'string' ? s : s.text || ''
       ).join('\n')
       setDecodedSteps(data.raw_steps)
@@ -468,9 +475,14 @@ function PostForm() {
 
       let raw_steps_text = ''
       if (Array.isArray(data.raw_steps)) {
-        raw_steps_text = data.raw_steps.map((s: SequenceStep) =>
+        raw_steps_text = playedSteps<SequenceStep>(data.raw_steps).map(s =>
           typeof s === 'string' ? s : s.text || ''
         ).join('\n')
+        // The stored list and its tree are what a save writes back, with their marks,
+        // until the steps text is edited. handleStepsChange clears them then.
+        setDecodedSteps(data.raw_steps)
+        setDecodedActions(Array.isArray(data.actions) ? data.actions : null)
+        setStepsAutoPopulated(true)
       }
 
       setForm({
@@ -645,18 +657,14 @@ async function runDecode(exportString: string) {
 
     // Single sequence
     const seq = sequences[0]
-    const steps: SequenceStep[] = (seq?.steps ?? []).map((s: any) => ({
-      index: s.number,
-      text: s.text,
-      char_count: s.chars,
-    }))
+    const steps: SequenceStep[] = (seq?.steps ?? []).map(toSequenceStep)
     setDecodedSteps(steps)
     // Same fix as the collection path above, for the single-sequence branch.
     // seq.versions[0].actions is the hierarchical tree; previously only
     // seq.steps (flat) was ever read here.
     const firstVersionActions = seq?.versions?.[0]?.actions
     setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
-    const stepsText = steps.map(s => s.text).join('\n---\n')
+    const stepsText = playedSteps(steps).map(s => s.text).join('\n---\n')
     setField('raw_steps_text', stepsText)
     setStepsAutoPopulated(true)
 
@@ -764,8 +772,9 @@ async function runDecode(exportString: string) {
   // together here means a future call site can't reintroduce the mismatch by
   // reading decodedSteps and decodedActions independently).
   function resolveStepsAndActions(rawStepsText: string) {
-    if (decodedSteps) {
-      return { raw_steps: decodedSteps, actions: decodedActions }
+    const { steps, actions } = decodedRef.current
+    if (steps) {
+      return { raw_steps: steps, actions }
     }
     return { raw_steps: parseSteps(rawStepsText), actions: null as ActionNode[] | null }
   }
@@ -798,6 +807,8 @@ async function runDecode(exportString: string) {
 
     const f = formRef.current
     if (!f.class_id || !f.content_type) return
+    // Read together with the form, before the first await, so the two belong together.
+    const { raw_steps, actions } = resolveStepsAndActions(f.raw_steps_text)
 
     const isCollection = !!collectionSequencesRef.current
     // The first draft save needs a title, for both shapes, because the slug is
@@ -827,7 +838,6 @@ async function runDecode(exportString: string) {
         return
       }
 
-      const { raw_steps, actions } = resolveStepsAndActions(f.raw_steps_text)
       const cls = WOW_CLASSES.find(c => c.id === Number(f.class_id))
       const spec = cls?.specs.find(s => s.name === f.spec_name)
 
@@ -871,7 +881,7 @@ async function runDecode(exportString: string) {
           p_grip_version: f.grip_version || null,
           p_wow_build: f.wow_build || null,
           p_step_function: f.step_function,
-          p_step_count: raw_steps?.length ?? null,
+          p_step_count: raw_steps ? playedSteps(raw_steps).length : null,
           p_grip_string: f.grip_string.trim() || null,
           p_raw_steps: raw_steps ? JSON.stringify(raw_steps) : null,
           p_actions: actions ? JSON.stringify(actions) : null,
@@ -898,7 +908,7 @@ async function runDecode(exportString: string) {
           p_grip_version: f.grip_version || null,
           p_wow_build: f.wow_build || null,
           p_step_function: f.step_function,
-          p_step_count: raw_steps?.length ?? null,
+          p_step_count: raw_steps ? playedSteps(raw_steps).length : null,
           p_grip_string: f.grip_string.trim() || null,
           p_raw_steps: raw_steps ? JSON.stringify(raw_steps) : null,
           p_actions: actions ? JSON.stringify(actions) : null,
@@ -927,7 +937,7 @@ async function runDecode(exportString: string) {
           p_grip_version: f.grip_version || null,
           p_wow_build: f.wow_build || null,
           p_step_function: f.step_function,
-          p_step_count: raw_steps?.length ?? null,
+          p_step_count: raw_steps ? playedSteps(raw_steps).length : null,
           p_grip_string: f.grip_string.trim() || null,
           p_raw_steps: raw_steps ? JSON.stringify(raw_steps) : null,
           p_actions: actions ? JSON.stringify(actions) : null,
@@ -1073,7 +1083,7 @@ async function runDecode(exportString: string) {
           talent_string: seq.talent_string.trim() || null,
         }))
 
-        const totalSteps = checked.reduce((sum, s) => sum + s.steps.length, 0)
+        const totalSteps = checked.reduce((sum, s) => sum + playedSteps(s.steps).length, 0)
 
         if (isEditMode) {
           // Edit path -- update existing record, no new version.
@@ -1264,7 +1274,7 @@ async function runDecode(exportString: string) {
         grip_version: form.grip_version || null,
         wow_build: form.wow_build || null,
         step_function: form.step_function,
-        step_count: raw_steps?.length ?? null,
+        step_count: raw_steps ? playedSteps(raw_steps).length : null,
         grip_string: form.grip_string.trim() || null,
         raw_steps,
         actions,
@@ -1822,7 +1832,7 @@ async function runDecode(exportString: string) {
                             {seq.name}
                           </span>
                           <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)' }}>
-                            {seq.steps.length} steps
+                            {playedSteps(seq.steps).length} steps
                           </span>
                         </div>
 
