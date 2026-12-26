@@ -298,6 +298,14 @@ describe("line-level syntax checks", () => {
     expect(rulesOf("/run local t = {}; t[1] = 2")).not.toContain("brackets-unbalanced");
   });
 
+  it("does not call a half-typed condition a spell", () => {
+    expect(rulesOf("/cast [mod:shift Fireball")).toContain("brackets-unbalanced");
+    expect(rulesOf("/cast [mod:shift Fireball")).not.toContain("spell-not-in-list");
+    expect(rulesOf("/cast [mod:shift")).not.toContain("spell-not-in-list");
+    expect(rulesOf("/cast [mod:shift] Fireball; [mod:ctrl Fireball")).not.toContain("spell-not-in-list");
+    expect(spellNamesInStep("/cast [mod:shift] Fireball; [mod:ctrl Frostbolt")).toEqual(["Fireball"]);
+  });
+
   it("checks the reset option of /castsequence against the wiki's list", () => {
     for (const ok of ["reset=5", "reset=combat/5", "reset=target/combat", "reset=alt/shift/ctrl", "reset=2.5"]) {
       expect(rulesOf(`/castsequence ${ok} Fireball, Ice Lance`)).not.toContain("castsequence-reset-unknown");

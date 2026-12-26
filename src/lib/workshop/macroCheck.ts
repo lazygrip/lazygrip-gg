@@ -113,7 +113,12 @@ function withoutBracketGroups(text: string): string {
     result += text.slice(last, group.start);
     last = group.end;
   }
-  return result + text.slice(last);
+  // A [ that never closes is a condition still being typed or one that lost its ].
+  // Nothing after it is a spell name, so cut it off here and let brackets-unbalanced
+  // say what is wrong, instead of reporting the half-written condition as a spell.
+  const tail = text.slice(last);
+  const stray = tail.indexOf("[");
+  return result + (stray === -1 ? tail : tail.slice(0, stray));
 }
 
 function asArray(value: unknown): unknown[] {
