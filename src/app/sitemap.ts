@@ -10,10 +10,6 @@ import { EMS_RELEASES, versionSlug } from '@/lib/changelog/ems-archive'
 // area (git log, 2026-11-29), not a guess.
 // Guide pages (src/app/guide).
 const CONTENT_UPDATED = new Date('2026-11-29')
-// Guide pages rewritten for 12.1.7 on December 1; the rest keep CONTENT_UPDATED.
-const PATCH_GUIDE_UPDATED = new Date('2026-12-01')
-// Pages changed by the December 4 audit for GRIP-EMS v2.4.25.
-const AUDIT_UPDATED = new Date('2026-12-08')
 // The two guide pages the December 12 audit changed (Blizzard and addons, WoW: Forever).
 const DEC12_UPDATED = new Date('2026-12-12')
 // The same two guide pages again, from the December 15 audit (v2.4.26 and v2.4.27, the settings rollback).
@@ -22,6 +18,8 @@ const DEC15_UPDATED = new Date('2026-12-15')
 const DEC19_UPDATED = new Date('2026-12-19')
 // The guide pages the December 25 audit changed (GRIP-EMS v2.4.28, v2.4.29 and v2.4.30, the GSE page).
 const DEC25_UPDATED = new Date('2026-12-25')
+// The guide pages the December 26 audit changed (GRIP-EMS v2.4.31: Key Down Casting left alone, the global cooldown, the CVar Health count).
+const DEC26_UPDATED = new Date('2026-12-26')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-11-15')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -115,19 +113,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide',
-      lastModified: PATCH_GUIDE_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.9,
     },
     {
       url: 'https://lazygrip.net/guide/installation',
-      lastModified: DEC25_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/how-it-works',
-      lastModified: AUDIT_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -145,7 +143,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/from-gse',
-      lastModified: DEC25_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -219,19 +217,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const additionalStaticPages: MetadataRoute.Sitemap = [
     {
       url: 'https://lazygrip.net/guide/settings',
-      lastModified: DEC25_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: DEC25_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC25_UPDATED,
+      lastModified: DEC26_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },

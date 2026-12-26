@@ -31,7 +31,7 @@ export default function InstallationPage() {
         title="Installation"
         description={
           <>
-            Installing GRIP-EMS takes about two minutes. The part most guides skip is what comes after. Since v2.3.14 the one setting a sequence cannot run without is switched on for you, so what is left is tuning, namely your Spell Queue Window. This page covers the install steps and the checks that matter. The full settings breakdown is on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings</Link> page.
+            Installing GRIP-EMS takes about two minutes. The part most guides skip is what comes after. Since v2.4.31 GRIP-EMS no longer forces any WoW setting on for you and a sequence runs with Key Down Casting either way, so what is left is tuning, namely your Spell Queue Window. This page covers the install steps and the checks that matter. The full settings breakdown is on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings</Link> page.
           </>
         }
       />
@@ -65,13 +65,13 @@ export default function InstallationPage() {
 
       <GuideSection title="Step 2: The settings you should still check" layout="stack">
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 20 }}>
-          As of GRIP-EMS v2.3.14, the addon forces Key Down Casting on automatically every time you log in, so that part of setup is no longer something you need to touch. One thing still matters for sequences to feel right, and it is not set to an ideal value by default.
+          GRIP-EMS no longer forces Key Down Casting on at login (v2.3.14 through v2.4.30 did, and v2.4.31 stopped), and its release notes say sequences run with that setting on or off, so that part of setup is no longer something you need to touch. One thing still matters for sequences to feel right, and it is not set to an ideal value by default.
         </p>
 
-        <Step number={1} label="Key Down Casting is handled for you now">
-          <p>GRIP-EMS runs a step on the <strong>key-down</strong> event, so it needs WoW's key-down casting setting switched on. With it off, the addon's own notes say a sequence does not advance at all, which is the difference between a functioning rotation and nothing happening.</p>
-          <p style={{ marginTop: 8 }}>Starting in v2.3.14, GRIP-EMS sets <code style={guideCodeStyle}>ActionButtonUseKeyDown</code> to enabled itself on every login, whether or not you have ever opened the settings. It is no longer a row in the CVar Health tab and there is nothing to fix here manually. The check runs once per login while you are out of combat, so if a sequence goes dead after you changed settings mid-session, run <GuideCommand>/gems status</GuideCommand> to read the live value and <GuideCommand>/reload</GuideCommand> to put it back.</p>
-          <GuideCallout>Running an older version than 2.3.14? Update through your addon manager first. On anything older, open <GuideCommand>/gems settings</GuideCommand>, go to the CVar Health tab, and click Fix if the row is not green. That is the single most common reason a pre-2.3.14 install does nothing on keypress.</GuideCallout>
+        <Step number={1} label="Key Down Casting is left as you have it">
+          <p>Up to v2.4.30, GRIP-EMS ran a step on the <strong>key-down</strong> event and needed WoW's key-down casting setting switched on, so it forced the setting on for you at every login. v2.4.31 stopped doing that, and its release notes say sequence keys, the macro on an action bar and the Run button work with the setting on and with it off.</p>
+          <p style={{ marginTop: 8 }}>The value you have now stays, there is nothing to fix here, and <GuideCommand>/gems status</GuideCommand> no longer lists the setting (a CVar profile that names <code style={guideCodeStyle}>ActionButtonUseKeyDown</code> can still write it). We have not pressed a sequence in the game with the setting off ourselves, so that part is from the release notes.</p>
+          <GuideCallout>Running an older version than 2.3.14? Update through your addon manager first. On anything older, open <GuideCommand>/gems settings</GuideCommand>, go to the CVar Health tab, and click Fix if the row is not green. That is the single most common reason a pre-2.3.14 install does nothing on keypress, and v2.3.14 through v2.4.30 handled it for you at login.</GuideCallout>
         </Step>
 
         <Step number={2} label="Verify your SpellQueueWindow">
@@ -105,7 +105,7 @@ export default function InstallationPage() {
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7, marginBottom: 16 }}>Before moving on, confirm these four things are true:</p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {[
-            'On v2.3.14 or later, nothing needed; on older versions, Cvar Health tab shows green with no Fix button visible',
+            'On v2.4.31 or later, nothing needed (the release notes say sequences run with the setting on or off); before v2.3.14, Cvar Health tab shows green with no Fix button visible',
             'You have at least one sequence imported or created',
             'That sequence has a keybind assigned in the Keybind tab',
             'You are in Bear Form or your spec\'s required form when testing',
@@ -125,7 +125,7 @@ export default function InstallationPage() {
         />
         <TroubleshootItem
           problem="Keybind is set but nothing fires"
-          solution="First, update GRIP-EMS through your addon manager. As of v2.3.14, Key Down Casting is forced on automatically and this is no longer something you can misconfigure. If you are still on an older version, run /gems settings, go to the Cvar Health tab, and click Fix if the row is not green; this solves the majority of pre-2.3.14 keybind problems. On 2.3.14 or later, if the sequence still does not fire, check that you have a target selected and that the sequence has a keybind assigned in the Keybind tab inside the editor, not just in WoW's default keybind menu. Run /gems keys to check whether another addon or click binding is quietly eating the key before GRIP-EMS ever sees it. Since v2.4.29 you can also open /gems health, a page that lists keys that run something else or nothing, along with the other things that stop a sequence from running, and says what to do about each (from the release notes, not something we have used yet)."
+          solution="First, update GRIP-EMS through your addon manager. As of v2.4.31, Key Down Casting is left as you have it and, according to the release notes, sequence keys work with it on or off, so it is not a first suspect any more. Versions v2.3.14 through v2.4.30 forced it on at login, and if you are on something older, run /gems settings, go to the Cvar Health tab, and click Fix if the row is not green; this solves the majority of pre-2.3.14 keybind problems. On 2.3.14 or later, if the sequence still does not fire, check that you have a target selected and that the sequence has a keybind assigned in the Keybind tab inside the editor, not just in WoW's default keybind menu. Run /gems keys to check whether another addon or click binding is quietly eating the key before GRIP-EMS ever sees it. Since v2.4.29 you can also open /gems health, a page that lists keys that run something else or nothing, along with the other things that stop a sequence from running, and says what to do about each (from the release notes, not something we have used yet)."
         />
         <TroubleshootItem
           problem="Key still shows correctly in /gems but pressing it does nothing after a loading screen"
