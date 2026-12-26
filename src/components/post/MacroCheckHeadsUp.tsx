@@ -18,6 +18,7 @@ interface Finding {
   fix: string
   source: string
   tested: string | null
+  where?: string
   detail: string
   suggestion?: string[]
   quote?: string
@@ -26,31 +27,46 @@ interface Finding {
 const MAX_SHOWN = 4
 
 function plainLine(f: Finding): string {
-  const quote = f.quote ? `"${f.quote}"` : 'one of your lines'
+  const line = f.quote ? `The line "${f.quote}"` : 'A line'
+  const step = f.quote ? `The step starting "${f.quote}"` : 'One step'
+  const lead = f.where ? `In ${f.where}: ` : ''
+  let text: string
   switch (f.rule) {
     case 'step-too-long': {
       const n = f.detail.match(/\d{3,}/)?.[0]
-      return `One line is too long for WoW. The step starting ${quote}${n ? ` is ${n} characters` : ' is over the limit'}. WoW only reads the first 255, so everything after that never happens.`
+      text = `One line is too long for WoW. ${step}${n ? ` is ${n} characters` : ' is over the limit'}. WoW only reads the first 255, so everything after that never happens.`
+      break
     }
-    case 'modifiers-dropped':
-      return `A step with modifiers is too long once they are added. The step starting ${quote} will lose its modifiers in game.`
+    case 'modifiers-dropped': {
+      const n = f.detail.match(/worst at (\d+)/)?.[1]
+      text = `A step gets too long once Key Press and Key Release are added${n ? ` (${n} characters)` : ''}. WoW holds 255, so that step runs without them.`
+      break
+    }
     case 'condition-not-a-conditional':
-      return `The game can't check that condition. The line ${quote} asks it to, and WoW will treat it as if it weren't there.`
+      text = `The game can't check that condition. ${line} asks it to, and WoW will not do what you meant.`
+      break
     case 'condition-removed':
-      return `A condition on ${quote} was removed from the game, so that line will not work the way it reads.`
+      text = `A condition was removed from the game. ${line} will not work the way it reads.`
+      break
     case 'cast-spell-id':
-      return `A spell is written as a number where its name belongs. The line ${quote} may not cast in game.`
+      text = `A spell is written as a number where its name belongs. ${line} may not cast in game.`
+      break
     case 'combat-blocked-hard':
-      return `${f.detail} The line ${quote} does nothing in a fight.`
+      text = `${f.detail} ${line} does nothing in a fight.`
+      break
     case 'condition-contradiction':
-      return `A condition on ${quote} can never be true, so that part never runs.`
+      text = `${line} has conditions that can never all be true, so that part never runs.`
+      break
     case 'brackets-unbalanced':
-      return `The square brackets on ${quote} do not pair up, so the game can't read the condition.`
+      text = `${line} has square brackets that do not pair up, so the game can't read the condition.`
+      break
     case 'spell-other-class':
-      return `A spell on ${quote} belongs to a different class than the one you picked.`
+      text = `A spell here belongs to a different class than the one you picked. ${line} may never cast.`
+      break
     default:
-      return `${f.title}. ${f.detail}`
+      text = `${f.title}. ${f.detail}`
   }
+  return lead + text
 }
 
 export default function MacroCheckHeadsUp({ code, gameVersion }: { code: string; gameVersion: string }) {
