@@ -9,13 +9,13 @@ import { guideCodeStyle, GuideCommand } from '@/components/guide/GuideCode'
 
 export const metadata: Metadata = {
   title: 'Installation | GRIP-EMS Guide',
-  description: 'How to install GRIP-EMS correctly, including the three post-install steps that most guides skip and that cause most new user problems.',
+  description: 'How to install GRIP-EMS, bind your first sequence and fix the problems new users hit most.',
   alternates: {
     canonical: 'https://lazygrip.net/guide/installation',
   },
   openGraph: {
     title: 'Installation | GRIP-EMS Guide',
-    description: 'How to install GRIP-EMS correctly, including the three post-install steps that most guides skip and that cause most new user problems.',
+    description: 'How to install GRIP-EMS, bind your first sequence and fix the problems new users hit most.',
     url: 'https://lazygrip.net/guide/installation',
     siteName: 'LazyGrip.net',
     type: 'website',
@@ -103,7 +103,7 @@ export default function InstallationPage() {
             'You\'re on the newest version of GRIP-EMS',
             'You have at least one sequence imported or created',
             'That sequence has a keybind assigned in the Keybind tab',
-            'You are in Bear Form or your spec\'s required form when testing',
+            'You are in your spec\'s required form, if it has one, when testing',
           ].map((item, i) => (
             <div key={i} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>
               <span style={{ color: 'var(--accent)', fontWeight: 700, flexShrink: 0 }}>✓</span>
@@ -139,11 +139,7 @@ export default function InstallationPage() {
           solution="GRIP-EMS advances one step for each keypress it receives, so one press fires one step and then waits for your next press. Press the key again for every step you want to fire."
         />
         <TroubleshootItem
-          problem="Sequence shows greyed out after a /reload in arena or M+"
-          solution="This was a bug and it's fixed, so update. Clicking the greyed-out row in the editor wakes it up straight away."
-        />
-        <TroubleshootItem
-          problem="Sequence key stops working randomly while grinding, mount and dismount fixes it"
+          problem="Sequence is greyed out, or its key stops working until you mount or reload"
           solution="This was a bug and it's fixed, so update. Clicking the greyed-out row in the editor wakes it up straight away."
         />
         <TroubleshootItem

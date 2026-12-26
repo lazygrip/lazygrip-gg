@@ -55,7 +55,7 @@ export default function SettingsPage() {
       <GuideSection title="Hold While Channeling">
         <p style={{ marginBottom: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Added in v2.4.0 · Works on any channel as of v2.4.14 · Set per sequence version</p>
         <p style={{ marginBottom: 12 }}>
-          This decides what happens when you press during a channel. Without it that press casts nothing and still uses up a step. With Hold cursor on, the sequence stays on the same step until the channel is done. Hold + release at max also ends an empowered spell like Fire Breath or Upheaval as soon as it hits full rank, so try it before any of the workarounds on <Link href="/guide/building-sequences" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Building sequences</Link>.
+          This decides what happens when you press during a channel. Without it that press casts nothing and still uses up a step. With Hold cursor on, the sequence stays on the same step until the channel is done. Hold + release at max also ends an empowered spell like Fire Breath or Upheaval as soon as it hits full rank, so try it first for those.
         </p>
         <GuideCallout>
           Known issue, still listed in v2.4.31: on some clients Release at max ends the spell at the first rank, with nothing on screen to tell you. If your empowered casts end early, set that version back to Hold cursor.
@@ -68,7 +68,7 @@ export default function SettingsPage() {
       <GuideSection title="Spell Queue Window">
         <p style={{ marginBottom: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>Settings {'>'} CVar Health {'>'} Macro Sequencing</p>
         <p style={{ marginBottom: 12 }}>
-          <code style={code}>SpellQueueWindow</code> is how early, in milliseconds before the global cooldown ends, WoW will take your next cast. Blizzard&apos;s default is 400, which is also the most it allows. The last press inside the window is the one that fires, and presses before it opens are ignored.
+          <code style={code}>SpellQueueWindow</code> is how early, in milliseconds before the global cooldown ends, WoW will take your next cast (you can also set it with <GuideCommand>/console SpellQueueWindow</GuideCommand>). Blizzard&apos;s default is 400, which is also the most it allows. The last press inside the window is the one that fires, and presses before it opens are ignored.
         </p>
         <div style={{
           marginTop: 16,
@@ -108,7 +108,7 @@ export default function SettingsPage() {
           CVar Health lists a few hundred game settings in sections, with a health score out of 100 and a list of what&apos;s costing you points. Use the search box or the show only issues filter instead of scrolling.
         </p>
         <p style={{ marginBottom: 12 }}>
-          Fix All Critical repairs the red rows, Reset All puts Blizzard&apos;s defaults back, and Pin My Choice stops EMS touching a row. Auto-Fix CVars on Login is off until you turn it on. Do all of this out of combat, because WoW locks some of these settings in a fight.
+          Fix All Critical repairs the red rows (and ticks them for Auto-Fix, if you ever turn that on), Reset All puts Blizzard&apos;s defaults back, and Pin My Choice stops EMS touching a row. Auto-Fix CVars on Login is off until you turn it on. Do all of this out of combat, because WoW locks some of these settings in a fight.
         </p>
       </GuideSection>
 

@@ -41,7 +41,7 @@ export default function FeaturesAndBehaviorPage() {
           You can set its length in clicks, milliseconds or global cooldowns. Timed pauses are worked out from your Click Rate, so they&apos;re only as accurate as that number is close to how fast you really press. To stop a press in the middle of a channel from using up a step, use Hold While Channeling on the <Link href="/guide/settings" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Settings</Link> page instead.
         </p>
         <p style={{ marginBottom: 12 }}>
-          Hold to Freeze is the manual version. Turn it on under <GuideCommand>/gems settings</GuideCommand>, pick Shift, Control or Alt, and while you hold that key your presses cast nothing and stay on the same step. It&apos;s off by default.
+          Hold to Freeze is the manual version. Turn it on under <GuideCommand>/gems settings</GuideCommand>, pick Shift, Control or Alt, and while you hold that key your presses cast nothing and stay on the same step, including any lines you wrote for that key. It&apos;s off by default.
         </p>
       </GuideSection>
 
@@ -145,7 +145,7 @@ export default function FeaturesAndBehaviorPage() {
 
       <GuideSection title="Importing sequences and macro name collisions">
         <p style={{ marginBottom: 12 }}>
-          Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again.
+          Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again. With Auto-Accept from Friends on, <GuideCommand>/gems accept</GuideCommand> opens something a friend sent that you already have.
         </p>
         <p style={{ marginBottom: 12 }}>
           Imported Lua code doesn&apos;t run until you&apos;ve seen it and allowed it. Moving over from GSE has its own page, <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>.
@@ -163,7 +163,7 @@ export default function FeaturesAndBehaviorPage() {
 
       <GuideSection title="Sharing sequences and authorship">
         <p style={{ marginBottom: 12 }}>
-          If you send or export a sequence somebody else wrote, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt.
+          If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt.
         </p>
         <p style={{ marginBottom: 12 }}>
           An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.

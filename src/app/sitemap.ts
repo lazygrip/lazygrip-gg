@@ -19,7 +19,7 @@ const DEC19_UPDATED = new Date('2026-12-19')
 // The guide pages the December 26 audit changed (GRIP-EMS v2.4.31: Key Down Casting left alone, the global cooldown, the CVar Health count).
 const DEC26_UPDATED = new Date('2026-12-26')
 const ABOUT_UPDATED = new Date('2026-11-09')
-const FAQ_UPDATED = new Date('2026-11-15')
+const FAQ_UPDATED = new Date('2026-12-26')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
 const FOREVER_UPDATED = new Date('2026-12-08')
 

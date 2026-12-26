@@ -102,7 +102,7 @@ export default function BuildingSequencesPage() {
 /cast [noform:1] Bear Form`}</CodeBlock>
         </div>
         <p style={{ marginTop: 12 }}>
-          Hold Shift as you press for Frenzied Regeneration or Ctrl for Barkskin, and the last line puts you in Bear Form if you aren&apos;t. The steps have no <code style={inlineCode}>nomod</code> guard, so the step&apos;s own line still goes out underneath.
+          Hold Shift as you press for Frenzied Regeneration or Ctrl for Barkskin, and the last line puts you in Bear Form if you aren&apos;t. The steps have no <code style={inlineCode}>nomod</code> guard, so the step&apos;s own line is still sent underneath. We haven&apos;t confirmed whether Frenzied Regeneration uses the global cooldown, and if it does then holding Shift while it&apos;s on cooldown stops the lines under it for that press.
         </p>
 
         <div style={{ marginTop: 24 }}>
@@ -231,7 +231,7 @@ export default function BuildingSequencesPage() {
           This casts Hunter&apos;s Mark, moves on to <code style={inlineCode}>null</code> (which isn&apos;t a spell) and waits there until you change target or die. If the cast fails it tries again next pass.
         </p>
         <p style={{ marginTop: 12 }}>
-          On v2.4.25 or later you don&apos;t need to write it by hand, just tick Once per target on the Action step. It works on <code style={inlineCode}>/cast</code> lines that name one spell.
+          On v2.4.25 or later you don&apos;t need to write it by hand, just tick Once per target on the Action step. It works on <code style={inlineCode}>/cast</code> lines that name one spell. If you&apos;re sharing with people on an older version, use the line above.
         </p>
         <GuideCallout>
           A plain /cast Hunter&apos;s Mark in Key Press gets sent with every single press, which is the thing this pattern is there to stop.

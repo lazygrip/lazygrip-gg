@@ -35,7 +35,7 @@ const GROUPS: { heading: string; items: FaqItem[] }[] = [
     items: [
       {
         q: 'What is GRIP-EMS?',
-        a: 'It is a World of Warcraft addon that runs your rotation automatically, one action per keypress. You build a sequence of spells, bind it to a key, and it cycles through them as you press. It is available on CurseForge and WoWInterface and it is free.',
+        a: 'It is a World of Warcraft addon that moves through a sequence of your spells one step each time you press a key. You build the sequence, bind it to a key and do the pressing yourself. It is available on CurseForge and WoWInterface and it is free.',
       },
       {
         q: 'Is it allowed by Blizzard?',

@@ -52,7 +52,7 @@ export default function WowForeverPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The newest GRIP-EMS release (v2.4.31) and the game builds were last checked December 26, 2026, and a lot of what&apos;s further down is older than that, so go by the date on each item. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.4.31 has been run in game by us.
+        The newest GRIP-EMS release (v2.4.31) and the game builds were last checked December 26, 2026, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.4.31 has been run in game by us.
       </div>
 
       <GuideSection title="What is confirmed">
@@ -84,7 +84,7 @@ export default function WowForeverPage() {
 
       <GuideSection title="What Blizzard has said about addons on Forever">
         <p>
-          Forever carries the same addon restrictions retail got with Midnight, and we haven&apos;t found anything from Blizzard about Forever that restricts macros or mentions sequencers. That means GRIP-EMS Variables should only be able to answer true or false here, the same as on <Link href="/guide/how-it-works" style={link}>retail</Link>, though nobody has published a test of them on Forever. The wider question of what&apos;s allowed is on <Link href="/guide/blizzard-and-addons" style={link}>What Blizzard has said about addons like GRIP-EMS</Link>.
+          <a href="https://www.icy-veins.com/wow-forever/news/addons-in-wow-forever-blizzard-devs-just-addressed-the-big-question/" target="_blank" rel="noopener noreferrer" style={link}>Icy Veins reported</a> in September that Forever carries the same addon restrictions retail got with Midnight, and we haven&apos;t found anything from Blizzard about Forever that restricts macros or mentions sequencers. That means GRIP-EMS Variables should only be able to answer true or false here, the same as on <Link href="/guide/how-it-works" style={link}>retail</Link>, though nobody has published a test of them on Forever. The wider question of what&apos;s allowed is on <Link href="/guide/blizzard-and-addons" style={link}>What Blizzard has said about addons like GRIP-EMS</Link>.
         </p>
       </GuideSection>
 

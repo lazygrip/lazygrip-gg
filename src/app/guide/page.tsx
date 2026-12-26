@@ -116,7 +116,7 @@ export default function GuidePage() {
           How to install GRIP-EMS, build a sequence and check that it works, from a player who logs his own before publishing them.
         </p>
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.75, maxWidth: 620 }}>
-          New here? Start with <Link href="/guide/installation" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Installation</Link>. Coming from another sequencer? Start with <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>. If GRIP-EMS is missing from your AddOns list after a patch, update it.
+          New here? Start with <Link href="/guide/installation" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Installation</Link>. Coming from another sequencer? Start with <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>. If GRIP-EMS is missing from your AddOns list after a patch, update it. Newer features are often described from the addon&apos;s release notes, and we haven&apos;t tried every one in game.
         </p>
 
         <GuideImage
