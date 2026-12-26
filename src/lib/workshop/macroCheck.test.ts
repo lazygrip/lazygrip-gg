@@ -64,15 +64,25 @@ describe("spellNamesInStep", () => {
 });
 
 describe("step length", () => {
-  it("is an error when the step alone reaches 255", () => {
-    const report = checkDecoded(sequence({ steps: [stepOfLength(255)] }));
+  it("is an error when the step alone is over 255", () => {
+    const report = checkDecoded(sequence({ steps: [stepOfLength(256)] }));
     expect(report.findings.some((f) => f.rule === "step-too-long")).toBe(true);
     expect(report.counts.error).toBe(1);
   });
 
-  it("is fine at 254 with nothing else on it", () => {
-    const report = checkDecoded(sequence({ steps: [stepOfLength(254)] }));
-    expect(report.findings.filter((f) => f.tier === "error")).toEqual([]);
+  it("is fine at exactly 255, which EMS and WoW both accept", () => {
+    const report = checkDecoded(sequence({ steps: [stepOfLength(255)] }));
+    expect(report.findings.filter((f) => f.tier === "error" || f.tier === "warning")).toEqual([]);
+  });
+
+  it("counts characters, not bytes, the way EMS's own TextLength does", () => {
+    // 130 two-byte letters are 260 bytes but 130 characters, so they fit.
+    const step = "/cast " + "ü".repeat(130);
+    expect(Buffer.byteLength(step)).toBeGreaterThan(255);
+    const report = checkDecoded(sequence({ steps: [step] }));
+    expect(report.findings.filter((f) => f.rule === "step-too-long")).toEqual([]);
+    const tooMany = checkDecoded(sequence({ steps: ["/cast " + "ü".repeat(250)] }));
+    expect(tooMany.findings.map((f) => f.rule)).toContain("step-too-long");
   });
 
   it("counts Key Press and Key Release as their length plus one each", () => {
@@ -84,6 +94,9 @@ describe("step length", () => {
     const over = checkDecoded(sequence({ keyPress: kp, keyRelease: kr, steps: [stepOfLength(205)] }));
     expect(over.findings.map((f) => f.rule)).toContain("modifiers-dropped");
     expect(over.findings.map((f) => f.rule)).not.toContain("step-too-long");
+    // The boundary itself: 203 + 31 + 21 = 255 fits, 204 makes 256 and is dropped.
+    expect(checkDecoded(sequence({ keyPress: kp, keyRelease: kr, steps: [stepOfLength(203)] })).findings.map((f) => f.rule)).not.toContain("modifiers-dropped");
+    expect(checkDecoded(sequence({ keyPress: kp, keyRelease: kr, steps: [stepOfLength(204)] })).findings.map((f) => f.rule)).toContain("modifiers-dropped");
   });
 
   it("says nothing about a short step", () => {
@@ -234,6 +247,11 @@ describe("grouping", () => {
 describe("splitStep", () => {
   const line = "/cast [mod:shift,@focus] Fireball";
 
+  it("declines to split a line whose parts are separate slash commands instead of doubling the command", () => {
+    const line = Array(14).fill("/cast [@focus] Fireball").join(";");
+    expect(splitStep(line, 255)).toBeNull();
+  });
+
   it("packs whole lines into pieces that fit, and keeps every line in order", () => {
     const text = Array.from({ length: 12 }, () => line).join("\n");
     const pieces = splitStep(text, 254);
@@ -275,7 +293,7 @@ describe("splitStep", () => {
     const report = checkDecoded(sequence({ keyPress: kp, steps: [text] }));
     const f = report.findings.find((x) => x.rule === "step-too-long");
     for (const p of f!.suggestion!) {
-      expect(Buffer.byteLength(p, "utf8") + Buffer.byteLength(kp, "utf8") + 1).toBeLessThan(255);
+      expect(Buffer.byteLength(p, "utf8") + Buffer.byteLength(kp, "utf8") + 1).toBeLessThanOrEqual(255);
     }
   });
 });

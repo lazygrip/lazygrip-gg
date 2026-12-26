@@ -67,9 +67,50 @@ interface StepRef {
   label: string;
 }
 
-// WoW counts a macro in bytes, and so does the decoder (its own `chars` field).
+// How EMS counts a macro: its own D.TextLength takes the UTF-8 bytes of the text
+// and drops the continuation bytes (0x80 to 0xBF), so a letter outside ASCII is
+// one character, not two or three. Measured in EMS v2.4.30, Data/Defaults.lua.
 function macroLength(text: string): number {
-  return Buffer.byteLength(text, "utf8");
+  const bytes = Buffer.from(text, "utf8");
+  let continuation = 0;
+  for (const byte of bytes) {
+    if (byte >= 0x80 && byte <= 0xbf) {
+      continuation += 1;
+    }
+  }
+  return bytes.length - continuation;
+}
+
+// The text inside each [..] group of a line, found in one pass. A [ with no ]
+// after it ends the search, since nothing later can close either. The regex this
+// replaces, /\[([^\]]*)\]/g, took quadratic time on a line of unclosed brackets
+// (20,000 of them cost 0.6 s in testing).
+function bracketGroups(text: string): Array<{ start: number; end: number; inner: string }> {
+  const groups: Array<{ start: number; end: number; inner: string }> = [];
+  let at = 0;
+  while (at < text.length) {
+    const open = text.indexOf("[", at);
+    if (open === -1) {
+      break;
+    }
+    const close = text.indexOf("]", open + 1);
+    if (close === -1) {
+      break;
+    }
+    groups.push({ start: open, end: close + 1, inner: text.slice(open + 1, close) });
+    at = close + 1;
+  }
+  return groups;
+}
+
+function withoutBracketGroups(text: string): string {
+  let result = "";
+  let last = 0;
+  for (const group of bracketGroups(text)) {
+    result += text.slice(last, group.start);
+    last = group.end;
+  }
+  return result + text.slice(last);
 }
 
 function asArray(value: unknown): unknown[] {
@@ -121,7 +162,7 @@ export function spellNamesInStep(text: string): string[] {
     }
     // Conditions come off first: their commas are not separators. Then ; splits
     // /cast alternatives, and , splits the spells of a /castsequence.
-    const bare = rest.replace(/\[[^\]]*\]/g, "");
+    const bare = withoutBracketGroups(rest);
     const parts = bare.split(command === "castsequence" ? /[;,]/ : /;/);
     for (let part of parts) {
       part = part.replace(/^\s*!/, "").trim();
@@ -162,6 +203,11 @@ export function splitStep(text: string, budget: number): string[] | null {
     }
     const body = line.slice(head[1].length).trim();
     const parts = body.split(";").map((p) => p.trim()).filter(Boolean);
+    // A part that is itself a slash command is not one more clause of the head
+    // command, so putting the head in front of it would write "/cast /cast".
+    if (parts.some((p) => p.startsWith("/"))) {
+      return null;
+    }
     let current = "";
     for (const part of parts) {
       const candidate = current ? `${current}; ${part}` : `${head[1]} ${part}`;
@@ -218,16 +264,16 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
   for (const step of steps) {
     const own = macroLength(step.text);
     const total = own + kpCost + krCost;
-    if (own >= cap) {
-      const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the limit is ${cap}.`);
+    if (own > cap) {
+      const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the most a step can hold is ${cap}.`);
       // Leave room for Key Press and Key Release when they fit alongside a step at all.
       const keyCost = kpCost + krCost;
-      const suggestion = splitStep(step.text, cap - 1 - (keyCost <= 150 ? keyCost : 0));
+      const suggestion = splitStep(step.text, cap - (keyCost <= 150 ? keyCost : 0));
       if (suggestion) {
         found.suggestion = suggestion;
       }
       out.push(found);
-    } else if (total >= cap) {
+    } else if (total > cap) {
       dropped.push({ label: step.label.replace("step ", ""), total });
     } else if (total >= warn) {
       near.push({ label: step.label.replace("step ", ""), total });
@@ -239,7 +285,7 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
     out.push(finding(
       "modifiers-dropped",
       where,
-      `${dropped.length} ${dropped.length === 1 ? "step" : "steps"} (${listOf(dropped.map((d) => d.label))}) ${dropped.length === 1 ? "reaches" : "reach"} ${cap} or more with Key Press and Key Release added, the worst at ${worst}.`
+      `${dropped.length} ${dropped.length === 1 ? "step" : "steps"} (${listOf(dropped.map((d) => d.label))}) ${dropped.length === 1 ? "goes" : "go"} past ${cap} with Key Press and Key Release added, the worst at ${worst}.`
     ));
   }
   if (near.length > 0) {
@@ -247,7 +293,7 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
     out.push(finding(
       "step-near-limit",
       where,
-      `${near.length} ${near.length === 1 ? "step is" : "steps are"} between ${warn} and ${cap - 1} characters with Key Press and Key Release counted, the longest at ${worst}.`
+      `${near.length} ${near.length === 1 ? "step is" : "steps are"} between ${warn} and ${cap} characters with Key Press and Key Release counted, the longest at ${worst}.`
     ));
   }
 }
@@ -261,8 +307,8 @@ export function conditionWordsInStep(text: string): string[] {
     if (!match || !CONDITION_COMMANDS.has(match[1].toLowerCase())) {
       continue;
     }
-    for (const group of match[2].matchAll(/\[([^\]]*)\]/g)) {
-      for (const raw of group[1].split(",")) {
+    for (const group of bracketGroups(match[2])) {
+      for (const raw of group.inner.split(",")) {
         const token = raw.trim().toLowerCase();
         if (!token || token.startsWith("@") || token.startsWith("target=") || token.includes("~") || token.includes("{")) {
           continue;
@@ -363,9 +409,9 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
         const whole = steps.map((s) => s.text).join("\n");
         const length = macroLength(whole);
         const lineOver = findings.some((f) => f.rule === "step-too-long" && f.where.startsWith(where));
-        if (length >= Number(LIMITS.macroChars) && !lineOver) {
-          const found = finding("plain-text-over-limit", where, `${length} characters as one macro, the limit is ${LIMITS.macroChars}.`);
-          const suggestion = splitStep(whole, Number(LIMITS.macroChars) - 1);
+        if (length > Number(LIMITS.macroChars) && !lineOver) {
+          const found = finding("plain-text-over-limit", where, `${length} characters as one macro, the most a macro can hold is ${LIMITS.macroChars}.`);
+          const suggestion = splitStep(whole, Number(LIMITS.macroChars));
           if (suggestion) {
             found.suggestion = suggestion;
           }

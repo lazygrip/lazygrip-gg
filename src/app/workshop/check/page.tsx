@@ -102,7 +102,8 @@ export default function WorkshopCheckPage() {
         <span style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)' }}>Check a Macro</span>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '380px 1fr', gap: 24, alignItems: 'start' }}>
+      <style>{`@media (max-width: 760px) { .chk-cols { grid-template-columns: minmax(0, 1fr) !important; } }`}</style>
+      <div className="chk-cols" style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 380px) minmax(0, 1fr)', gap: 24, alignItems: 'start' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div>
             <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, letterSpacing: '0.07em', textTransform: 'uppercase', color: 'var(--accent)', marginBottom: 4 }}>Check</p>

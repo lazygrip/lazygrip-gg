@@ -10,8 +10,8 @@
   "rules": {
     "step-too-long": {
       "tier": "error",
-      "title": "A step is 255 characters or longer",
-      "why": "WoW macros stop at 255 characters. EMS says a step past the limit is silently cut off when it runs, so whatever sits after the cut never happens.",
+      "title": "A step is over 255 characters",
+      "why": "WoW macros hold at most 255 characters, and a step that is over that is silently cut off when it runs, so whatever sits after the cut never happens. A step of exactly 255 still fits.",
       "fix": "Split the step into shorter steps. EMS's own Repair can split a step at its semicolons.",
       "source": "EMS v2.4.30: Locale/enUS.lua (the 'Step exceeds 255 chars' repair text) and Data/Defaults.lua (CHAR_COUNT_DANGER)",
       "tested": null
@@ -19,7 +19,7 @@
     "modifiers-dropped": {
       "tier": "warning",
       "title": "Key Press and Key Release do not fit on some steps",
-      "why": "EMS adds Key Press and Key Release to each step, and counts each one as its own length plus 1. When the total reaches 255, that step runs without them. Only that step loses them.",
+      "why": "EMS adds Key Press and Key Release to each step, and counts each one as its own length plus 1 for the line break. When the total goes past 255, that step runs without them. Only that step loses them, and a total of exactly 255 still fits.",
       "fix": "Shorten the step or the Key Press and Key Release, or split the step.",
       "source": "EMS v2.4.30: UI/StepListView.lua (the count), Locale/enUS.lua ('Steps in red had Key Press/Key Release dropped')",
       "tested": null
@@ -27,7 +27,7 @@
     "step-near-limit": {
       "tier": "note",
       "title": "Some steps are getting close to the limit",
-      "why": "EMS warns at 200 characters, counting Key Press and Key Release. At 255 it goes red and the step runs without them or gets cut.",
+      "why": "EMS warns at 200 characters, counting Key Press and Key Release. Up to 255 still fits, and past 255 the step is cut off or runs without them.",
       "fix": "Nothing is wrong yet. Keep an eye on these before you add more to them.",
       "source": "EMS v2.4.30: Data/Defaults.lua (CHAR_COUNT_WARNING = 200)",
       "tested": null
