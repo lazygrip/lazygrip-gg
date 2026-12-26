@@ -30,3 +30,14 @@ describe('empty block warnings', () => {
     expect(warnings.map(w => String(w).split(',')[0].split(' has no')[0])).toEqual(['Loop 1 is empty', 'If 1', 'If 1 in Loop 2'])
   })
 })
+
+describe('If conditions EMS cannot read', () => {
+  const warned = (variable: string) => build([{ type: 'if', variable, then: [step], else: [] }])
+    .warnings.some(w => String(w).includes("can't read the condition"))
+  it('warns on the shapes that drop the block in game', () => {
+    for (const bad of ['combat;', '[]', '[combat', 'combat]', '[combat] x', '[ ]']) expect(warned(bad), bad).toBe(true)
+  })
+  it('stays quiet on readable ones', () => {
+    for (const ok of ['combat', 'mod:shift', '[combat]', '[combat][mod:alt] ', 'harm,nodead', '= true', '~Burst~', '']) expect(warned(ok), ok).toBe(false)
+  })
+})

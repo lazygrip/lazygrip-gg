@@ -187,6 +187,14 @@ function attachNodeMetadata(target: LooseRecord, action: LooseRecord): LooseReco
   return target;
 }
 
+// The condition shapes EMS refuses to read (MS.ParseCondBoxInput, v2.4.31). It
+// leaves the whole If out in game without saying so, so the builder says it.
+function conditionEmsCannotRead(condition: string): boolean {
+  if (condition.includes(";")) return true;
+  if (!condition.startsWith("[")) return /[[\]]/.test(condition);
+  return !/^(\[\s*[^\]\s][^\]]*\]\s*)+$/.test(condition);
+}
+
 function prefixWarning(contextLabel: string, message: string): string {
   return contextLabel ? `${contextLabel}: ${message}` : message;
 }
@@ -285,6 +293,8 @@ function createActionNormalizer(
       // a macro condition and writes "/cast [= true] Spell".
       if (/^=\s*(true|false)$/.test(variable) || /^~\w+~$/.test(variable)) {
         node.varCond = true;
+      } else if (conditionEmsCannotRead(variable)) {
+        warn(`GRIP-EMS can't read the condition on ${name}, so it'd leave that whole If out in game. Check it for a semicolon or a missing or empty bracket.`);
       }
       return attachNodeMetadata(node, action);
     }
