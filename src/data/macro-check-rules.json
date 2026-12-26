@@ -54,7 +54,7 @@
       "why": "WoW's /cast takes a spell name, and a spell ID only works inside the [known:] condition, so a bare number after /cast does nothing in game. EMS tries to turn these numbers into names when it imports a string, and it warns when it cannot, saying /cast with numeric IDs will fail. A string that still carries the numbers may therefore cast on one character and not on another, which is the hard part to track down.",
       "fix": "Replace each number with the spell's name as it appears in your spellbook, and keep the numbers only inside [known:...] conditions.",
       "source": "Warcraft Wiki, MACRO cast page (a spell name, an item, a bag and slot or an inventory slot); EMS v2.4.30, Locale/enUS.lua (the 'could not be resolved to a name' warning)",
-      "tested": null
+      "tested": "WoW Forever, December 25, 2026, one spell: a macro with /cast 3029 and one with /cast !3029 (3029 is Claw's ID in that client's combat log) did nothing in melee range while /cast Claw swung every time. That result is the tester's report and the macro text was read back in game; it was not logged, and Retail has not been tested"
     },
     "combat-blocked-hard": {
       "tier": "warning",
@@ -78,7 +78,15 @@
       "why": "Conditions in one pair of brackets, separated by commas, all have to be true at the same time, so a pair like [combat,nocombat] or [harm,help] can never pass and that part of the line never runs.",
       "fix": "Keep the one you meant, or split them into two bracket groups, as in [combat][nocombat], if you wanted either one.",
       "source": "Blizzard forums, Macros: Essential Information (a comma means all of them, separate brackets mean either), and Warcraft Wiki, Macro conditionals (the no prefix reverses a condition)",
-      "tested": null
+      "tested": "WoW Forever, December 25, 2026, one pair: a macro with [combat,nocombat] on Rejuvenation did nothing in combat, with zero casts of it in the combat log, while, by the tester's report, Rejuvenation cast from the spellbook out of combat, and a macro with a single [combat] condition cast normally. How many times the key was pressed is the tester's word too, and Retail has not been tested"
+    },
+    "two-spells-one-step": {
+      "tier": "note",
+      "title": "Two different spells on plain /cast lines in one step",
+      "why": "A step runs its lines in order, and a spell on the global cooldown blocks the next cast until that cooldown ends, so on one press the first spell goes off and the second only goes off if the first could not (on cooldown, out of energy, out of range). Spells that sit off the global cooldown can still follow another one, and LazyGrip has no list of which those are, which is why this is only a note. Written as a fallback this is fine and is how a lot of real sequences do it.",
+      "fix": "If you wanted both spells to go off on one press, give each its own step. If the second is meant as a fallback for when the first cannot cast, or it is off the global cooldown, nothing needs to change.",
+      "source": "LazyGrip's own game test on WoW Forever, December 25, 2026, read from the combat log",
+      "tested": "WoW Forever, December 25, 2026, one pair of spells: with /cast Claw then /cast Rake in one macro, Claw cast in all 26 presses and Rake was refused all 26 times with Not yet recovered, while Rake on its own cast 18 times. Calling that the global cooldown is a reading of the message and not something the game states, and Retail has not been tested"
     },
     "brackets-unbalanced": {
       "tier": "warning",

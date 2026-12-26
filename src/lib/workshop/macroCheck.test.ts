@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDecoded, conditionWordsInStep, spellIdsInStep, spellNamesInStep, splitStep } from "./macroCheck";
+import { checkDecoded, conditionWordsInStep, plainCastNamesInStep, spellIdsInStep, spellNamesInStep, splitStep } from "./macroCheck";
 import { decodeExport } from "./exportDecode";
 import { encodeEMSExport } from "./emsEncoder";
 
@@ -395,5 +395,42 @@ describe("splitStep", () => {
     for (const p of f!.suggestion!) {
       expect(Buffer.byteLength(p, "utf8") + Buffer.byteLength(kp, "utf8") + 1).toBeLessThanOrEqual(255);
     }
+  });
+});
+
+describe("two different spells on plain /cast lines", () => {
+  it("finds the distinct spell names on plain /cast lines", () => {
+    expect(plainCastNamesInStep("/cast Claw\n/cast Rake")).toEqual(["Claw", "Rake"]);
+    expect(plainCastNamesInStep("/cast !Ice Barrier\n/cast ice barrier")).toEqual(["Ice Barrier"]);
+  });
+
+  it("leaves out conditioned lines, alternatives, numbers, sequences and other commands", () => {
+    expect(plainCastNamesInStep("/cast [mod:shift] Revenge\n/cast Shield Slam")).toEqual(["Shield Slam"]);
+    expect(plainCastNamesInStep("/cast Claw; Rake")).toEqual([]);
+    expect(plainCastNamesInStep("/cast 13\n/cast !205")).toEqual([]);
+    expect(plainCastNamesInStep("/castsequence Claw, Rake\n/use Healthstone")).toEqual([]);
+  });
+
+  it("reports one note per version with the count and a quoted line", () => {
+    const report = checkDecoded(sequence({ steps: ["/cast Fireball\n/cast Pyroblast", "/cast Fireball", "/cast Fireball\n/cast Scorch"] }));
+    const found = report.findings.filter((f) => f.rule === "two-spells-one-step");
+    expect(found).toHaveLength(1);
+    expect(found[0].tier).toBe("note");
+    expect(found[0].detail).toContain("2 steps have two or more different spells");
+    expect(found[0].detail).toContain("Fireball and Pyroblast");
+    expect(found[0].quote).toBe("/cast Fireball");
+  });
+
+  it("stays silent for one spell, a repeated spell and conditioned fallbacks", () => {
+    const rules = (text: string) => check(text).findings.map((f) => f.rule);
+    expect(rules("/cast Fireball")).not.toContain("two-spells-one-step");
+    expect(rules("/cast Fireball\n/cast fireball")).not.toContain("two-spells-one-step");
+    expect(rules("/cast [mod:shift] Fireball\n/cast Scorch")).not.toContain("two-spells-one-step");
+  });
+
+  it("says what was and was not tested in game", () => {
+    const found = check("/cast Fireball\n/cast Scorch").findings.find((f) => f.rule === "two-spells-one-step");
+    expect(found?.tested).toContain("WoW Forever");
+    expect(found?.tested).toContain("Retail has not been tested");
   });
 });

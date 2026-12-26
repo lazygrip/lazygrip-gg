@@ -203,6 +203,28 @@ export function spellIdsInStep(text: string): string[] {
   return ids;
 }
 
+// The spells a step casts on plain /cast lines: one spell name, no [conditions], no
+// semicolon alternatives. Two different ones in a step means the second sits behind the
+// first one's global cooldown. Conditioned lines are left out on purpose, because the
+// usual way to write them is as alternatives that never fire together.
+export function plainCastNamesInStep(text: string): string[] {
+  const names = new Map<string, string>();
+  for (const rawLine of text.split(/\r?\n/)) {
+    const match = rawLine.trim().match(/^\/cast\b\s*(.*)$/i);
+    if (!match || /[\[;]/.test(match[1])) {
+      continue;
+    }
+    const name = match[1].replace(/^\s*!/, "").trim();
+    if (!name || /^\d+$/.test(name) || /^~.*~$/.test(name) || /^\{.*\}$/.test(name)) {
+      continue;
+    }
+    if (!names.has(name.toLowerCase())) {
+      names.set(name.toLowerCase(), name);
+    }
+  }
+  return [...names.values()];
+}
+
 function finding(rule: string, where: string, detail: string, quote?: string): CheckFinding {
   const r = RULES[rule];
   const found: CheckFinding = { rule, tier: r.tier, title: r.title, why: r.why, fix: r.fix, source: r.source, tested: r.tested, where, detail };
@@ -426,6 +448,30 @@ function checkSpellIds(steps: StepRef[], where: string, out: CheckFinding[]): vo
   out.push(finding("cast-spell-id", where, `${ids.length} ${ids.length === 1 ? "spell is" : "spells are"} written as a number where a name belongs: ${shown}.`, firstLine));
 }
 
+// One note per version, however many steps do it: a step with two plain /cast lines is
+// ordinary in real strings (it is how a fallback is written), so this only says what
+// happens and counts the steps.
+function checkCooldownPairs(steps: StepRef[], where: string, out: CheckFinding[]): void {
+  let count = 0;
+  let example = "";
+  let firstPair: string[] = [];
+  for (const step of steps) {
+    const names = plainCastNamesInStep(step.text);
+    if (names.length < 2) {
+      continue;
+    }
+    count++;
+    if (!example) {
+      example = quoteOf(step.text, names[0]);
+      firstPair = names.slice(0, 2);
+    }
+  }
+  if (count === 0) {
+    return;
+  }
+  out.push(finding("two-spells-one-step", where, `${count} ${count === 1 ? "step has" : "steps have"} two or more different spells on plain /cast lines, such as ${firstPair[0]} and ${firstPair[1]}.`, example));
+}
+
 const BLOCKED_HARD = new Set(["equip", "equipset", "equipslot", "changeactionbar", "swapactionbar"]);
 const BLOCKED_PARTIAL = new Set(["cancelaura", "focus", "leavevehicle", "click"]);
 const RESET_WORDS = new Set(["target", "combat", "alt", "shift", "ctrl"]);
@@ -568,6 +614,7 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
       checkSpells(steps, classKey, flavour, where, findings);
       checkSpellIds(steps, where, findings);
       checkSyntax(steps, where, findings);
+      checkCooldownPairs(steps, where, findings);
       checkConditions(steps, where, findings);
       // Bare macro lines come back as one step per line, but a plain WoW macro is
       // one block. Say so when the block as a whole is over the limit, and leave
