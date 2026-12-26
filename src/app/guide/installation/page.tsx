@@ -87,7 +87,7 @@ export default function InstallationPage() {
 
       <GuideSection title="Binding a key" layout="stack">
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          To bind one, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it&apos;s <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --add</GuideCommand> to add a key and <GuideCommand>/gems unbind &lt;sequence&gt; &lt;key&gt;</GuideCommand> to remove one.
+          To bind a key to a sequence, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it&apos;s <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --add</GuideCommand> to add a key and <GuideCommand>/gems unbind &lt;sequence&gt; &lt;key&gt;</GuideCommand> to remove one.
         </p>
         <GuideImage
           src="/guide/keybind-tab-bound.png"

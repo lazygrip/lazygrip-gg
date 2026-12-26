@@ -1082,7 +1082,10 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
             </button>
           </div>
           {version.actions.length > 0 && (
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step. Tick Every on a step to have it dropped in again every so many steps, which suits buffs and cooldowns. <GuideLink to="features-and-behavior#interleave-weave">Every in the guide</GuideLink></p>
+            <details style={{ margin: '0 0 8px' }}>
+              <summary style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', cursor: 'pointer' }}>What do these mean? Notes, Name, Label and Every</summary>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '6px 0 0' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step. Tick Every on a step to have it dropped in again every so many steps, which suits buffs and cooldowns. <GuideLink to="features-and-behavior#interleave-weave">Every in the guide</GuideLink></p>
+            </details>
           )}
           <StepLengthContext.Provider value={compiledStepLengths(version.actions)}>
           <StepNotesContext.Provider value={stepNotes}>
