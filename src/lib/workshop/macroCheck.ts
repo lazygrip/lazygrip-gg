@@ -45,6 +45,18 @@ interface Rule {
 
 const RULES = rulesFile.rules as unknown as Record<string, Rule>;
 const LIMITS = rulesFile.limits;
+const CONDITIONS = rulesFile.conditions;
+const VALID_CONDITIONS = new Set(CONDITIONS.valid.map((c) => c.toLowerCase()));
+const NOT_CONDITIONALS = new Set(CONDITIONS.notConditionals.map((c) => c.toLowerCase()));
+const REMOVED_CONDITIONS = CONDITIONS.removed as Record<string, string>;
+
+// Slash commands whose [brackets] are macro conditions. /run, /script and the chat
+// commands are left out, since their brackets are text.
+const CONDITION_COMMANDS = new Set([
+  "cast", "castsequence", "castrandom", "castglobal", "use", "userandom", "stopmacro", "stopcasting",
+  "click", "target", "focus", "assist", "startattack", "petattack", "cancelaura", "cancelform",
+  "dismount", "equip", "equipslot"
+]);
 
 type Loose = Record<string, unknown>;
 
@@ -111,7 +123,8 @@ export function spellNamesInStep(text: string): string[] {
     const parts = bare.split(command === "castsequence" ? /[;,]/ : /;/);
     for (let part of parts) {
       part = part.replace(/^\s*!/, "").trim();
-      if (!part || /^\d+$/.test(part) || /^~.*~$/.test(part) || /^\{.*\}$/.test(part)) {
+      // null is a real /castsequence entry: a step that casts nothing, used to pace a sequence.
+      if (!part || /^\d+$/.test(part) || /^~.*~$/.test(part) || /^\{.*\}$/.test(part) || (command === "castsequence" && part.toLowerCase() === "null")) {
         continue;
       }
       names.push(part);
@@ -127,6 +140,11 @@ function finding(rule: string, where: string, detail: string): CheckFinding {
 
 // One version's steps checked for length, with Key Press and Key Release counted
 // the way EMS counts them: each one's length plus one for its line break.
+function listOf(labels: string[]): string {
+  const shown = labels.slice(0, 8);
+  return shown.join(", ") + (labels.length > shown.length ? `, and ${labels.length - shown.length} more` : "");
+}
+
 function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, where: string, out: CheckFinding[]): void {
   const extra = Number(LIMITS.keyLineExtra) || 0;
   const kpCost = macroLength(keyPress) > 0 ? macroLength(keyPress) + extra : 0;
@@ -134,16 +152,84 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
   const cap = Number(LIMITS.macroChars);
   const warn = Number(LIMITS.warnAtChars);
 
+  // The two softer findings are grouped by version: real sequences run long on
+  // purpose, and one finding per step buried everything else (measured on 277
+  // published sequences: 608 near-limit notes in 85 of them).
+  const dropped: Array<{ label: string; total: number }> = [];
+  const near: Array<{ label: string; total: number }> = [];
+
   for (const step of steps) {
     const own = macroLength(step.text);
     const total = own + kpCost + krCost;
-    const at = `${where}, ${step.label}`;
     if (own >= cap) {
-      out.push(finding("step-too-long", at, `${own} characters on its own, the limit is ${cap}.`));
+      out.push(finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the limit is ${cap}.`));
     } else if (total >= cap) {
-      out.push(finding("modifiers-dropped", at, `${own} characters in the step plus ${kpCost + krCost} for Key Press and Key Release makes ${total}, the limit is ${cap}.`));
+      dropped.push({ label: step.label.replace("step ", ""), total });
     } else if (total >= warn) {
-      out.push(finding("step-near-limit", at, `${total} of ${cap} characters, counting Key Press and Key Release.`));
+      near.push({ label: step.label.replace("step ", ""), total });
+    }
+  }
+
+  if (dropped.length > 0) {
+    const worst = Math.max(...dropped.map((d) => d.total));
+    out.push(finding(
+      "modifiers-dropped",
+      where,
+      `${dropped.length} ${dropped.length === 1 ? "step" : "steps"} (${listOf(dropped.map((d) => d.label))}) ${dropped.length === 1 ? "reaches" : "reach"} ${cap} or more with Key Press and Key Release added, the worst at ${worst}.`
+    ));
+  }
+  if (near.length > 0) {
+    const worst = Math.max(...near.map((d) => d.total));
+    out.push(finding(
+      "step-near-limit",
+      where,
+      `${near.length} ${near.length === 1 ? "step is" : "steps are"} between ${warn} and ${cap - 1} characters with Key Press and Key Release counted, the longest at ${worst}.`
+    ));
+  }
+}
+
+// The condition words of every [..] group on the condition-taking lines of a step.
+// Targets (@focus, target=player) and EMS variables (~name~) are not conditions.
+export function conditionWordsInStep(text: string): string[] {
+  const words: string[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const match = rawLine.trim().match(/^\/([a-z]+)\b(.*)$/i);
+    if (!match || !CONDITION_COMMANDS.has(match[1].toLowerCase())) {
+      continue;
+    }
+    for (const group of match[2].matchAll(/\[([^\]]*)\]/g)) {
+      for (const raw of group[1].split(",")) {
+        const token = raw.trim().toLowerCase();
+        if (!token || token.startsWith("@") || token.startsWith("target=") || token.includes("~") || token.includes("{")) {
+          continue;
+        }
+        words.push(token.split(/[:=]/)[0].trim());
+      }
+    }
+  }
+  return words;
+}
+
+function checkConditions(steps: StepRef[], where: string, out: CheckFinding[]): void {
+  const reported = new Set<string>();
+  for (const step of steps) {
+    for (const word of conditionWordsInStep(step.text)) {
+      if (!word || reported.has(word)) {
+        continue;
+      }
+      const base = word.startsWith("no") && word.length > 2 ? word.slice(2) : word;
+      if (VALID_CONDITIONS.has(word) || VALID_CONDITIONS.has(base)) {
+        continue;
+      }
+      reported.add(word);
+      const at = `${where}, ${step.label}`;
+      if (REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]) {
+        out.push(finding("condition-removed", at, `"${word}": ${REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]}`));
+      } else if (NOT_CONDITIONALS.has(word) || NOT_CONDITIONALS.has(base)) {
+        out.push(finding("condition-not-a-conditional", at, `"${word}" is not a macro condition.`));
+      } else {
+        out.push(finding("condition-unknown", at, `"${word}" is not on the list of macro conditions.`));
+      }
     }
   }
 }
@@ -205,6 +291,7 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
       const where = list.length > 1 ? `${name}, ${String(version.name || `version ${vi + 1}`)}` : name;
       checkLengths(steps, String(version.keyPress || ""), String(version.keyRelease || ""), where, findings);
       checkSpells(steps, classKey, flavour, where, findings);
+      checkConditions(steps, where, findings);
       // Bare macro lines come back as one step per line, but a plain WoW macro is
       // one block. Say so when the block as a whole is over the limit, and leave
       // it a warning, because the same lines are fine as steps of a sequence.

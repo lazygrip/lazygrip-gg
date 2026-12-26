@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDecoded, spellNamesInStep } from "./macroCheck";
+import { checkDecoded, conditionWordsInStep, spellNamesInStep } from "./macroCheck";
 import { decodeExport } from "./exportDecode";
 import { encodeEMSExport } from "./emsEncoder";
 
@@ -52,6 +52,10 @@ describe("spellNamesInStep", () => {
 
   it("leaves /use alone, since it names items as often as spells", () => {
     expect(spellNamesInStep("/use 13\n/use Healthstone")).toEqual([]);
+  });
+
+  it("treats null in a /castsequence as the pacing step it is, not a spell", () => {
+    expect(spellNamesInStep("/castsequence reset=target Vampiric Touch, null")).toEqual(["Vampiric Touch"]);
   });
 
   it("skips spell ids, variables and lines that are not casts", () => {
@@ -165,5 +169,63 @@ describe("through a real EMS string", () => {
   it("reads the game version off the string, so a Forever string is checked against Forever", () => {
     const report = checkDecoded(decodeExport(emsString("1.60.1", ["/cast Notarealspellname"])), "retail");
     expect(report.flavour).toBe("forever");
+  });
+});
+
+describe("conditions", () => {
+  it("reads the condition words off a line, leaving targets and variables out", () => {
+    expect(conditionWordsInStep("/cast [mod:shift,@focus,nocombat] Fireball")).toEqual(["mod", "nocombat"]);
+    expect(conditionWordsInStep("/cast [target=player,help][harm] Fireball")).toEqual(["help", "harm"]);
+    expect(conditionWordsInStep("/cast [~cond~] Fireball")).toEqual([]);
+    expect(conditionWordsInStep("/stopmacro [channeling:Fireball]")).toEqual(["channeling"]);
+  });
+
+  it("ignores brackets on lines that are not conditions", () => {
+    expect(conditionWordsInStep('/run print("[buff]")')).toEqual([]);
+    expect(conditionWordsInStep("#showtooltip [buff] Fireball")).toEqual([]);
+  });
+
+  it("accepts real conditions, with or without the no prefix", () => {
+    const steps = ["/cast [mod:shift,@focus,nocombat,exists,nodead] Fireball", "/cast [form:1][nostealth,spec:1/2] Fireball"];
+    expect(checkDecoded(sequence({ classId: 8, steps })).findings).toEqual([]);
+  });
+
+  it("warns about the classic buff check, including its no form", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast [buff:Hot Streak] Pyroblast", "/cast [nobuff:Hot Streak] Fireball"] }));
+    expect(report.findings.map((f) => [f.rule, f.tier])).toEqual([
+      ["condition-not-a-conditional", "warning"],
+      ["condition-not-a-conditional", "warning"]
+    ]);
+  });
+
+  it("says the talent conditional was removed", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast [talent:1/1] Fireball"] }));
+    expect(report.findings.map((f) => f.rule)).toEqual(["condition-removed"]);
+  });
+
+  it("gives only a note for a word it has never seen", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast [fooble] Fireball"] }));
+    expect(report.findings.map((f) => [f.rule, f.tier])).toEqual([["condition-unknown", "note"]]);
+  });
+
+  it("reports each condition word once", () => {
+    const report = checkDecoded(sequence({ classId: 8, steps: ["/cast [buff:A] Fireball", "/cast [buff:B] Fireball"] }));
+    expect(report.findings).toHaveLength(1);
+  });
+});
+
+describe("grouping", () => {
+  it("gives one finding per version for steps near the limit, not one per step", () => {
+    const steps = [stepOfLength(210), stepOfLength(220), stepOfLength(230)];
+    const report = checkDecoded(sequence({ steps }));
+    expect(report.findings.map((f) => f.rule)).toEqual(["step-near-limit"]);
+    expect(report.findings[0].detail).toContain("3 steps");
+  });
+
+  it("gives one finding per version for steps that lose Key Press and Key Release", () => {
+    const steps = [stepOfLength(100), stepOfLength(110)];
+    const report = checkDecoded(sequence({ keyPress: stepOfLength(160), keyRelease: "", steps }));
+    expect(report.findings.map((f) => f.rule)).toEqual(["modifiers-dropped"]);
+    expect(report.findings[0].detail).toContain("2 steps (1, 2)");
   });
 });
