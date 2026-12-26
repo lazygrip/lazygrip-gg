@@ -30,7 +30,7 @@ export interface ConvertedSequenceSummary {
 export interface ConvertReport {
   /** The converted !GRIP1! export, ready to paste into GRIP-EMS with /gems import. */
   export: string;
-  /** What the pasted string was: GSE3 or FRG1 (a GRIP Forge export of GSE sequences). */
+  /** What the pasted string was: GSE3 or FRG1 (a GRIP Forge export, of either version). */
   source: "GSE3" | "FRG1";
   sequences: ConvertedSequenceSummary[];
   /** The author named in the source string, or null when the source names none. */
@@ -61,7 +61,7 @@ export function convertGseToEms(input: unknown): ConvertReport {
   }
   if (format !== "GSE3" && format !== "FRG1") {
     throw new ConvertInputError(
-      "That does not look like a GSE export. A GSE export starts with !GSE3!. If it is plain macro text, the builder can import it."
+      "That does not look like a GSE export. A GSE export starts with !GSE3! and a GRIP Forge export with !FRG1!. If it is plain macro text, the builder can import it."
     );
   }
 

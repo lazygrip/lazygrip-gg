@@ -26,8 +26,8 @@ const CONTEXTS = [
 ];
 
 // Builds a GRIP export payload from an already-decoded block/sequence structure.
-// Used by GRIP Forge (!FRG1!) import, whose envelope wraps its inner sequences
-// in this same block shape.
+// Used by GRIP Forge (!FRG1!) import, whose version 1 envelope wraps its inner
+// sequences in this same block shape.
 function convertDecodedGseToGripExport(decoded: DecodeResult): ConvertResult {
   const warnings: string[] = [];
   const sequences = decoded.sequences || [];

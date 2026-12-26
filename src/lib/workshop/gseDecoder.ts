@@ -130,7 +130,7 @@ function decodeGSEValue(input: unknown): unknown {
 
 // Normalize an already-decoded GSE CBOR object (map/array/collection container)
 // into the { meta, sequences } result shape. Shared by decodeGSEExport and the
-// GRIP Forge (!FRG1!) import path, whose envelope wraps a GSE collection.
+// GRIP Forge (!FRG1!) import path, whose version 1 envelope wraps a GSE collection.
 function normalizeDecodedGSE(decodedInput: unknown): DecodeResult {
   const decoded = unwrapCborValue(decodedInput);
   const sequences = normalizeImportPayload(decoded);
@@ -451,7 +451,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
 }
 
 /**
- * The blocks of an If, those of the true branch first. Each block of the false branch says so in `branch`. Current
+ * The blocks of an If, those of the true branch first. Each block says in `branch` which one it is in. Current
  * strings hold the branches as the entries 1 and 2, each a list of blocks. Older ones name one block for each, the first
  * of Actions and of ElseActions, or only a spell.
  */
@@ -463,7 +463,10 @@ function normalizeBranches(record: LooseRecord, flavour: CatalogFlavour, depth: 
     : [first(record.Actions).length ? first(record.Actions) : oldSpell, first(record.ElseActions)];
   const [whenTrue, whenFalse] = branches.map(branch => normalizeBlocks(branch, flavour, depth));
 
-  return [...whenTrue, ...whenFalse.map(block => ({ ...block, branch: "else" }))];
+  return [
+    ...whenTrue.map(block => ({ ...block, branch: "then" })),
+    ...whenFalse.map(block => ({ ...block, branch: "else" }))
+  ];
 }
 
 function flattenBlocks(blocks: any[], output: any[] = []): any[] {

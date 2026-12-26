@@ -6,6 +6,7 @@ import { SequenceStep, ActionNode } from '@/types'
 import { Wand2, X } from 'lucide-react'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { notifyDiscord } from '@/lib/notify-discord'
+import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import type { EditableCollectionEntry, UpdateFormDefaults, UpdatePageData } from '@/lib/sequence-update'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
@@ -180,7 +181,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
     if (decodeTimeoutRef.current) clearTimeout(decodeTimeoutRef.current)
 
     const trimmed = value.trim()
-    if (!trimmed || (!trimmed.toUpperCase().startsWith('!GRIP1!') && !trimmed.toUpperCase().startsWith('!EMS1!'))) {
+    if (!trimmed || !isAutoDecodedExport(trimmed)) {
       return
     }
 

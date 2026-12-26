@@ -85,7 +85,9 @@ export async function POST(req: NextRequest) {
     // Converted exports carry this as a flat key on the sequence, not under metaData.
     gseVersion: seq.metaData?.GSEVersion || seq.metaData?.gseVersion || seq.gseVersion || null,
     versions: Array.isArray(seq.versions) ? seq.versions.map((v: any) => {
-      const rawActions = isGSE ? v.blocks : v.actions
+      // A native version calls its tree `actions`. One read from GSE blocks, a
+      // version 1 Forge export among them, calls it `blocks`.
+      const rawActions = v.actions ?? v.blocks
       const actions = Array.isArray(rawActions)
         ? (isGSE ? rawActions : rawActions.map(normalizeEmsActionKind))
         : []

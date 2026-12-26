@@ -45,6 +45,11 @@ export type ActionNode = {
   repeat?: number
   interval?: number
   variable?: string
+  // Set on a block that its author switched off. The game skips it and everything inside it.
+  disabled?: boolean
+  // Which branch of its If block a child is in. Trees stored before 2026-12-26
+  // can hold an If whose children do not say.
+  branch?: 'then' | 'else'
   children?: ActionNode[]
 }
 

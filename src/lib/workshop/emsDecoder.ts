@@ -111,7 +111,13 @@ function decodeEMSExport(input: unknown): DecodeResult {
     throw new Error("The export payload could not be inflated as GRIP EMS data.");
   }
 
-  const decoded = new CborReader(inflated).decode() as Record<string, any>;
+  return normalizeDecodedEMS(new CborReader(inflated).decode());
+}
+
+// Reads a native GRIP-EMS payload that is already decoded. A !GRIP1! or !EMS1!
+// string holds one, and so does a GRIP Forge export (!FRG1!) of version 2.
+function normalizeDecodedEMS(payload: unknown): DecodeResult {
+  const decoded = normalizeRecord(payload);
   const envelope = readEnvelopeMeta(decoded);
   // The client that wrote the export names the catalog its spell ids belong to.
   const sequences = normalizeSequences(decoded, catalogFlavourForPatch(envelope.wowPatch));
@@ -766,7 +772,12 @@ function normalizeGripActions(actions: unknown, flavour: CatalogFlavour, depth: 
   }
 
   return actions
-    .map((action: unknown, index: number) => normalizeGripAction(action, index + 1, flavour, depth))
+    .map((action: unknown, index: number) => {
+      const normalized = normalizeGripAction(action, index + 1, flavour, depth);
+      const { disabled, Disabled } = normalizeRecord(action);
+      // The addon leaves such a block out when it builds the macro.
+      return normalized && (disabled || Disabled) ? { ...normalized, disabled: true } : normalized;
+    })
     .filter((action): action is LooseRecord => action !== null);
 }
 
@@ -816,8 +827,10 @@ function normalizeGripAction(action: unknown, index: number, flavour: CatalogFla
   if (type === "if") {
     const variable = node.variable || node.Variable || node.condition || node.Condition || "";
     const branches = Array.isArray(node.children) ? node.children : [];
-    const children = branches.flatMap((branch: unknown) =>
+    // The blocks of the true branch come first. Each block says which branch it is in.
+    const children = branches.flatMap((branch: unknown, branchIndex: number) =>
       normalizeGripActions(Array.isArray(branch) ? branch : [branch], flavour, depth + 1)
+        .map(child => ({ ...child, branch: branchIndex === 0 ? "then" : "else" }))
     );
 
     const customLabel = firstString(node, ["label", "Label", "name", "Name"]);
@@ -1134,6 +1147,7 @@ function decodeLuaStrings(value: unknown): unknown {
 
 export {
   decodeEMSExport,
+  normalizeDecodedEMS,
   normalizeSequences,
   readExportProfile,
   normalizeExportMeta,

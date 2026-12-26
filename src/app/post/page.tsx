@@ -13,6 +13,7 @@ import { useUsernameGate } from '@/lib/useUsernameGate'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
 import MacroCheckHeadsUp from '@/components/post/MacroCheckHeadsUp'
 import { LATEST_PATCH, PATCH_VERSIONS } from '@/lib/patches'
+import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
 
 const EMPTY_FORM = {
   title: '',
@@ -106,7 +107,8 @@ interface CollectionSequence {
 //
 // The decode API needs no change to support this. src/app/api/decode-grip/route.ts
 // returns meta: decoded.meta unmodified for !EMS1! and !GRIP1!, and that object
-// already carries envelope.addonVersion and envelope.wowBuild.
+// already carries envelope.addonVersion and envelope.wowBuild. A !FRG1! export
+// carries them when its payload is a native one, and leaves them empty otherwise.
 //
 // A !GSE3! export has no GRIP envelope at all, so both come back empty, this
 // returns an empty object, and whatever the form already held stands. Each field
@@ -723,7 +725,7 @@ async function runDecode(exportString: string) {
     if (decodeTimeoutRef.current) clearTimeout(decodeTimeoutRef.current)
 
     const trimmed = value.trim()
-    if (!trimmed || (!trimmed.toUpperCase().startsWith('!GRIP1!') && !trimmed.toUpperCase().startsWith('!EMS1!'))) {
+    if (!trimmed || !isAutoDecodedExport(trimmed)) {
       return
     }
 
