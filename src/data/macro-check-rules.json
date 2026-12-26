@@ -44,8 +44,16 @@
       "tier": "note",
       "title": "A spell is not in LazyGrip's spell list",
       "why": "LazyGrip could not find this name in its list for this game version. It may be a renamed spell, a typo, a spell from another version, or something the list simply does not carry, like a racial or an item. LazyGrip cannot say which.",
-      "fix": "Check the spelling against the game. A spell ID in the step is the safest way to name it.",
+      "fix": "Check the spelling against the game and use the spell's name. A spell ID cannot stand in for the name after /cast.",
       "source": "LazyGrip spell lists, retail 12.1.7 and Forever 1.60.1",
+      "tested": null
+    },
+    "cast-spell-id": {
+      "tier": "warning",
+      "title": "A spell is written as a number",
+      "why": "WoW's /cast takes a spell name, and a spell ID only works inside the [known:] condition, so a bare number after /cast does nothing in game. EMS tries to turn these numbers into names when it imports a string, and it warns when it cannot, saying /cast with numeric IDs will fail. A string that still carries the numbers may therefore cast on one character and not on another, which is the hard part to track down.",
+      "fix": "Replace each number with the spell's name as it appears in your spellbook, and keep the numbers only inside [known:...] conditions.",
+      "source": "Warcraft Wiki, MACRO cast page (a spell name, an item, a bag and slot or an inventory slot); EMS v2.4.30, Locale/enUS.lua (the 'could not be resolved to a name' warning)",
       "tested": null
     },
     "plain-text-over-limit": {

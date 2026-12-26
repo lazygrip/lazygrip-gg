@@ -26,6 +26,8 @@ export interface CheckFinding {
   detail: string;
   /** For a step that is too long: the same lines cut into steps that fit, when that can be done safely. */
   suggestion?: string[];
+  /** The macro line this finding is about, shortened to one line, so a person can find it without counting steps. */
+  quote?: string;
 }
 
 export interface CheckReport {
@@ -176,9 +178,47 @@ export function spellNamesInStep(text: string): string[] {
   return names;
 }
 
-function finding(rule: string, where: string, detail: string): CheckFinding {
+// Spell IDs written where a spell name belongs: a bare number of four or more digits as a
+// /cast, /castsequence or /castrandom argument. Shorter numbers are inventory slots such
+// as 13 and 14 for trinkets, which /cast does accept.
+export function spellIdsInStep(text: string): string[] {
+  const ids: string[] = [];
+  for (const rawLine of text.split(/\r?\n/)) {
+    const match = rawLine.trim().match(/^\/(cast|castsequence|castrandom)\b\s*(.*)$/i);
+    if (!match) {
+      continue;
+    }
+    const command = match[1].toLowerCase();
+    let rest = match[2];
+    if (command === "castsequence") {
+      rest = rest.replace(/reset=[^\s]+/gi, "");
+    }
+    for (const part of withoutBracketGroups(rest).split(command === "castsequence" ? /[;,]/ : /;/)) {
+      const bare = part.replace(/^\s*!/, "").trim();
+      if (/^\d{4,}$/.test(bare)) {
+        ids.push(bare);
+      }
+    }
+  }
+  return ids;
+}
+
+function finding(rule: string, where: string, detail: string, quote?: string): CheckFinding {
   const r = RULES[rule];
-  return { rule, tier: r.tier, title: r.title, why: r.why, fix: r.fix, source: r.source, tested: r.tested, where, detail };
+  const found: CheckFinding = { rule, tier: r.tier, title: r.title, why: r.why, fix: r.fix, source: r.source, tested: r.tested, where, detail };
+  if (quote) {
+    found.quote = quote;
+  }
+  return found;
+}
+
+// One line of a step, cut short for showing to a person. With a needle it picks the
+// first line that contains it (a spell name or a condition word), otherwise the first line.
+function quoteOf(text: string, needle?: string): string {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const lower = needle ? needle.toLowerCase() : "";
+  const hit = (lower ? lines.find((l) => l.toLowerCase().includes(lower)) : undefined) ?? lines[0] ?? "";
+  return hit.length > 70 ? `${hit.slice(0, 67).trimEnd()}...` : hit;
 }
 
 // One version's steps checked for length, with Key Press and Key Release counted
@@ -265,7 +305,7 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
     const own = macroLength(step.text);
     const total = own + kpCost + krCost;
     if (own > cap) {
-      const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the most a step can hold is ${cap}.`);
+      const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the most a step can hold is ${cap}.`, quoteOf(step.text));
       // Leave room for Key Press and Key Release when they fit alongside a step at all.
       const keyCost = kpCost + krCost;
       const suggestion = splitStep(step.text, cap - (keyCost <= 150 ? keyCost : 0));
@@ -334,11 +374,11 @@ function checkConditions(steps: StepRef[], where: string, out: CheckFinding[]): 
       reported.add(word);
       const at = `${where}, ${step.label}`;
       if (REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]) {
-        out.push(finding("condition-removed", at, `"${word}": ${REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]}`));
+        out.push(finding("condition-removed", at, `"${word}": ${REMOVED_CONDITIONS[word] || REMOVED_CONDITIONS[base]}`, quoteOf(step.text, word)));
       } else if (NOT_CONDITIONALS.has(word) || NOT_CONDITIONALS.has(base)) {
-        out.push(finding("condition-not-a-conditional", at, `"${word}" is not a macro condition.`));
+        out.push(finding("condition-not-a-conditional", at, `"${word}" is not a macro condition.`, quoteOf(step.text, word)));
       } else {
-        out.push(finding("condition-unknown", at, `"${word}" is not on the list of macro conditions.`));
+        out.push(finding("condition-unknown", at, `"${word}" is not on the list of macro conditions.`, quoteOf(step.text, word)));
       }
     }
   }
@@ -356,13 +396,34 @@ function checkSpells(steps: StepRef[], classKey: string | null, flavour: Catalog
       const classes = classKeysForSpellName(name, flavour);
       if (!known && classes.length === 0) {
         reported.add(lower);
-        out.push(finding("spell-not-in-list", `${where}, ${step.label}`, `"${name}" is not in the ${flavour === "forever" ? "Forever" : "retail"} spell list.`));
+        out.push(finding("spell-not-in-list", `${where}, ${step.label}`, `"${name}" is not in the ${flavour === "forever" ? "Forever" : "retail"} spell list.`, quoteOf(step.text, name)));
       } else if (classKey && classes.length > 0 && !classes.includes(classKey)) {
         reported.add(lower);
-        out.push(finding("spell-other-class", `${where}, ${step.label}`, `"${name}" is listed for ${classes.join(", ")}, and this sequence is ${classKey}.`));
+        out.push(finding("spell-other-class", `${where}, ${step.label}`, `"${name}" is listed for ${classes.join(", ")}, and this sequence is ${classKey}.`, quoteOf(step.text, name)));
       }
     }
   }
+}
+
+// One finding per version, however many numbers it holds: real strings that carry IDs carry
+// them in most steps, and a finding per step would bury everything else.
+function checkSpellIds(steps: StepRef[], where: string, out: CheckFinding[]): void {
+  const seen = new Set<string>();
+  let firstLine = "";
+  for (const step of steps) {
+    for (const id of spellIdsInStep(step.text)) {
+      if (!firstLine) {
+        firstLine = quoteOf(step.text, id);
+      }
+      seen.add(id);
+    }
+  }
+  if (seen.size === 0) {
+    return;
+  }
+  const ids = [...seen];
+  const shown = ids.slice(0, 4).join(", ") + (ids.length > 4 ? `, and ${ids.length - 4} more` : "");
+  out.push(finding("cast-spell-id", where, `${ids.length} ${ids.length === 1 ? "spell is" : "spells are"} written as a number where a name belongs: ${shown}.`, firstLine));
 }
 
 // `decoded` is the object decodeExport returns (or the decode route's trimmed
@@ -401,6 +462,7 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
       const where = list.length > 1 ? `${name}, ${String(version.name || `version ${vi + 1}`)}` : name;
       checkLengths(steps, String(version.keyPress || ""), String(version.keyRelease || ""), where, findings);
       checkSpells(steps, classKey, flavour, where, findings);
+      checkSpellIds(steps, where, findings);
       checkConditions(steps, where, findings);
       // Bare macro lines come back as one step per line, but a plain WoW macro is
       // one block. Say so when the block as a whole is over the limit, and leave

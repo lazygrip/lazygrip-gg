@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDecoded, conditionWordsInStep, spellNamesInStep, splitStep } from "./macroCheck";
+import { checkDecoded, conditionWordsInStep, spellIdsInStep, spellNamesInStep, splitStep } from "./macroCheck";
 import { decodeExport } from "./exportDecode";
 import { encodeEMSExport } from "./emsEncoder";
 
@@ -21,6 +21,11 @@ function stepOfLength(length: number): string {
     text += ";";
   }
   return text;
+}
+
+// One step holding the given macro text, run through the checker.
+function check(text: string) {
+  return checkDecoded(sequence({ steps: [text] }));
 }
 
 function sequence(opts: { classId?: number | null; keyPress?: string; keyRelease?: string; steps: string[] }) {
@@ -225,6 +230,53 @@ describe("conditions", () => {
   it("reports each condition word once", () => {
     const report = checkDecoded(sequence({ classId: 8, steps: ["/cast [buff:A] Fireball", "/cast [buff:B] Fireball"] }));
     expect(report.findings).toHaveLength(1);
+  });
+});
+
+describe("spell ids where a name belongs", () => {
+  it("finds a bare spell ID after /cast, /castsequence and /castrandom", () => {
+    expect(spellIdsInStep("/cast [nochanneling] 1250273")).toEqual(["1250273"]);
+    expect(spellIdsInStep("/castsequence reset=combat 264178, Shadow Bolt, 1251778")).toEqual(["264178", "1251778"]);
+    expect(spellIdsInStep("/castrandom 12345; 67890")).toEqual(["12345", "67890"]);
+    expect(spellIdsInStep("/cast !1250273")).toEqual(["1250273"]);
+  });
+
+  it("leaves alone an ID inside a condition, a trinket slot, a bag slot and a plain name", () => {
+    expect(spellIdsInStep("/cast [known:1250273] Demonbolt")).toEqual([]);
+    expect(spellIdsInStep("/cast 13")).toEqual([]);
+    expect(spellIdsInStep("/cast 0 1")).toEqual([]);
+    expect(spellIdsInStep("/cast Demonbolt")).toEqual([]);
+    expect(spellIdsInStep("/use 1250273")).toEqual([]);
+  });
+
+  it("reports one warning per version with the count and a quoted line", () => {
+    const report = check("/cast [nochanneling] 1250273\n/cast [nochanneling] 264178\n/cast [nochanneling] 1250273\n/cast Shadow Bolt");
+    const found = report.findings.filter((f) => f.rule === "cast-spell-id");
+    expect(found).toHaveLength(1);
+    expect(found[0].tier).toBe("warning");
+    expect(found[0].detail).toContain("2 spells are written as a number");
+    expect(found[0].quote).toBe("/cast [nochanneling] 1250273");
+    expect(report.counts.warning).toBeGreaterThanOrEqual(1);
+  });
+
+  it("stays silent when every spell is a name", () => {
+    expect(check("/cast Demonbolt\n/cast [known:1250273] Shadow Bolt").findings.filter((f) => f.rule === "cast-spell-id")).toHaveLength(0);
+  });
+});
+
+describe("quote", () => {
+  it("carries the macro line a finding is about, shortened to one line", () => {
+    const report = check("/cast Fireball\n/cast [buff:Metamorphosis] Fel Rush");
+    const cond = report.findings.find((f) => f.rule === "condition-not-a-conditional");
+    expect(cond?.quote).toBe("/cast [buff:Metamorphosis] Fel Rush");
+  });
+
+  it("quotes the start of a step that is too long and cuts the quote at 70 characters", () => {
+    const report = check("/cast " + "Fireball; ".repeat(40).trim());
+    const long = report.findings.find((f) => f.rule === "step-too-long");
+    expect(long).toBeDefined();
+    expect(long?.quote?.length).toBeLessThanOrEqual(70);
+    expect(long?.quote?.endsWith("...")).toBe(true);
   });
 });
 
