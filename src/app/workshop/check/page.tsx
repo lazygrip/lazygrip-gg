@@ -1,6 +1,8 @@
 'use client'
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import CopyButton, { CopyBox } from '@/components/ui/CopyButton'
+import { decodeShareFragment, encodeShareFragment } from '@/lib/workshop/checkShare'
 
 type Tier = 'error' | 'warning' | 'note'
 
@@ -14,6 +16,7 @@ interface Finding {
   tested: string | null
   where: string
   detail: string
+  suggestion?: string[]
 }
 
 interface Report {
@@ -47,6 +50,23 @@ export default function WorkshopCheckPage() {
 
   const code = input.trim()
   const key = `${flavour}\n${code}`
+
+  // A link from the Copy link button carries what was pasted after the #, which
+  // never leaves the browser. Reading it happens once, on arrival, in a timer so
+  // the state is set from a callback and not from the effect body.
+  useEffect(() => {
+    const shared = decodeShareFragment(window.location.hash)
+    if (!shared) return
+    const timer = setTimeout(() => {
+      setInput(shared.code)
+      setFlavour(shared.flavour)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [])
+
+  const fragment = code ? encodeShareFragment(code, flavour) : null
+  const shareUrl = fragment && typeof window !== 'undefined' ? `${window.location.origin}/workshop/check#${fragment}` : ''
+  const tooLongToShare = Boolean(code) && fragment === null
   const current = outcome && outcome.key === key ? outcome : null
   const report = current?.report ?? null
   const error = current?.error ?? null
@@ -139,6 +159,23 @@ export default function WorkshopCheckPage() {
             </button>
           </div>
 
+          {report && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              {shareUrl ? (
+                <>
+                  <CopyButton text={shareUrl} label="Copy a link to this check" />
+                  <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                    Copy a link to this check. What you pasted rides inside the link and is never sent to or stored on a server.
+                  </span>
+                </>
+              ) : tooLongToShare ? (
+                <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+                  This is too long to fit in a link. Paste it into the checker yourself, or share the string.
+                </span>
+              ) : null}
+            </div>
+          )}
+
           {error && <p role="alert" style={{ fontSize: 'var(--text-xs)', color: '#c0392b' }}>{error}</p>}
         </div>
 
@@ -173,6 +210,20 @@ export default function WorkshopCheckPage() {
                   <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-primary)', marginBottom: 8, fontFamily: 'var(--font-mono)' }}>{f.detail}</p>
                   <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 6 }}>{f.why}</p>
                   <p style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.6, marginBottom: 8 }}><strong>What to do: </strong>{f.fix}</p>
+                  {f.suggestion && (
+                    <div style={{ marginBottom: 10 }}>
+                      <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: 6 }}>
+                        Same lines, split into {f.suggestion.length} steps that fit. Nothing in your string was changed, and each piece clicks as its own step, so check the order feels right before you use it.
+                      </p>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {f.suggestion.map((piece, pi) => (
+                          <CopyBox key={pi} text={piece} label={`Copy step ${pi + 1}`} style={{ padding: '8px 10px', background: 'var(--bg-tertiary)', borderRadius: 'var(--radius-sm)' }}>
+                            <pre style={{ fontSize: 'var(--text-xs)', fontFamily: 'var(--font-mono)', color: 'var(--accent)', margin: 0, whiteSpace: 'pre-wrap' }}>{piece}</pre>
+                          </CopyBox>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                   <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
                     {f.tested ? `Tested in game: ${f.tested}. ` : 'Not tested in game yet. '}Source: {f.source}.
                   </p>

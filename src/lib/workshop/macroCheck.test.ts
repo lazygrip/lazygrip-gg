@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDecoded, conditionWordsInStep, spellNamesInStep } from "./macroCheck";
+import { checkDecoded, conditionWordsInStep, spellNamesInStep, splitStep } from "./macroCheck";
 import { decodeExport } from "./exportDecode";
 import { encodeEMSExport } from "./emsEncoder";
 
@@ -133,6 +133,7 @@ describe("through the real decoder", () => {
     const lines = Array.from({ length: 20 }, () => "/cast Fireball").join("\n");
     const report = checkDecoded(decodeExport(lines));
     expect(report.findings.map((f) => [f.rule, f.tier])).toEqual([["plain-text-over-limit", "warning"]]);
+    expect(report.findings[0].suggestion?.length).toBe(2);
   });
 
   it("stays quiet for pasted lines that fit as one macro", () => {
@@ -227,5 +228,54 @@ describe("grouping", () => {
     const report = checkDecoded(sequence({ keyPress: stepOfLength(160), keyRelease: "", steps }));
     expect(report.findings.map((f) => f.rule)).toEqual(["modifiers-dropped"]);
     expect(report.findings[0].detail).toContain("2 steps (1, 2)");
+  });
+});
+
+describe("splitStep", () => {
+  const line = "/cast [mod:shift,@focus] Fireball";
+
+  it("packs whole lines into pieces that fit, and keeps every line in order", () => {
+    const text = Array.from({ length: 12 }, () => line).join("\n");
+    const pieces = splitStep(text, 254);
+    expect(pieces).not.toBeNull();
+    expect(pieces!.length).toBe(2);
+    expect(pieces!.every((p) => Buffer.byteLength(p, "utf8") <= 254)).toBe(true);
+    expect(pieces!.join("\n").split("\n")).toEqual(text.split("\n"));
+  });
+
+  it("cuts one long line at its semicolons and repeats the command", () => {
+    const text = "/cast " + Array.from({ length: 10 }, (_, i) => `[mod:shift,@party${i + 1}] Fireball`).join("; ");
+    const pieces = splitStep(text, 120);
+    expect(pieces).not.toBeNull();
+    expect(pieces!.every((p) => p.startsWith("/cast ") && Buffer.byteLength(p, "utf8") <= 120)).toBe(true);
+    // Every alternative is still there, in the same order.
+    const rejoined = pieces!.map((p) => p.replace(/^\/cast /, "")).join("; ");
+    expect(rejoined).toBe(text.replace(/^\/cast /, ""));
+  });
+
+  it("will not cut a /castsequence or a line with no semicolons", () => {
+    expect(splitStep("/castsequence " + "Fireball, ".repeat(40) + "Pyroblast", 100)).toBeNull();
+    expect(splitStep("/run " + "x".repeat(300), 254)).toBeNull();
+  });
+
+  it("returns null for a step that already fits", () => {
+    expect(splitStep(line, 254)).toBeNull();
+  });
+
+  it("puts the suggestion on an over-long step finding", () => {
+    const text = Array.from({ length: 12 }, () => line).join("\n");
+    const report = checkDecoded(sequence({ steps: [text] }));
+    const f = report.findings.find((x) => x.rule === "step-too-long");
+    expect(f?.suggestion?.length).toBe(2);
+  });
+
+  it("leaves room for Key Press and Key Release in the pieces", () => {
+    const text = Array.from({ length: 12 }, () => line).join("\n");
+    const kp = "/cast Fireball".padEnd(14, " ") + ";".repeat(0);
+    const report = checkDecoded(sequence({ keyPress: kp, steps: [text] }));
+    const f = report.findings.find((x) => x.rule === "step-too-long");
+    for (const p of f!.suggestion!) {
+      expect(Buffer.byteLength(p, "utf8") + Buffer.byteLength(kp, "utf8") + 1).toBeLessThan(255);
+    }
   });
 });

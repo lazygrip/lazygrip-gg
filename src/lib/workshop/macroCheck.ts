@@ -24,6 +24,8 @@ export interface CheckFinding {
   tested: string | null;
   where: string;
   detail: string;
+  /** For a step that is too long: the same lines cut into steps that fit, when that can be done safely. */
+  suggestion?: string[];
 }
 
 export interface CheckReport {
@@ -140,6 +142,61 @@ function finding(rule: string, where: string, detail: string): CheckFinding {
 
 // One version's steps checked for length, with Key Press and Key Release counted
 // the way EMS counts them: each one's length plus one for its line break.
+// The same macro lines cut into pieces that each fit in `budget` bytes, or null
+// when that cannot be done without guessing. Lines are never reordered or
+// rewritten: whole lines are packed together first, and a single line that is
+// too long on its own is cut at its semicolons, the way EMS's own Repair does it,
+// each later piece starting with the same slash command. /castsequence is never
+// cut, because its order is the whole point.
+export function splitStep(text: string, budget: number): string[] | null {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const units: string[] = [];
+  for (const line of lines) {
+    if (macroLength(line) <= budget) {
+      units.push(line);
+      continue;
+    }
+    const head = line.match(/^(\/[a-z]+)\b/i);
+    if (!head || /^\/castsequence$/i.test(head[1]) || !line.includes(";")) {
+      return null;
+    }
+    const body = line.slice(head[1].length).trim();
+    const parts = body.split(";").map((p) => p.trim()).filter(Boolean);
+    let current = "";
+    for (const part of parts) {
+      const candidate = current ? `${current}; ${part}` : `${head[1]} ${part}`;
+      if (current && macroLength(candidate) > budget) {
+        units.push(current);
+        current = `${head[1]} ${part}`;
+      } else {
+        current = candidate;
+      }
+      if (macroLength(current) > budget) {
+        return null;
+      }
+    }
+    if (current) {
+      units.push(current);
+    }
+  }
+
+  const pieces: string[] = [];
+  let piece = "";
+  for (const unit of units) {
+    const candidate = piece ? `${piece}\n${unit}` : unit;
+    if (piece && macroLength(candidate) > budget) {
+      pieces.push(piece);
+      piece = unit;
+    } else {
+      piece = candidate;
+    }
+  }
+  if (piece) {
+    pieces.push(piece);
+  }
+  return pieces.length > 1 && pieces.every((p) => macroLength(p) <= budget) ? pieces : null;
+}
+
 function listOf(labels: string[]): string {
   const shown = labels.slice(0, 8);
   return shown.join(", ") + (labels.length > shown.length ? `, and ${labels.length - shown.length} more` : "");
@@ -162,7 +219,14 @@ function checkLengths(steps: StepRef[], keyPress: string, keyRelease: string, wh
     const own = macroLength(step.text);
     const total = own + kpCost + krCost;
     if (own >= cap) {
-      out.push(finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the limit is ${cap}.`));
+      const found = finding("step-too-long", `${where}, ${step.label}`, `${own} characters on its own, the limit is ${cap}.`);
+      // Leave room for Key Press and Key Release when they fit alongside a step at all.
+      const keyCost = kpCost + krCost;
+      const suggestion = splitStep(step.text, cap - 1 - (keyCost <= 150 ? keyCost : 0));
+      if (suggestion) {
+        found.suggestion = suggestion;
+      }
+      out.push(found);
     } else if (total >= cap) {
       dropped.push({ label: step.label.replace("step ", ""), total });
     } else if (total >= warn) {
@@ -300,7 +364,12 @@ export function checkDecoded(decoded: unknown, requestedFlavour: CatalogFlavour 
         const length = macroLength(whole);
         const lineOver = findings.some((f) => f.rule === "step-too-long" && f.where.startsWith(where));
         if (length >= Number(LIMITS.macroChars) && !lineOver) {
-          findings.push(finding("plain-text-over-limit", where, `${length} characters as one macro, the limit is ${LIMITS.macroChars}.`));
+          const found = finding("plain-text-over-limit", where, `${length} characters as one macro, the limit is ${LIMITS.macroChars}.`);
+          const suggestion = splitStep(whole, Number(LIMITS.macroChars) - 1);
+          if (suggestion) {
+            found.suggestion = suggestion;
+          }
+          findings.push(found);
         }
       }
     });
