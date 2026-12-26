@@ -83,7 +83,10 @@ export default function InstallationPage() {
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           GRIP-EMS binds a key straight to the sequence, so you don&apos;t need a button on your bars. It also makes a macro for each sequence, named GEMS: plus the sequence name, which you can drag from <GuideCommand>/macro</GuideCommand> onto a bar if you want something to click. Either way a sequence moves one step per press, so you keep pressing. Since v2.4.30 the macro on a bar casts too, though lines like /castsequence, /startattack, /targetenemy and /run still need the key you set in EMS (that&apos;s from the release notes, we haven&apos;t tried it), so bind a key first.
         </p>
-        <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7, marginTop: 12 }}>
+      </GuideSection>
+
+      <GuideSection title="Binding a key" layout="stack">
+        <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           To bind one, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it&apos;s <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --add</GuideCommand> to add a key and <GuideCommand>/gems unbind &lt;sequence&gt; &lt;key&gt;</GuideCommand> to remove one.
         </p>
         <GuideImage

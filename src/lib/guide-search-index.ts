@@ -47,7 +47,14 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Installation",
     "section": "What you will not see and why",
     "href": "/guide/installation#what-you-will-not-see-and-why",
-    "body": "GRIP-EMS binds a key straight to the sequence, so you don't need a button on your bars. It also makes a macro for each sequence, named GEMS: plus the sequence name, which you can drag from /macro onto a bar if you want something to click. Either way a sequence moves one step per press, so you keep pressing. Since v2.4.30 the macro on a bar casts too, though lines like /castsequence, /startattack, /targetenemy and /run still need the key you set in EMS (that's from the release notes, we haven't tried it), so bind a key first. To bind one, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it's /gems bind <sequence> <key> --add to add a key and /gems unbind <sequence> <key> to remove one. ⤢ The Keybind tab with a key already bound. This is where a sequence gets its key, and there is no separate WoW keybind menu entry to hunt for. If you'd rather put a sequence straight onto an action bar slot, Daxomault's GRIP-EMS Actionbutton Override plugin does that, by right-click menu or by dragging from the sequence list. It's optional. On WoW Forever, drag the sequence onto a visible button with override editing switched on, and do it out of combat."
+    "body": "GRIP-EMS binds a key straight to the sequence, so you don't need a button on your bars. It also makes a macro for each sequence, named GEMS: plus the sequence name, which you can drag from /macro onto a bar if you want something to click. Either way a sequence moves one step per press, so you keep pressing. Since v2.4.30 the macro on a bar casts too, though lines like /castsequence, /startattack, /targetenemy and /run still need the key you set in EMS (that's from the release notes, we haven't tried it), so bind a key first."
+  },
+  {
+    "page": "/guide/installation",
+    "pageTitle": "Installation",
+    "section": "Binding a key",
+    "href": "/guide/installation#binding-a-key",
+    "body": "To bind one, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it's /gems bind <sequence> <key> --add to add a key and /gems unbind <sequence> <key> to remove one. ⤢ The Keybind tab with a key already bound. This is where a sequence gets its key, and there is no separate WoW keybind menu entry to hunt for. If you'd rather put a sequence straight onto an action bar slot, Daxomault's GRIP-EMS Actionbutton Override plugin does that, by right-click menu or by dragging from the sequence list. It's optional. On WoW Forever, drag the sequence onto a visible button with override editing switched on, and do it out of combat."
   },
   {
     "page": "/guide/installation",

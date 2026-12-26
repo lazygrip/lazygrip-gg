@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import CopyButton, { CopyField, copyToClipboard } from '@/components/ui/CopyButton'
-import { Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, CopyPlus as CopyIcon, RotateCcw, GripVertical } from 'lucide-react'
+import { Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, CopyPlus as CopyIcon, RotateCcw, GripVertical, CircleHelp } from 'lucide-react'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
 import AuthForm from '@/components/auth/AuthForm'
 import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
@@ -17,6 +17,7 @@ import { checkIfCondition } from '@/lib/workshop/conditionCheck'
 import { StepNotes, StepNotesContext, useStepNotes } from './StepNotes'
 import ProblemBar from './ProblemBar'
 import GuideLink from './GuideLink'
+import { optionsInUse } from './optionsInUse'
 import { LOSE_WORK, blockHasContent, fingerprint, hasTypedStep, leavesBuilder, okToDelete } from './unsaved'
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -985,6 +986,8 @@ function applyReorderToActions(actions: BuilderAction[], sourceId: string, sourc
 function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion; onUpdate: (v: BuilderVersion) => void; classId: number }) {
   const wowPatch = useContext(PatchContext)
   const keyPressLen = keyLinesLength(version.keyPress || '', version.keyRelease || '')
+  const [moreOpen, setMoreOpen] = useState(false)
+  const inUse = optionsInUse(version)
   const stepNotes = useStepNotes(version.actions, { classId, wowPatch, keyPress: version.keyPress || '', keyRelease: version.keyRelease || '' })
 
   function updateActions(actions: BuilderAction[]) { onUpdate({ ...version, actions }) }
@@ -1017,37 +1020,46 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
               {STEP_FUNCTIONS.map(sf => <option key={sf} value={sf}>{sf}</option>)}
             </select>
           </label>
-          <div className="wb-reset" style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginRight: 4 }}>RESET ON:</span>
-            {([['resetOnCombat', 'Combat'], ['resetOnTarget', 'Target'], ['resetOnGear', 'Gear'], ['resetOnSpec', 'Spec']] as const).map(([field, label]) => (
-              <label key={field} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', marginRight: 8 }}>
-                <input type="checkbox" checked={Boolean(version[field])} onChange={e => onUpdate({ ...version, [field]: e.target.checked })} />{label}
-              </label>
-            ))}
-            <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4 }}>
-              Idle <input type="number" min={0} value={version.resetTimer} onChange={e => onUpdate({ ...version, resetTimer: Math.max(0, Number(e.target.value)) })} style={{ ...S.input(), width: 52 }} /> sec
-            </label>
-            <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8 }}>
-              Repeat <input type="number" min={1} max={50} value={version.repeatCount} onChange={e => onUpdate({ ...version, repeatCount: Math.min(50, Math.max(1, Number(e.target.value) || 1)) })} style={{ ...S.input(), width: 48 }} /> ×
-            </label>
-          </div>
         </div>
         <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-4px 0 0' }}>{version.stepFunction}: {STEP_FUNCTION_HELP[version.stepFunction]}</p>
-        <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-8px 0 0', lineHeight: 1.5 }}>Reset on sends you back to step 1: when you leave combat, change target out of combat, swap gear out of combat, change spec, or stop pressing for the Idle number of seconds. <GuideLink to="features-and-behavior#reset-conditions">Reset conditions in the guide</GuideLink></p>
-        <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <label style={S.label()}>Key Press</label>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional. These lines go out in front of every step. The one already there picks a new enemy when you don&apos;t have a live one. <GuideLink to="building-sequences#the-keypress-field-and-what-it-is-for">Key Press in the guide</GuideLink></p>
-            <MacroTextarea value={version.keyPress} onChange={v => onUpdate({ ...version, keyPress: v })} rows={3} classId={classId} style={S.textarea()} />
-          </div>
-          <div style={{ display: 'flex', flexDirection: 'column' }}>
-            <label style={S.label()}>Key Release</label>
-            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional, and most people leave it empty. These lines go on the end of every step, and like Key Press they count toward the 255.</p>
-            <MacroTextarea value={version.keyRelease} onChange={v => onUpdate({ ...version, keyRelease: v })} placeholder="Optional" rows={3} classId={classId} style={S.textarea()} />
-          </div>
-        </div>
-        <div style={{ borderTop: '0.5px solid var(--border)', paddingTop: 10 }}>
-          <ResetModifierPanel resetModifiers={version.resetModifiers} onChange={rm => onUpdate({ ...version, resetModifiers: rm })} />
+        <div>
+          <button type="button" className="wb-wrapbtn" aria-expanded={moreOpen} onClick={() => setMoreOpen(o => !o)} style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, textAlign: 'left', fontFamily: 'var(--font-sans)', fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5 }}>
+            <span style={{ fontWeight: 600, color: 'var(--accent)', fontSize: 'var(--text-sm)' }}>{moreOpen ? '▼' : '▶'} More options</span> Key Press, Key Release and reset settings. You can skip these on your first go.{inUse && ` Already set: ${inUse}.`}
+          </button>
+          {moreOpen && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 10 }}>
+              <div className="wb-reset" style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: 'var(--text-muted)', marginRight: 4 }}>RESET ON:</span>
+                {([['resetOnCombat', 'Combat'], ['resetOnTarget', 'Target'], ['resetOnGear', 'Gear'], ['resetOnSpec', 'Spec']] as const).map(([field, label]) => (
+                  <label key={field} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, cursor: 'pointer', marginRight: 8 }}>
+                    <input type="checkbox" checked={Boolean(version[field])} onChange={e => onUpdate({ ...version, [field]: e.target.checked })} />{label}
+                  </label>
+                ))}
+                <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4 }}>
+                  Idle <input type="number" min={0} value={version.resetTimer} onChange={e => onUpdate({ ...version, resetTimer: Math.max(0, Number(e.target.value)) })} style={{ ...S.input(), width: 52 }} /> sec
+                </label>
+                <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', display: 'flex', alignItems: 'center', gap: 4, marginLeft: 8 }}>
+                  Repeat <input type="number" min={1} max={50} value={version.repeatCount} onChange={e => onUpdate({ ...version, repeatCount: Math.min(50, Math.max(1, Number(e.target.value) || 1)) })} style={{ ...S.input(), width: 48 }} /> ×
+                </label>
+              </div>
+              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '-8px 0 0', lineHeight: 1.5 }}>Reset on sends you back to step 1: when you leave combat, change target out of combat, swap gear out of combat, change spec, or stop pressing for the Idle number of seconds. <GuideLink to="features-and-behavior#reset-conditions">Reset conditions in the guide</GuideLink></p>
+              <div className="wb-stack" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <label style={S.label()}>Key Press</label>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional. These lines go out in front of every step. The one already there picks a new enemy when you don&apos;t have a live one. <GuideLink to="building-sequences#the-keypress-field-and-what-it-is-for">Key Press in the guide</GuideLink></p>
+                  <MacroTextarea value={version.keyPress} onChange={v => onUpdate({ ...version, keyPress: v })} rows={3} classId={classId} style={S.textarea()} />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <label style={S.label()}>Key Release</label>
+                  <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 6px', lineHeight: 1.5, flex: 1 }}>Optional, and most people leave it empty. These lines go on the end of every step, and like Key Press they count toward the 255.</p>
+                  <MacroTextarea value={version.keyRelease} onChange={v => onUpdate({ ...version, keyRelease: v })} placeholder="Optional" rows={3} classId={classId} style={S.textarea()} />
+                </div>
+              </div>
+              <div style={{ borderTop: '0.5px solid var(--border)', paddingTop: 10 }}>
+                <ResetModifierPanel resetModifiers={version.resetModifiers} onChange={rm => onUpdate({ ...version, resetModifiers: rm })} />
+              </div>
+            </div>
+          )}
         </div>
         <div style={{ borderTop: '0.5px solid var(--border)', paddingTop: 12 }}>
           <div className="wb-actbar" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -1377,13 +1389,22 @@ export default function WorkshopBuildPage() {
 </div>
 
       {exportCode && (
-        <div style={{ marginBottom: 12, padding: '10px 14px', border: '0.5px solid var(--accent)', borderRadius: 'var(--radius-md)', fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          <p style={{ margin: 0 }}><strong style={{ color: 'var(--text-primary)' }}>Next, get it into the game.</strong> Click Copy, then in game type <code>/gems import</code>, paste it in and import. After that open the sequence in the GRIP-EMS editor, go to the Keybind tab and press the key you want, and that key plays it.</p>
-          <p style={{ margin: '4px 0 0' }}>Sharing it too? Copy it first and paste it into the share page, which opens in a new tab so your build stays put.</p>
-          <p style={{ margin: '4px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
-            <GuideLink to="features-and-behavior#importing-sequences-and-macro-name-collisions">How importing works</GuideLink>
-            <GuideLink to="installation#what-you-will-not-see-and-why">How to bind a key</GuideLink>
-          </p>
+        <div role="region" aria-label="Help: what to do next" style={{ marginBottom: 12, border: '2px solid #2563eb', borderRadius: 'var(--radius-md)', overflow: 'hidden', background: 'rgba(37,99,235,0.14)', color: 'var(--text-primary)', fontSize: 'var(--text-sm)', lineHeight: 1.6, '--wb-link': 'var(--text-primary)' } as React.CSSProperties}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 14px', background: '#2563eb', color: 'white', fontWeight: 700 }}>
+            <CircleHelp size={18} style={{ flexShrink: 0 }} /> Help: what to do next
+          </div>
+          <div style={{ padding: '10px 14px' }}>
+            <ol style={{ margin: 0, paddingLeft: 20, listStyle: 'decimal' }}>
+              <li>Click Copy up above.</li>
+              <li>In game, type <code>/gems import</code>, paste it in and import.</li>
+              <li>Open the sequence in the GRIP-EMS editor, go to the Keybind tab and press the key you want. That key plays it.</li>
+            </ol>
+            <p style={{ margin: '8px 0 0' }}>Sharing it too? Copy it first and paste it into the share page, which opens in a new tab so your build stays put.</p>
+            <p style={{ margin: '8px 0 0', display: 'flex', flexWrap: 'wrap', gap: '4px 16px' }}>
+              <GuideLink to="features-and-behavior#importing-sequences-and-macro-name-collisions">How importing works</GuideLink>
+              <GuideLink to="installation#binding-a-key">How to bind a key</GuideLink>
+            </p>
+          </div>
         </div>
       )}
 
