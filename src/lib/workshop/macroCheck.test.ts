@@ -428,9 +428,26 @@ describe("two different spells on plain /cast lines", () => {
     expect(rules("/cast [mod:shift] Fireball\n/cast Scorch")).not.toContain("two-spells-one-step");
   });
 
+  it("states the game stops at the first global cooldown spell and does not call it a fallback", () => {
+    const found = check("/cast Fireball\n/cast Scorch").findings.find((f) => f.rule === "two-spells-one-step");
+    expect(found?.why).toContain("stops a step at its first spell");
+    expect(found?.why).not.toContain("fallback");
+    expect(found?.tested).toContain("untested here");
+  });
+
   it("says what was and was not tested in game", () => {
     const found = check("/cast Fireball\n/cast Scorch").findings.find((f) => f.rule === "two-spells-one-step");
     expect(found?.tested).toContain("WoW Forever");
     expect(found?.tested).toContain("Retail has not been tested");
+  });
+});
+
+describe("the rules file", () => {
+  it("names each rule once, because a repeated key silently keeps only the last one", async () => {
+    const { readFileSync } = await import("fs");
+    const raw = readFileSync("src/data/macro-check-rules.json", "utf8");
+    const ids = [...raw.matchAll(/^ {4}"([a-z0-9-]+)": \{$/gm)].map((m) => m[1]);
+    expect(ids.length).toBeGreaterThan(10);
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
