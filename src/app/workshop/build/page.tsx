@@ -103,6 +103,9 @@ interface BuilderModel {
     originalAuthorRealm?: string
     authorLocked?: boolean
     privacyMode?: string
+    // Set on a sequence started here, never on an import, so the server may
+    // put the signed-in user's name on it.
+    signAsMe?: boolean
     wowPatch?: string
     talentString?: string
     pseudonym?: string
@@ -214,7 +217,7 @@ function defaultSequence(): BuilderSequence {
 }
 
 function defaultModel(): BuilderModel {
-  return { exportMeta: { collectionName: '', author: '', description: '', wowPatch: LATEST_PATCH, talentString: '' }, variables: [], standaloneMacros: [], sequences: [defaultSequence()] }
+  return { exportMeta: { signAsMe: true, collectionName: '', author: '', description: '', wowPatch: LATEST_PATCH, talentString: '' }, variables: [], standaloneMacros: [], sequences: [defaultSequence()] }
 }
 
 // ─── Character count helpers ──────────────────────────────────────────────────
@@ -233,28 +236,26 @@ function getDebugWarnings(model: BuilderModel): DebugWarning[] {
       const ver = seq.versions[vi]
       const keyTotal = keyLinesLength(ver.keyPress || '', ver.keyRelease || '')
       const vLabel = seq.versions.length > 1 ? `${seq.name} · ${ver.name || `Version ${vi + 1}`}` : seq.name
-      for (let ai = 0; ai < ver.actions.length; ai++) {
-        const action = ver.actions[ai]
-        if (action.type === 'action') {
-          const stepLen = macroLength(action.macro || '')
-          const total = stepLen + keyTotal
-          if (total > 255) {
-            warnings.push({ path: `${vLabel} · Step #${ai + 1}`, message: `Over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
-          }
-        }
-        if (action.type === 'loop') {
-          for (let ci = 0; ci < (action.children || []).length; ci++) {
-            const child = action.children![ci]
-            if (child.type === 'action') {
-              const stepLen = macroLength(child.macro || '')
-              const total = stepLen + keyTotal
-              if (total > 255) {
-                warnings.push({ path: `${vLabel} · Loop #${ai + 1} · Step #${ci + 1}`, message: `Over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
-              }
+      // Named the way the blocks are labelled on screen, at any depth.
+      const check = (list: BuilderAction[], inside: string) => {
+        const seen: Record<string, number> = {}
+        for (const action of list) {
+          seen[action.type] = (seen[action.type] || 0) + 1
+          const name = `${action.type === 'action' ? 'Step' : action.type === 'loop' ? 'Loop' : 'If'} ${seen[action.type]}`
+          if (action.type === 'action') {
+            const total = macroLength(action.macro || '') + keyTotal
+            if (total > 255) {
+              warnings.push({ path: `${vLabel} · ${inside}${name}`, message: `over the limit (${total} / 255 characters, including ${keyTotal} from key press/release)`, type: 'error' })
             }
+          }
+          if (action.type === 'loop') check(action.children || [], `${inside}${name} · `)
+          if (action.type === 'if') {
+            check(action.then || [], `${inside}${name} · Then · `)
+            check(action.else || [], `${inside}${name} · Else · `)
           }
         }
       }
+      check(ver.actions, '')
     }
   }
   return warnings
@@ -590,6 +591,7 @@ function PauseBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>clicks</span>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>Waits, doing nothing, for this many key presses.</div>
     </div>
   )
 }
@@ -606,6 +608,7 @@ function EmbedBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
         <input placeholder="Sequence name" value={action.sequence || ''} onChange={e => onUpdate({ ...action, sequence: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 120 }} />
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>Plays another of your sequences at this spot. Type its name exactly.</div>
     </div>
   )
 }
@@ -636,6 +639,7 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>times</span>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Repeats the steps inside it as many times as you set.</div>
       <div style={{ padding: '8px 10px' }}>
         <BlockList actions={action.children || []} onUpdate={updateChild} onDelete={deleteChild} onMove={moveChild} onClone={cloneChild} depth={depth + 1} classId={classId} keyPressLen={keyPressLen} droppableId={droppableId} />
         <AddBlockBar onAdd={addChild} />
@@ -657,9 +661,10 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
     <div style={S.blockContainer('if')}>
       <div className="wb-bh" style={S.blockHeader('if')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.if.badge)}>{blockIndex !== undefined ? `If ${blockIndex + 1}` : 'If'}</span>
-        <input placeholder="= true" value={action.variable || ''} onChange={e => onUpdate({ ...action, variable: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 100, fontSize: 'var(--text-xs)' }} />
+        <input aria-label="Condition" placeholder="Condition, like combat or mod:shift" value={action.variable || ''} onChange={e => onUpdate({ ...action, variable: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 100, fontSize: 'var(--text-xs)' }} />
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Type a condition and your Then spells only fire when it's met, and your Else spells when it isn't. Left at = true or blank, Then always runs and Else is left out.</div>
       <div className="wb-stack" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {(['then', 'else'] as const).map(branch => (
           <div key={branch}>
@@ -687,7 +692,7 @@ function BlockList({ actions, onUpdate, onDelete, onMove, onClone, depth = 0, cl
           style={{ display: 'flex', flexDirection: 'column', gap: 4, minHeight: 32, background: snapshot.isDraggingOver ? 'rgba(29,158,117,0.05)' : 'transparent', borderRadius: 'var(--radius-sm)', transition: 'background 0.15s' }}
         >
           {actions.length === 0 && !snapshot.isDraggingOver && (
-            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '8px 0', fontStyle: 'italic' }}>No blocks yet. Add blocks above or drop here.</div>
+            <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '8px 0', fontStyle: 'italic' }}>{droppableId === 'root' ? 'Nothing here yet. Press + Step to add your first spell.' : 'Nothing here yet. Press + Step, or drag a block in.'}</div>
           )}
           {actions.map((action, i) => {
             const typeIndex = actions.slice(0, i).filter(a => a.type === action.type).length
@@ -1017,6 +1022,9 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
               <RotateCcw size={11} /> Reset all
             </button>
           </div>
+          {version.actions.length > 0 && (
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 8px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything.</p>
+          )}
           <StepNotesContext.Provider value={stepNotes}>
             <BlockList actions={version.actions} onUpdate={updateAction} onDelete={deleteAction} onMove={moveAction} onClone={cloneAction} classId={classId} keyPressLen={keyPressLen} droppableId="root" />
           </StepNotesContext.Provider>
@@ -1042,6 +1050,7 @@ export default function WorkshopBuildPage() {
   const [configOpen, setConfigOpen] = useState(false)
   const [user, setUser] = useState<any>(null)
   const [showAuthModal, setShowAuthModal] = useState(false)
+  const [ownName, setOwnName] = useState('')
   const router = useRouter()
   const buildTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastPayload = useRef('')
@@ -1100,6 +1109,16 @@ export default function WorkshopBuildPage() {
   // every render.
   const scheduleBuild = useEffectEvent((delay = 450) => { if (buildTimer.current) clearTimeout(buildTimer.current); buildTimer.current = setTimeout(buildExport, delay) })
   useEffect(() => { scheduleBuild() }, [model])
+
+  // The export carries the signed-in name, so it is rebuilt once someone signs in.
+  const rebuildForName = useEffectEvent(() => { lastPayload.current = ''; scheduleBuild(0) })
+  useEffect(() => {
+    if (!user) return
+    createClient().from('profiles').select('username').eq('id', user.id).single().then(({ data }) => {
+      setOwnName(data?.username || '')
+      rebuildForName()
+    })
+  }, [user])
 
   const activeSeq = model.sequences.find(s => s.id === activeSeqId) || model.sequences[0]
   const activeVer = activeSeq?.versions.find(v => v.id === activeVerId) || activeSeq?.versions[0]
@@ -1313,7 +1332,7 @@ export default function WorkshopBuildPage() {
               <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 12, alignItems: 'start' }}>
                 <div>
                   <label style={S.label()}>Author</label>
-                  <CopyField text={model.exportMeta.author || ''} label="Copy author"><input value={model.exportMeta.author || ''} onChange={e => setModel(m => ({ ...m, exportMeta: { ...m.exportMeta, author: e.target.value } }))} placeholder="Your name" style={{ ...S.input(), width: '100%' }} /></CopyField>
+                  <CopyField text={model.exportMeta.authorLocked ? model.exportMeta.author || '' : model.exportMeta.signAsMe ? ownName : ''} label="Copy author"><input readOnly value={model.exportMeta.authorLocked ? model.exportMeta.author || '' : model.exportMeta.signAsMe ? ownName : ''} placeholder={!model.exportMeta.signAsMe ? 'No author on this import' : user ? '' : 'Sign in to add your name'} style={{ ...S.input(), width: '100%' }} /></CopyField>
                   {model.exportMeta.authorLocked && model.exportMeta.originalAuthor && (
                     <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', marginTop: 6, display: 'flex', alignItems: 'center', gap: 4 }}>
                       <span>Originally created by <strong style={{ color: 'var(--text-primary)' }}>{model.exportMeta.originalAuthor}</strong>{model.exportMeta.originalAuthorRealm ? ` (${model.exportMeta.originalAuthorRealm})` : ''}</span>
@@ -1465,7 +1484,8 @@ export default function WorkshopBuildPage() {
       {/* Build warnings */}
       {warnings.length > 0 && (
         <div style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(255,180,0,0.07)', border: '0.5px solid rgba(255,180,0,0.25)', borderRadius: 'var(--radius-lg)' }}>
-          <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c8960c', marginBottom: 6 }}>Build notes</p>
+          <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c8960c', marginBottom: 6 }}>Check these before you copy</p>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 6 }}>These update as you build. Each one is something that won&apos;t come through in your export the way you see it on screen.</p>
           {warnings.map((w, i) => <p key={i} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>• {typeof w === 'string' ? w : (w as any).message || JSON.stringify(w)}</p>)}
         </div>
       )}
@@ -1474,6 +1494,7 @@ export default function WorkshopBuildPage() {
       {debugWarnings.length > 0 && (
         <div style={{ marginTop: 12, padding: '12px 16px', background: 'rgba(192,57,43,0.07)', border: '0.5px solid rgba(192,57,43,0.3)', borderRadius: 'var(--radius-lg)' }}>
           <p style={{ fontSize: 'var(--text-xs)', fontWeight: 600, color: '#c0392b', marginBottom: 6 }}>Character limit issues</p>
+          <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginBottom: 6 }}>A step can hold 255 characters, and your Key Press and Key Release count toward it. Shorten whichever is listed here.</p>
           {debugWarnings.map((w, i) => (
             <p key={i} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-secondary)', lineHeight: 1.6 }}>
               <span style={{ color: '#c0392b', fontWeight: 500 }}>• {w.path}</span> is {w.message}

@@ -195,20 +195,30 @@ function createActionNormalizer(
   warnings: string[],
   contextLabel: string,
   flavour: CatalogFlavour
-): (action: LooseRecord) => LooseRecord | null {
-  let blockNumber = 0;
-
+): (list: LooseRecord[], depth: number, inside: string) => LooseRecord[] {
   function warn(message: string): void {
     warnings.push(prefixWarning(contextLabel, message));
   }
 
-  function normalize(action: LooseRecord, depth: number = 0): LooseRecord | null {
+  // A block is named the way the builder labels it: by its place among blocks of
+  // the same kind in the same list, then by whatever holds that list.
+  function normalizeList(list: LooseRecord[], depth: number, inside: string): LooseRecord[] {
+    const seen: Record<string, number> = {};
+    return list
+      .map((child: LooseRecord) => {
+        const kind = String(child?.type || "action").toLowerCase();
+        seen[kind] = (seen[kind] || 0) + 1;
+        const title = kind === "action" ? "Step" : kind.charAt(0).toUpperCase() + kind.slice(1);
+        return normalize(child, depth, `${title} ${seen[kind]}${inside}`);
+      })
+      .filter(Boolean) as LooseRecord[];
+  }
+
+  function normalize(action: LooseRecord, depth: number, name: string): LooseRecord | null {
     if (!action || typeof action !== "object") {
       return null;
     }
 
-    blockNumber += 1;
-    const num = blockNumber;
     const type = String(action.type || "action").toLowerCase();
 
     if (type === "action") {
@@ -230,12 +240,10 @@ function createActionNormalizer(
 
     if (type === "loop") {
       assertDepthWithinLimit(depth + 1);
-      const children = (action.children || [])
-        .map((child: LooseRecord) => normalize(child, depth + 1))
-        .filter(Boolean);
+      const children = normalizeList(action.children || [], depth + 1, ` in ${name}`);
 
       if (!children.length) {
-        warn(`Loop #${num} has no steps inside — it was left out of the export. Add steps or delete the block.`);
+        warn(`${name} is empty, so it isn't in your export yet. Add a step inside it, or delete it with the trash can.`);
         return null;
       }
 
@@ -263,40 +271,39 @@ function createActionNormalizer(
 
     if (type === "if") {
       assertDepthWithinLimit(depth + 1);
-      const thenBranch = (action.then || action.children?.[0] || [])
-        .map((child: LooseRecord) => normalize(child, depth + 1))
-        .filter(Boolean);
-      const elseBranch = (action.else || action.children?.[1] || [])
-        .map((child: LooseRecord) => normalize(child, depth + 1))
-        .filter(Boolean);
+      const thenBranch = normalizeList(action.then || action.children?.[0] || [], depth + 1, ` under Then in ${name}`);
+      const elseBranch = normalizeList(action.else || action.children?.[1] || [], depth + 1, ` under Else in ${name}`);
 
       if (!thenBranch.length && !elseBranch.length) {
-        warn(`If #${num} has nothing in Then or Else — it was left out of the export. Add steps or delete the block.`);
+        warn(`${name} has no steps under Then or Else, so it isn't in your export yet. Add a step, or delete it with the trash can.`);
         return null;
       }
 
-      return attachNodeMetadata({
-        type: "if",
-        variable: String(action.variable || "= true").trim() || "= true",
-        children: [thenBranch, elseBranch]
-      }, action);
+      const variable = String(action.variable || "").trim() || "= true";
+      const node: LooseRecord = { type: "if", variable, children: [thenBranch, elseBranch] };
+      // EMS decides these when it compiles. Without the flag it reads the text as
+      // a macro condition and writes "/cast [= true] Spell".
+      if (/^=\s*(true|false)$/.test(variable) || /^~\w+~$/.test(variable)) {
+        node.varCond = true;
+      }
+      return attachNodeMetadata(node, action);
     }
 
     if (type === "embed") {
       const sequence = String(action.sequence || action.Sequence || "").trim();
       if (!sequence) {
-        warn(`Block #${num} is an embed without a sequence name — it was left out of the export.`);
+        warn(`${name} doesn't name a sequence yet, so it isn't in your export.`);
         return null;
       }
 
       return attachNodeMetadata({ type: "embed", sequence }, action);
     }
 
-    warn(`Block #${num} uses unsupported type "${type}" — it was left out of the export.`);
+    warn(`${name} is a kind of block LazyGrip can't export, so it was left out.`);
     return null;
   }
 
-  return normalize;
+  return normalizeList;
 }
 
 function buildVersionContextLabel(model: LooseRecord, sequence: LooseRecord, version: LooseRecord, versionIndex: number): string {
@@ -322,11 +329,9 @@ function buildVersionPayload(
   budget: StepBudget,
   flavour: CatalogFlavour
 ): LooseRecord {
-  const normalize = createActionNormalizer(warnings, contextLabel, flavour);
+  const normalizeList = createActionNormalizer(warnings, contextLabel, flavour);
   const sourceActions = version.actions || [];
-  const actions = sourceActions
-    .map((action: LooseRecord) => normalize(action))
-    .filter(Boolean);
+  const actions = normalizeList(sourceActions, 0, "");
 
   if (!actions.length) {
     throw new Error(prefixWarning(contextLabel, "Add at least one block with macro text."));

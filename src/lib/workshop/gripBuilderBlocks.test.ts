@@ -1,0 +1,32 @@
+import { describe, expect, it } from 'vitest'
+import { buildGripFromModel, decodeEMSExport } from '@/lib/workshop/index'
+
+const step = { type: 'action', macro: '/cast Mangle' }
+const build = (actions: unknown[]) => buildGripFromModel({
+  exportMeta: { wowPatch: '12.1.7' }, variables: [], standaloneMacros: [],
+  sequences: [{ id: 's', name: 'T', classId: 11, specId: 104, defaultVersion: 'v', versions: [{ id: 'v', name: 'Default', stepFunction: 'Sequential', keyPress: '', keyRelease: '', actions }] }],
+} as any)
+const wire = (actions: unknown[]) => JSON.stringify(decodeEMSExport(build(actions).export))
+
+describe('If blocks', () => {
+  it('flags a fixed value or a variable so EMS does not read it as a macro condition', () => {
+    for (const variable of ['= true', '', '= false', '~Burst~']) {
+      expect(wire([{ type: 'if', variable, then: [step], else: [] }])).toContain('"varCond":true')
+    }
+  })
+  it('leaves a macro condition alone', () => {
+    expect(wire([{ type: 'if', variable: 'combat', then: [step], else: [] }])).not.toContain('varCond')
+  })
+})
+
+describe('empty block warnings', () => {
+  it('names blocks the way the builder labels them', () => {
+    const { warnings } = build([
+      step,
+      { type: 'loop', children: [] },
+      { type: 'if', then: [], else: [] },
+      { type: 'loop', children: [step, { type: 'if', then: [], else: [] }] },
+    ])
+    expect(warnings.map(w => String(w).split(',')[0].split(' has no')[0])).toEqual(['Loop 1 is empty', 'If 1', 'If 1 in Loop 2'])
+  })
+})

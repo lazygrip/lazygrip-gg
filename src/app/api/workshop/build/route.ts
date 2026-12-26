@@ -1,6 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { buildGripFromModel, enforceAuthorLock, decodeEMSExport } from '@/lib/workshop/index'
 import { checkRateLimit, getClientIp } from '@/lib/rate-limit'
+import { createClient } from '@/lib/supabase/server'
+
+// A typed author is never trusted (enforceAuthorLock removes it). The one name
+// an unlocked sequence can carry is the signed-in user's own.
+async function signedInName(): Promise<string> {
+  try {
+    const supabase = await createClient()
+    const { data: { user } } = await supabase.auth.getUser()
+    if (!user) return ''
+    const { data } = await supabase.from('profiles').select('username').eq('id', user.id).single()
+    return data?.username || ''
+  } catch {
+    return ''
+  }
+}
 
 function normalizeActionKind(node: any): any {
   const normalized = {
@@ -24,6 +39,11 @@ export async function POST(req: NextRequest) {
 
   try {
     enforceAuthorLock(body as any)
+    const exportMeta = (body as any).exportMeta
+    if (exportMeta?.signAsMe && !exportMeta.authorLocked) {
+      const name = await signedInName()
+      if (name) exportMeta.author = name
+    }
     const result = buildGripFromModel(body as any)
     const decoded = decodeEMSExport(result.export)
     const data: any = { ...result, decoded }
