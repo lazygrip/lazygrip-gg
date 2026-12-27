@@ -19,6 +19,7 @@ import {
 import type { CatalogFlavour } from "./spellCatalog";
 import { normalizeResetModifiers } from "./gripResetModifiers";
 import { normalizeContextOverrides } from "./gripContextOverrides";
+import { normalizeLevelVersions } from "./gripLevelVersions";
 
 type LooseRecord = Record<string, any>;
 
@@ -429,6 +430,7 @@ function importSequence(
         || sequence.ContextOverrides,
       versions.length
     ),
+    levelVersions: normalizeLevelVersions(rawSequence?.levelVersions || sequence.levelVersions, versions.length),
     versions
   };
 }

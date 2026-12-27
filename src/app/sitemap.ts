@@ -18,6 +18,8 @@ const DEC15_UPDATED = new Date('2026-12-15')
 const DEC19_UPDATED = new Date('2026-12-19')
 // The guide pages the December 26 audit changed (GRIP-EMS v2.4.31: Key Down Casting left alone, the global cooldown, the CVar Health count).
 const DEC26_UPDATED = new Date('2026-12-26')
+// The guide pages the December 27 update changed (GRIP-EMS v2.5.0: versions per level, keys by form, merging an update, ranks and talent groups on Forever).
+const DEC27_UPDATED = new Date('2026-12-27')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-12-26')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
@@ -129,7 +131,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/features-and-behavior',
-      lastModified: DEC26_UPDATED,
+      lastModified: DEC27_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -227,7 +229,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC26_UPDATED,
+      lastModified: DEC27_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },

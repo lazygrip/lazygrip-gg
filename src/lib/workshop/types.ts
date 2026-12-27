@@ -5,6 +5,8 @@
 // plain JavaScript and produce loosely-shaped objects. As those modules are
 // converted, tighten the index signatures here into concrete fields.
 
+import type { LevelVersion } from "./gripLevelVersions";
+
 // GRIP-EMS export prefixes, matching Serialization.DetectFormat in the addon.
 export type ExportFormat =
   | "EMS1"
@@ -173,6 +175,8 @@ export interface BuilderSequence {
   url?: string;
   contentTypes?: string[];
   contextOverrides?: Record<string, number>;
+  /** The rows of "Version per level". The export re-emits them. */
+  levelVersions?: LevelVersion[];
   classId?: number;
   specId?: number | null;
   defaultVersion?: number;
