@@ -88,6 +88,23 @@ describe("the site round trip keeps each spell id", () => {
     expect(payload.Macros.Mine.category).toBe("p");
     expect(payload.variables.Ready.events).toBe("PLAYER_TARGET_CHANGED");
   });
+
+  it("the route keeps the versions per level of a sequence", async () => {
+    const levelVersions = [{ min: 11, version: 2 }, { min: 40, version: 1, spell: 5487 }];
+    const action = { type: "action", macro: "/cast Tiger Palm" };
+    const code = encodeEMSExport({
+      name: "Levels",
+      wowPatch: "12.1.7",
+      sequence: { versions: [{ actions: [action] }, { actions: [action] }], levelVersions }
+    });
+
+    const imported = await importRoute(post("http://localhost/api/workshop/import", { code }));
+    const { model } = await imported.json();
+    expect(model.sequences[0].levelVersions).toEqual(levelVersions);
+
+    const built = await buildRoute(post("http://localhost/api/workshop/build", model));
+    expect((decodeEMSPayload((await built.json()).export) as any).sequence.levelVersions).toEqual(levelVersions);
+  });
 });
 
 // A GSE collection can mix a sequence saved on WoW Forever (TOC 16001) with one
