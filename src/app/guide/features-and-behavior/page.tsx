@@ -98,10 +98,16 @@ export default function FeaturesAndBehaviorPage() {
           caption="The Conditions tab, which only shows content once a sequence has a second version, so add one from the small + next to &quot;Version N of N&quot; to unlock it."
         />
         <p style={{ marginBottom: 12 }}>
-          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then your context ticks, then the default. Pinning is how you force one, say for testing, and it holds until you unpin it.
+          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then level, then your context ticks, then the default. Pinning is how you force one, say for testing, and it holds until you unpin it.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Levels came in with v2.5.0. Under Version per level on the Conditions tab, each row says from which level a version runs, and the highest row you&apos;ve reached counts. A row can also wait until you know a spell. If someone imports your sequence on an older EMS, the level rows are left out.
         </p>
         <p style={{ marginBottom: 12 }}>
           Per-loadout keybinds (Settings, General) are a different thing. They decide which keys fire a sequence for each talent loadout, where versions decide what the sequence does. The slash form is <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --loadout &lt;name or id&gt;</GuideCommand>.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Since v2.5.0 one key can also run a different sequence in each form. Click Other sequence in a form... on the Keybind tab, then pick the key, the form and the sequence. The key changes when you shift, in combat too.
         </p>
       </GuideSection>
 
@@ -146,6 +152,9 @@ export default function FeaturesAndBehaviorPage() {
       <GuideSection title="Importing sequences and macro name collisions">
         <p style={{ marginBottom: 12 }}>
           Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again. Add as version brings an import in as a version of one of your own sequences, and importing something again keeps the macros you edited unless you tick them. With Auto-Accept from Friends on, <GuideCommand>/gems accept</GuideCommand> opens something a friend sent that you already have.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Since v2.5.0 you can update a sequence you&apos;ve edited without losing your edits. Import the newer copy and a window lists every difference. Your own changes stay, the author&apos;s changes come in, and where you both changed the same thing you pick. The first update of a sequence you imported before v2.5.0 still opens the normal import window. If an import was a mistake, <GuideCommand>/gems import undo</GuideCommand> takes the last one back, out of combat.
         </p>
         <p style={{ marginBottom: 12 }}>
           Imported Lua code doesn&apos;t run until you&apos;ve seen it and allowed it. Moving over from GSE has its own page, <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>.

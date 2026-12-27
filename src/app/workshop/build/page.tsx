@@ -10,6 +10,8 @@ import AuthForm from '@/components/auth/AuthForm'
 import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
 import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
+import { adjustContextOverridesAfterVersionDelete } from '@/lib/workshop/gripContextOverrides'
+import { adjustLevelVersionsAfterVersionDelete, type LevelVersion } from '@/lib/workshop/gripLevelVersions'
 import { patchForSequence } from '@/lib/workshop/patchForSequence'
 import { keyLinesLength, macroLength } from '@/lib/workshop/macroLength'
 import { compiledStepLengths, overLimitMessage, type StepLength } from '@/lib/workshop/compiledLength'
@@ -76,7 +78,8 @@ interface BuilderSequence {
   talentBuild: string
   url: string
   contentTypes: string[]
-  contextOverrides: Record<string, unknown>
+  contextOverrides: Record<string, number>
+  levelVersions?: LevelVersion[]
   classId: number
   specId: number | null
   defaultVersion: number
@@ -1254,7 +1257,14 @@ export default function WorkshopBuildPage() {
     if (activeSeq.versions.length <= 1) return
     if (!okToDelete(Boolean(activeSeq.versions.find(v => v.id === id)?.actions.length), 'this version')) return
     const remaining = activeSeq.versions.filter(v => v.id !== id)
-    updateSeq({ ...activeSeq, versions: remaining })
+    // Both maps name a version by its number, so the numbers above the deleted one move down.
+    const deleted = activeSeq.versions.findIndex(v => v.id === id) + 1
+    updateSeq({
+      ...activeSeq,
+      versions: remaining,
+      contextOverrides: adjustContextOverridesAfterVersionDelete(activeSeq.contextOverrides, deleted),
+      levelVersions: adjustLevelVersionsAfterVersionDelete(activeSeq.levelVersions, deleted),
+    })
     if (activeVerId === id) setActiveVerId(remaining[0].id)
   }
 
