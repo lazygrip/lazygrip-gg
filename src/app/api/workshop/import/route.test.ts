@@ -139,3 +139,19 @@ describe("the site round trip keeps a sequence's own patch", () => {
     expect(payload.sequences.Retail.wowPatch).toBeUndefined();
   });
 });
+
+describe("the site round trip keeps what the builder only carries", () => {
+  it("the version per spec and the time of a pause", async () => {
+    const code = encodeEMSExport({ format: "GRIP-EMS", version: 5, name: "T", sequence: {
+      defaultVersion: 1, specVersions: { 104: 1 },
+      versions: [{ actions: [{ type: "action", macro: "/say a" }, { type: "pause", gcd: 2 }, { type: "pause", ms: 750 }] }]
+    } });
+    const { model } = await (await importRoute(post("http://localhost/api/workshop/import", { code }))).json();
+    expect(model.sequences[0].specVersions).toEqual({ 104: 1 });
+
+    const built = await buildRoute(post("http://localhost/api/workshop/build", model));
+    const { sequence } = decodeEMSPayload((await built.json()).export) as any;
+    expect(sequence.specVersions).toEqual({ 104: 1 });
+    expect(sequence.versions[0].actions.slice(1)).toEqual([{ type: "pause", gcd: 2 }, { type: "pause", ms: 750 }]);
+  });
+});

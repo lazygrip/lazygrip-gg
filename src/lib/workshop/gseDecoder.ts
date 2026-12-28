@@ -429,7 +429,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      ms: record.MS || record.ms || "",
+      ms: record.MS ?? record.ms ?? "",
       clicks: readNumber(record.Clicks || record.clicks),
       text: "",
       children: []
@@ -576,7 +576,7 @@ function buildBlockLabel(kind: string, block: LooseRecord): string {
 
   if (kind === "Pause") {
     if (block.MS !== undefined && block.MS !== null && block.MS !== "") {
-      return String(block.MS) === "GCD" ? "Pause · GCD" : `Pause · ${block.MS}ms`;
+      return ["GCD", "~~GCD~~"].includes(String(block.MS)) ? "Pause · GCD" : `Pause · ${block.MS}ms`;
     }
     if (block.Clicks || block.clicks) {
       return `Pause · ${block.Clicks || block.clicks} clicks`;

@@ -86,6 +86,11 @@ export {
   adjustLevelVersionsAfterVersionDelete
 } from "./gripLevelVersions";
 export {
+  normalizeSpecVersions,
+  exportSpecVersions,
+  adjustSpecVersionsAfterVersionDelete
+} from "./gripVersionNumbers";
+export {
   extractTalentStringFromText,
   findTalentStringInComments,
   isLikelyTalentString,

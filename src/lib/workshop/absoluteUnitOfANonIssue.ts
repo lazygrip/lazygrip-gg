@@ -3,6 +3,7 @@ import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
+import { pauseLength } from "./gripPause";
 import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
@@ -355,24 +356,17 @@ function mapEnabledBlock(
   }
 }
 
+// As the addon's own import reads a Pause: a time wins over clicks, and text that is no number is 1000 milliseconds.
+// The time goes on as a time, because the addon works out its presses from the player's haste and click rate.
 function mapPauseBlock(block: LooseRecord): LooseRecord {
-  const ms = block.ms;
+  const ms = String(block.ms ?? "").trim();
   if (ms === "GCD" || ms === "~~GCD~~") {
-    return { type: "pause", clicks: 2 };
+    return { type: "pause", gcd: 1 };
   }
-
-  if (block.clicks && block.clicks > 0) {
-    return { type: "pause", clicks: block.clicks };
+  if (ms) {
+    return { type: "pause", ...pauseLength({ ms: Number.isFinite(Number(ms)) ? ms : 1000 }) };
   }
-
-  if (ms !== undefined && ms !== null && ms !== "") {
-    const parsed = Number(ms);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      return { type: "pause", clicks: Math.max(1, Math.ceil(parsed / 250)) };
-    }
-  }
-
-  return { type: "pause", clicks: 1 };
+  return { type: "pause", ...pauseLength({ clicks: block.clicks }) };
 }
 
 /**

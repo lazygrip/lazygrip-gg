@@ -13,6 +13,7 @@ import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
+import { pauseLength, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -138,11 +139,8 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
     }
 
     if (type === "pause") {
-      const clicks = Number(node.clicks);
       spendStep(budget);
-      steps.push(Number.isFinite(clicks) && clicks > 0
-        ? `/pause ${Math.floor(clicks)} clicks`
-        : "/pause 1 clicks");
+      steps.push(pauseStepText(node));
       return;
     }
 
@@ -257,17 +255,7 @@ function createActionNormalizer(
     }
 
     if (type === "pause") {
-      const clicks = Number(action.clicks);
-      if (Number.isFinite(clicks) && clicks > 0) {
-        return attachNodeMetadata({ type: "pause", clicks: Math.floor(clicks) }, action);
-      }
-
-      const ms = Number(action.ms);
-      if (Number.isFinite(ms) && ms > 0) {
-        return attachNodeMetadata({ type: "pause", clicks: Math.max(1, Math.ceil(ms / 250)) }, action);
-      }
-
-      return attachNodeMetadata({ type: "pause", clicks: 1 }, action);
+      return attachNodeMetadata({ type: "pause", ...pauseLength(action) }, action);
     }
 
     if (type === "if") {

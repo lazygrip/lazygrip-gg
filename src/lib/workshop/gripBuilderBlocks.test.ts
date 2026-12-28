@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { buildGripFromModel, decodeEMSExport } from '@/lib/workshop/index'
+import { decodeEMSExport } from '@/lib/workshop/emsDecoder'
+import { buildGripFromModel } from '@/lib/workshop/gripBuilder'
 
 const step = { type: 'action', macro: '/cast Mangle' }
 const build = (actions: unknown[]) => buildGripFromModel({

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildGripFromModel, decodeEMSExport, importToBuilderModel } from "@/lib/workshop/index";
+import { decodeEMSExport } from "@/lib/workshop/emsDecoder";
 import { decodeEMSPayload } from "@/lib/workshop/emsEncoder";
+import { buildGripFromModel } from "@/lib/workshop/gripBuilder";
+import { importToBuilderModel } from "@/lib/workshop/gripImport";
 import { adjustLevelVersionsAfterVersionDelete, normalizeLevelVersions } from "@/lib/workshop/gripLevelVersions";
 
 const version = (id: string) => ({

@@ -16,6 +16,7 @@ import {
   enrichSequence,
   formatEpoch
 } from "./gripEnvelope";
+import { pauseLength, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -643,8 +644,7 @@ function flattenAction(node: LooseRecord, output: FlatSteps, flavour: CatalogFla
   }
 
   if (type === "pause") {
-    const text = node.ms ? `/pause ${node.ms}ms` : node.gcd ? `/pause ${node.gcd} gcd` : `/pause ${node.clicks || 1} clicks`;
-    appendMacroSteps(output, text, node, flavour);
+    appendMacroSteps(output, pauseStepText(node), node, flavour);
     return;
   }
 
@@ -873,13 +873,14 @@ function normalizeGripAction(action: unknown, index: number, flavour: CatalogFla
   }
 
   if (type === "pause") {
-    const clicks = node.clicks || node.Clicks || 1;
+    const { clicks, ms, gcd } = pauseLength(node);
+    const length = gcd !== undefined ? `${gcd} GCD` : ms !== undefined ? `${ms} ms` : `${clicks} clicks`;
     const customLabel = firstString(node, ["label", "Label", "name", "Name"]);
     return {
       index,
       kind: "Pause",
       depth,
-      label: customLabel || `Pause · ${clicks} clicks`,
+      label: customLabel || `Pause · ${length}`,
       text: "",
       children: []
     };

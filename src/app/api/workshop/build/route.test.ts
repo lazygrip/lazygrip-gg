@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 
+// authorLock.ts refuses to load without its signing secret, and authorOf imports
+// the route after this line. This is a test value, not the site's secret.
+vi.stubEnv('LAZYGRIP_AUTHOR_LOCK_SECRET', 'test-secret-for-build-route')
+
 let username = ''
 vi.mock('@/lib/supabase/server', () => ({
   createClient: async () => ({
