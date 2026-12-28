@@ -17,6 +17,7 @@ export interface LengthNode {
   clicks?: number;
   ms?: number;
   gcd?: number;
+  legacyOrder?: boolean;
   repeat?: number;
   variable?: string;
   children?: LengthNode[];
