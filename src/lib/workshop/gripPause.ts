@@ -3,10 +3,14 @@ export interface PauseLength {
   clicks?: number;
   ms?: number;
   gcd?: number;
+  /** The mark of a Pause that came from another addon's string: there, a time of one press or less waits nothing. */
+  legacyOrder?: true;
 }
 
 // The click rate EMS uses when the player set none.
 const DEFAULT_CLICK_RATE = 250;
+// The most presses EMS waits for a time, or for the presses of a marked Pause.
+const MAX_PRESSES = 1000;
 
 function readAmount(value: unknown): number | null {
   const text = typeof value === "number" || typeof value === "string" ? String(value).trim() : "";
@@ -15,26 +19,35 @@ function readAmount(value: unknown): number | null {
 }
 
 // EMS takes the global cooldowns first, then the milliseconds, then the presses. A time of
-// zero or less waits one press there, so it is one press here.
+// zero or less waits one press there, so it is one press here. With the mark it waits nothing
+// there, so it stays a time here.
 export function pauseLength(node: Record<string, unknown>): PauseLength {
+  const mark = node.legacyOrder === true ? { legacyOrder: true as const } : {};
   const gcd = readAmount(node.gcd);
   const ms = readAmount(node.ms);
   if (gcd !== null) {
-    return gcd > 0 ? { gcd } : { clicks: 1 };
+    return gcd > 0 || mark.legacyOrder ? { gcd, ...mark } : { clicks: 1 };
   }
   if (ms !== null) {
-    return ms > 0 ? { ms } : { clicks: 1 };
+    return ms > 0 || mark.legacyOrder ? { ms, ...mark } : { clicks: 1 };
   }
-  return { clicks: Math.max(1, Math.floor(readAmount(node.clicks ?? node.Clicks) ?? 1)) };
+  return { clicks: Math.max(1, Math.floor(readAmount(node.clicks ?? node.Clicks) ?? 1)), ...mark };
 }
 
-/** The presses a Pause lasts at the default click rate and without haste, as EMS works them out. */
+/**
+ * The presses a Pause lasts at the default click rate and without haste, as EMS works them out. A switched-off Pause
+ * lasts none, and neither does a marked one whose time is one press or less.
+ */
 export function pausePresses(node: Record<string, unknown>): number {
-  const { clicks, ms, gcd } = pauseLength(node);
-  const presses = gcd !== undefined ? Math.floor(gcd * 1500 / DEFAULT_CLICK_RATE)
-    : ms !== undefined ? Math.ceil(ms / DEFAULT_CLICK_RATE)
-    : clicks;
-  return Math.max(1, presses ?? 1);
+  if (node.disabled || node.Disabled) {
+    return 0;
+  }
+  const { clicks, ms, gcd, legacyOrder } = pauseLength(node);
+  if (clicks !== undefined) {
+    return legacyOrder ? Math.min(clicks, MAX_PRESSES) : clicks;
+  }
+  const presses = gcd !== undefined ? Math.floor(gcd * 1500 / DEFAULT_CLICK_RATE) : Math.ceil((ms ?? 0) / DEFAULT_CLICK_RATE);
+  return presses > 1 ? Math.min(presses, MAX_PRESSES) : legacyOrder ? 0 : 1;
 }
 
 /** A Pause as a line of the flat step list. */

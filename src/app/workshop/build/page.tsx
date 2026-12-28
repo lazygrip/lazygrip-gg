@@ -44,6 +44,8 @@ interface BuilderAction {
   clicks?: number
   ms?: number
   gcd?: number
+  // The mark of a pause that came from another addon's string. A pause made here has none.
+  legacyOrder?: boolean
   sequence?: string
   variable?: string
   then?: BuilderAction[]
@@ -645,7 +647,7 @@ function PauseBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
         </select>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>{unit === 'clicks' ? 'Waits, doing nothing, for this many key presses.' : `Waits, doing nothing, for this long. GRIP-EMS counts it in presses from your click rate${unit === 'gcd' ? ' and haste' : ''}: ${pausePresses({ ...action })} at 250 ms${unit === 'gcd' ? ' without haste' : ''}.`}</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>{action.disabled ? 'Switched off, so it waits for nothing. You can switch it on in GRIP-EMS.' : unit === 'clicks' ? 'Waits, doing nothing, for this many key presses.' : `Waits, doing nothing, for this long. GRIP-EMS counts it in presses from your click rate${unit === 'gcd' ? ' and haste' : ''}: ${pausePresses({ ...action })} at 250 ms${unit === 'gcd' ? ' without haste' : ''}.`}</div>
     </div>
   )
 }

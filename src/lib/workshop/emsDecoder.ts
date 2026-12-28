@@ -16,7 +16,7 @@ import {
   enrichSequence,
   formatEpoch
 } from "./gripEnvelope";
-import { pauseLength, pauseStepText } from "./gripPause";
+import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -579,12 +579,14 @@ function stepCharCount(step: LooseRecord): number {
 function flattenActions(actions: unknown[], output: FlatSteps, flavour: CatalogFlavour): void {
   for (const action of actions) {
     const node = normalizeRecord(action);
-    if (!node.disabled && !node.Disabled) {
+    const waitsNothing = String(node.type || node.Type || "").toLowerCase() === "pause" && pausePresses(node) === 0;
+    if (!node.disabled && !node.Disabled && !waitsNothing) {
       flattenAction(node, output, flavour);
       continue;
     }
 
-    // A switched-off block stays in the list, with a mark on every step it holds.
+    // A switched-off block stays in the list, with a mark on every step it holds. A Pause that waits nothing gets the
+    // same mark, because the game has no step for it.
     const hidden: FlatSteps = { all: [], live: [] };
     flattenAction(node, hidden, flavour);
     for (const step of hidden.all) {

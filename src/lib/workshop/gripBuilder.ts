@@ -13,7 +13,7 @@ import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
-import { pauseLength, pauseStepText } from "./gripPause";
+import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -83,20 +83,11 @@ function clampLoopRepeat(value: unknown): number {
 
 function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour: CatalogFlavour): string[] {
   const steps: string[] = [];
-  const disabledSeen = new Set();
 
   function appendAction(node: LooseRecord): void {
     const macro = formatMacroForGripExport(node.macro || "", flavour, node.spellIds);
     if (!macro.trim()) {
       return;
-    }
-
-    if (node.disabled) {
-      const key = node.id || macro;
-      if (disabledSeen.has(key)) {
-        return;
-      }
-      disabledSeen.add(key);
     }
 
     spendStep(budget);
@@ -111,7 +102,8 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
   // shape already living in normalizeGripAction, which threads a depth parameter
   // that nothing ever compares.
   function walk(node: LooseRecord, depth: number): void {
-    if (!node || typeof node !== "object") {
+    // The game has no step for a switched-off block or for anything inside it.
+    if (!node || typeof node !== "object" || node.disabled || node.Disabled) {
       return;
     }
 
@@ -139,8 +131,10 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
     }
 
     if (type === "pause") {
-      spendStep(budget);
-      steps.push(pauseStepText(node));
+      if (pausePresses(node) > 0) {
+        spendStep(budget);
+        steps.push(pauseStepText(node));
+      }
       return;
     }
 
