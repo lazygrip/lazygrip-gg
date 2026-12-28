@@ -177,6 +177,8 @@ export interface BuilderSequence {
   contextOverrides?: Record<string, number>;
   /** The rows of "Version per level". The export re-emits them. */
   levelVersions?: LevelVersion[];
+  /** The version for each specialization, by its id. The export re-emits it. */
+  specVersions?: Record<string, number>;
   classId?: number;
   specId?: number | null;
   defaultVersion?: number;

@@ -12,6 +12,8 @@ import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
 import { adjustContextOverridesAfterVersionDelete } from '@/lib/workshop/gripContextOverrides'
 import { adjustLevelVersionsAfterVersionDelete, type LevelVersion } from '@/lib/workshop/gripLevelVersions'
+import { adjustSpecVersionsAfterVersionDelete, defaultVersionAfterVersionDelete, summarizeSpecVersions } from '@/lib/workshop/gripVersionNumbers'
+import { pauseLength, pausePresses, type PauseLength } from '@/lib/workshop/gripPause'
 import { patchForSequence } from '@/lib/workshop/patchForSequence'
 import { keyLinesLength, macroLength } from '@/lib/workshop/macroLength'
 import { compiledStepLengths, overLimitMessage, type StepLength } from '@/lib/workshop/compiledLength'
@@ -38,7 +40,10 @@ interface BuilderAction {
   children?: BuilderAction[]
   repeat?: number
   stepFunction?: StepFunction
+  // How long a pause waits: one of the three.
   clicks?: number
+  ms?: number
+  gcd?: number
   sequence?: string
   variable?: string
   then?: BuilderAction[]
@@ -80,6 +85,7 @@ interface BuilderSequence {
   contentTypes: string[]
   contextOverrides: Record<string, number>
   levelVersions?: LevelVersion[]
+  specVersions?: Record<string, number>
   classId: number
   specId: number | null
   defaultVersion: number
@@ -624,15 +630,22 @@ function PauseBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
   onDelete: () => void; onMoveUp: () => void; onMoveDown: () => void; onClone: () => void
   dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
+  const length = pauseLength({ ...action })
+  const unit = length.gcd !== undefined ? 'gcd' : length.ms !== undefined ? 'ms' : 'clicks'
+  const setLength = (next: PauseLength) => onUpdate({ ...action, clicks: undefined, ms: undefined, gcd: undefined, ...next })
   return (
     <div style={S.blockContainer('pause')}>
       <div className="wb-bh" style={S.blockHeader('pause')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.pause.badge)}>{blockIndex !== undefined ? `Pause ${blockIndex + 1}` : 'Pause'}</span>
-        <input type="number" min={1} max={20} value={action.clicks ?? 1} onChange={e => onUpdate({ ...action, clicks: Math.max(1, Number(e.target.value)) })} style={{ ...S.input(), width: 48 }} />
-        <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>presses</span>
+        <input aria-label="Pause length" type="number" min={1} max={unit === 'ms' ? 99999 : 20} step="any" value={length[unit] ?? 1} onChange={e => setLength({ [unit]: Math.max(1, Number(e.target.value)) })} style={{ ...S.input(), width: unit === 'ms' ? 72 : 48 }} />
+        <select aria-label="Pause unit" value={unit} onChange={e => setLength(e.target.value === 'ms' ? { ms: 250 } : e.target.value === 'gcd' ? { gcd: 1 } : { clicks: 1 })} style={{ ...S.select(), fontSize: 'var(--text-xs)' }}>
+          <option value="clicks">presses</option>
+          <option value="ms">milliseconds</option>
+          <option value="gcd">global cooldowns</option>
+        </select>
         <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>Waits, doing nothing, for this many key presses.</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>{unit === 'clicks' ? 'Waits, doing nothing, for this many key presses.' : `Waits, doing nothing, for this long. GRIP-EMS counts it in presses from your click rate${unit === 'gcd' ? ' and haste' : ''}: ${pausePresses({ ...action })} at 250 ms${unit === 'gcd' ? ' without haste' : ''}.`}</div>
     </div>
   )
 }
@@ -1257,13 +1270,15 @@ export default function WorkshopBuildPage() {
     if (activeSeq.versions.length <= 1) return
     if (!okToDelete(Boolean(activeSeq.versions.find(v => v.id === id)?.actions.length), 'this version')) return
     const remaining = activeSeq.versions.filter(v => v.id !== id)
-    // Both maps name a version by its number, so the numbers above the deleted one move down.
+    // These name a version by its number, so the numbers above the deleted one move down.
     const deleted = activeSeq.versions.findIndex(v => v.id === id) + 1
     updateSeq({
       ...activeSeq,
       versions: remaining,
+      defaultVersion: defaultVersionAfterVersionDelete(activeSeq.defaultVersion, deleted),
       contextOverrides: adjustContextOverridesAfterVersionDelete(activeSeq.contextOverrides, deleted),
       levelVersions: adjustLevelVersionsAfterVersionDelete(activeSeq.levelVersions, deleted),
+      specVersions: adjustSpecVersionsAfterVersionDelete(activeSeq.specVersions, deleted),
     })
     if (activeVerId === id) setActiveVerId(remaining[0].id)
   }
@@ -1293,6 +1308,7 @@ export default function WorkshopBuildPage() {
   }
 
   const debugWarnings = getDebugWarnings(model)
+  const specVersions = summarizeSpecVersions(activeSeq.specVersions, activeSeq.versions.map(v => v.name))
 
   // One choice drives both the spell catalog (through the patch) and the game
   // version carried to /post. See GAME_VERSIONS in wow-data.
@@ -1593,6 +1609,7 @@ export default function WorkshopBuildPage() {
           </select>
           <button onClick={addVersion} style={{ ...S.btn(true), fontSize: 'var(--text-xs)' }}><Plus size={11} style={{ marginRight: 3 }} /> Add Version</button>
         </div>
+        {specVersions && <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 12px' }}>Version per spec, kept from your import: {specVersions}</p>}
 
         {/* Version tabs — click to switch, separate name field */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 0, flexWrap: 'wrap' }}>

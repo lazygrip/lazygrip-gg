@@ -1,5 +1,6 @@
 import { normalizeContextOverrides } from "./gripContextOverrides";
 import { normalizeLevelVersions } from "./gripLevelVersions";
+import { normalizeSpecVersions } from "./gripVersionNumbers";
 
 type LooseRecord = Record<string, any>;
 
@@ -297,6 +298,10 @@ function enrichSequence(rawSequence: unknown): LooseRecord {
     ),
     levelVersions: normalizeLevelVersions(
       record.levelVersions,
+      firstNumber(record, ["versionCount", "VersionCount"]) || 50
+    ),
+    specVersions: normalizeSpecVersions(
+      record.specVersions,
       firstNumber(record, ["versionCount", "VersionCount"]) || 50
     )
   };
