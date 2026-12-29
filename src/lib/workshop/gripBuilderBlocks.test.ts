@@ -42,3 +42,53 @@ describe('If conditions EMS cannot read', () => {
     for (const ok of ['combat', 'mod:shift', '[combat]', '[combat][mod:alt] ', 'harm,nodead', '= true', '~Burst~', '']) expect(warned(ok), ok).toBe(false)
   })
 })
+
+describe('switched-off blocks', () => {
+  const unfinished = [{ type: 'embed', sequence: '' }, { type: 'loop', children: [] }, { type: 'if', then: [], else: [] }, { type: 'if', variable: 'combat;', then: [step], else: [] }]
+  it('get no warning, and nothing inside one does', () => {
+    expect(build([step, ...unfinished]).warnings).toHaveLength(4)
+    expect(build([step, ...unfinished.map(block => ({ ...block, disabled: true }))]).warnings).toEqual([])
+    expect(build([step, { type: 'loop', disabled: true, children: [step, ...unfinished] }]).warnings).toEqual([])
+    expect(build([step, { type: 'if', disabled: true, then: [step, ...unfinished], else: [{ type: 'loop', children: unfinished }] }]).warnings).toEqual([])
+  })
+  it('keep their number in the names of the blocks after them', () => {
+    expect(build([step, { type: 'loop', disabled: true, children: [] }, { type: 'loop', children: [] }]).warnings[0]).toContain('Loop 2 has nothing')
+  })
+  it('say what GRIP-EMS does when nothing is left to play', () => {
+    const off = { ...step, disabled: true }
+    for (const actions of [[off], [{ type: 'loop', children: [off] }], [{ type: 'loop', disabled: true, children: [step] }], [off, { type: 'pause', clicks: 2, disabled: true }]]) {
+      expect(build(actions).warnings).toEqual([expect.stringContaining('the key does nothing until you switch a block on')])
+    }
+    expect(build([off, step]).warnings).toEqual([])
+  })
+
+  const versions = (...lists: unknown[][]) => lists.map((actions, i) => ({ id: `v${i}`, name: `V${i + 1}`, stepFunction: 'Sequential', actions }))
+  const warned = (...sequences: object[]) => buildGripFromModel({
+    exportMeta: { wowPatch: '12.1.7' }, variables: [], standaloneMacros: [],
+    sequences: sequences.map((one, i) => ({ id: `s${i}`, name: `S${i + 1}`, classId: 11, specId: 104, defaultVersion: 1, ...one })),
+  } as any).warnings
+  const off = { ...step, disabled: true }
+  const LEFT_OUT = 'GRIP-EMS leaves a sequence out of a collection import when the version it would play has no steps'
+  it('say that a collection import leaves the sequence out', () => {
+    const [warning, ...more] = warned({ versions: versions([step]) }, { versions: versions([off]) })
+    expect(more).toEqual([])
+    expect(warning).toMatch(/^S2: Nothing here plays/)
+    expect(warning).toContain(LEFT_OUT)
+    expect(warning).not.toContain('still imports')
+  })
+  it('do not say that of a version that is not the one to play', () => {
+    const two = { versions: versions([step], [off]) }
+    for (const [warning, ...more] of [warned(two), warned(two, { versions: versions([step]) })]) {
+      expect(more).toEqual([])
+      expect(warning).toContain('V2: Nothing here plays')
+      expect(warning).toContain('The key does nothing while this version plays.')
+      expect(warning).not.toContain('import')
+    }
+  })
+  it.each([
+    ['the default', { defaultVersion: 2 }], ['a content type', { contextOverrides: { Raid: 2 } }],
+    ['a spec', { specVersions: { 104: 2 } }], ['a level range', { levelVersions: [{ min: 1, max: 80, version: 2 }] }],
+  ])('say it of a version that %s picks', (_name, picks) => {
+    expect(warned({ versions: versions([step], [off]), ...picks }, { versions: versions([step]) })).toEqual([expect.stringContaining(LEFT_OUT)])
+  })
+})
