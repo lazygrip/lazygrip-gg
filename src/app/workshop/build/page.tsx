@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { createClient } from '@/lib/supabase/client'
 import CopyButton, { CopyField, copyToClipboard } from '@/components/ui/CopyButton'
-import { Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, CopyPlus as CopyIcon, RotateCcw, GripVertical, CircleHelp } from 'lucide-react'
+import { Copy, Check, Plus, Trash2, ChevronUp, ChevronDown, CopyPlus as CopyIcon, RotateCcw, GripVertical, CircleHelp, Power } from 'lucide-react'
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd'
 import AuthForm from '@/components/auth/AuthForm'
 import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
@@ -161,6 +161,8 @@ const STEP_FUNCTION_HELP: Record<StepFunction, string> = {
   Random: 'picks any step on each key press.',
 }
 const StepLengthContext = createContext<Map<string, StepLength>>(new Map())
+// True inside a loop or If that is switched off. Nothing in there plays, whatever its own switch says.
+const InsideOffContext = createContext(false)
 const CLASS_OPTIONS = [
   [0, 'Any / unknown'], [1, 'Warrior'], [2, 'Paladin'], [3, 'Hunter'], [4, 'Rogue'],
   [5, 'Priest'], [6, 'Death Knight'], [7, 'Shaman'], [8, 'Mage'], [9, 'Warlock'],
@@ -208,11 +210,13 @@ let _verId = 1
 let _varId = 1
 let _macroId = 1
 
-function nid() { return String(_nodeId++) }
-function sid() { return String(_seqId++) }
-function vid() { return String(_verId++) }
-function varid() { return String(_varId++) }
-function macroid() { return String(_macroId++) }
+// An import numbers its own ids from 1, so the ids made here carry a letter. Without it a
+// clone in an imported sequence could get the id of another block.
+function nid() { return `n${_nodeId++}` }
+function sid() { return `n${_seqId++}` }
+function vid() { return `n${_verId++}` }
+function varid() { return `n${_varId++}` }
+function macroid() { return `n${_macroId++}` }
 
 function deepCloneAction(action: BuilderAction): BuilderAction {
   const cloned = { ...action, id: nid() }
@@ -266,6 +270,7 @@ function getDebugWarnings(model: BuilderModel): DebugWarning[] {
         const seen: Record<string, number> = {}
         for (const action of list) {
           seen[action.type] = (seen[action.type] || 0) + 1
+          if (action.disabled) continue
           const name = `${action.type === 'action' ? 'Step' : action.type === 'loop' ? 'Loop' : 'If'} ${seen[action.type]}`
           if (action.type === 'action') {
             const message = overLimitMessage(lengths.get(action.id)?.length ?? macroLength(action.macro || ''), keyTotal)
@@ -541,7 +546,18 @@ const S = {
 
 // ─── Block action buttons ─────────────────────────────────────────────────────
 
-function BlockControls({ onMoveUp, onMoveDown, onClone, onDelete, dragHandleProps }: {
+// A block that is off is dimmed once, by the outermost block that is switched off.
+function useBlockOff(action: BuilderAction) {
+  const inside = useContext(InsideOffContext)
+  return { off: inside || Boolean(action.disabled), dim: action.disabled && !inside ? 'wb-off' : undefined }
+}
+
+function OffBadge() {
+  return <span className="wb-badge" style={{ fontSize: 'var(--text-xs)', fontWeight: 700, padding: '1px 6px', borderRadius: 'var(--radius-sm)', border: '1px dashed var(--border-strong)', background: 'var(--bg-secondary)', color: 'var(--text-primary)', flexShrink: 0 }}>Off</span>
+}
+
+function BlockControls({ action, onUpdate, onMoveUp, onMoveDown, onClone, onDelete, dragHandleProps }: {
+  action: BuilderAction; onUpdate: (u: BuilderAction) => void
   onMoveUp: () => void; onMoveDown: () => void; onClone: () => void; onDelete: () => void
   dragHandleProps?: Record<string, unknown>
 }) {
@@ -552,6 +568,7 @@ function BlockControls({ onMoveUp, onMoveDown, onClone, onDelete, dragHandleProp
           <GripVertical size={16} />
         </div>
       )}
+      <button onClick={() => onUpdate({ ...action, disabled: action.disabled ? undefined : true })} aria-label="Block on" aria-pressed={!action.disabled} style={S.iconBtn()} title={action.disabled ? 'Switch on' : 'Switch off'}><Power size={15} /></button>
       <button onClick={onMoveUp} style={S.iconBtn()} title="Move up"><ChevronUp size={16} /></button>
       <button onClick={onMoveDown} style={S.iconBtn()} title="Move down"><ChevronDown size={16} /></button>
       <button onClick={onClone} style={S.iconBtn()} title="Clone"><CopyIcon size={15} /></button>
@@ -571,9 +588,10 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   const compiled = useContext(StepLengthContext).get(action.id)
   const conditionLen = compiled ? compiled.length - stepLen : 0
   const total = stepLen + conditionLen + keyPressLen
-  const overMessage = overLimitMessage(stepLen + conditionLen, keyPressLen)
+  const { off, dim } = useBlockOff(action)
+  const overMessage = off ? null : overLimitMessage(stepLen + conditionLen, keyPressLen)
   const overLimit = overMessage !== null
-  const nearLimit = total > 200
+  const nearLimit = !off && total > 200
   const [converting, setConverting] = useState(false)
   const wowPatch = useContext(PatchContext)
 
@@ -600,9 +618,10 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   }
 
   return (
-    <div data-wb-block style={S.blockContainer('action')}>
+    <div data-wb-block className={dim} style={S.blockContainer('action')}>
       <div className="wb-bh" style={S.blockHeader('action')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.action.badge)}>{blockIndex !== undefined ? `Step ${blockIndex + 1}` : 'Step'}</span>
+        {action.disabled && <OffBadge />}
         <input placeholder="Name (optional)" value={action.name || ''} onChange={e => onUpdate({ ...action, name: e.target.value })} style={{ ...S.input(), width: 110, fontSize: 'var(--text-xs)' }} />
         <input placeholder="Label" value={action.label || ''} onChange={e => onUpdate({ ...action, label: e.target.value })} style={{ ...S.input(), width: 80, fontSize: 'var(--text-xs)' }} />
         <label style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: 4 }}>
@@ -613,15 +632,15 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
           <input type="number" min={1} max={50} value={action.interval} onChange={e => onUpdate({ ...action, interval: Math.min(50, Math.max(1, Number(e.target.value))) })} style={{ ...S.input(), width: 42 }} />
           <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>steps</span>
         </>}
-        <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
+        <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ padding: '8px 10px' }}>
         <MacroTextarea value={action.macro || ''} onChange={v => onUpdate({ ...action, macro: v })} placeholder="/cast Spell Name" rows={3} classId={classId} style={{ ...S.textarea(), minHeight: 56, borderColor: overLimit ? '#c0392b' : undefined }} />
         <div style={{ fontSize: 'var(--text-xs)', color: overLimit ? '#c0392b' : nearLimit ? '#c8960c' : 'var(--text-muted)', textAlign: 'right', marginTop: 4, lineHeight: 1.4 }}>
-          {total} / 255 characters · {stepLen} from step{compiled?.joined ? ` · ${conditionLen} from the If joining Then and Else into one line` : conditionLen > 0 ? ` · ${conditionLen} from the If condition` : ''}{keyPressLen > 0 ? ` · ${keyPressLen} from Key Press and Release` : ''}
+          {off ? 'Off right now, so its characters count for nothing.' : <>{total} / 255 characters · {stepLen} from step{compiled?.joined ? ` · ${conditionLen} from the If joining Then and Else into one line` : conditionLen > 0 ? ` · ${conditionLen} from the If condition` : ''}{keyPressLen > 0 ? ` · ${keyPressLen} from Key Press and Release` : ''}</>}
         </div>
         {overMessage && <div data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c0392b', marginTop: 4, lineHeight: 1.4 }}>{overMessage} <GuideLink to="building-sequences#the-keypress-field-and-what-it-is-for">The 255 limit in the guide</GuideLink></div>}
-        <StepNotes id={action.id} text={action.macro || ''} />
+        {!off && <StepNotes id={action.id} text={action.macro || ''} />}
       </div>
     </div>
   )
@@ -635,19 +654,21 @@ function PauseBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
   const length = pauseLength({ ...action })
   const unit = length.gcd !== undefined ? 'gcd' : length.ms !== undefined ? 'ms' : 'clicks'
   const setLength = (next: PauseLength) => onUpdate({ ...action, clicks: undefined, ms: undefined, gcd: undefined, ...next })
+  const { off, dim } = useBlockOff(action)
   return (
-    <div style={S.blockContainer('pause')}>
+    <div className={dim} style={S.blockContainer('pause')}>
       <div className="wb-bh" style={S.blockHeader('pause')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.pause.badge)}>{blockIndex !== undefined ? `Pause ${blockIndex + 1}` : 'Pause'}</span>
+        {action.disabled && <OffBadge />}
         <input aria-label="Pause length" type="number" min={1} max={unit === 'ms' ? 99999 : 20} step="any" value={length[unit] ?? 1} onChange={e => setLength({ [unit]: Math.max(1, Number(e.target.value)) })} style={{ ...S.input(), width: unit === 'ms' ? 72 : 48 }} />
         <select aria-label="Pause unit" value={unit} onChange={e => setLength(e.target.value === 'ms' ? { ms: 250 } : e.target.value === 'gcd' ? { gcd: 1 } : { clicks: 1 })} style={{ ...S.select(), fontSize: 'var(--text-xs)' }}>
           <option value="clicks">presses</option>
           <option value="ms">milliseconds</option>
           <option value="gcd">global cooldowns</option>
         </select>
-        <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
+        <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>{action.disabled ? 'Switched off, so it waits for nothing. You can switch it on in GRIP-EMS.' : unit === 'clicks' ? 'Waits, doing nothing, for this many key presses.' : `Waits, doing nothing, for this long. GRIP-EMS counts it in presses from your click rate${unit === 'gcd' ? ' and haste' : ''}: ${pausePresses({ ...action })} at 250 ms${unit === 'gcd' ? ' without haste' : ''}.`}</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>{off ? 'Off right now, so it waits for nothing.' : unit === 'clicks' ? 'Waits, doing nothing, for this many key presses.' : `Waits, doing nothing, for this long. GRIP-EMS counts it in presses from your click rate${unit === 'gcd' ? ' and haste' : ''}: ${pausePresses({ ...action })} at 250 ms${unit === 'gcd' ? ' without haste' : ''}.`}</div>
     </div>
   )
 }
@@ -657,13 +678,15 @@ function EmbedBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone,
   onDelete: () => void; onMoveUp: () => void; onMoveDown: () => void; onClone: () => void
   dragHandleProps?: Record<string, unknown>; blockIndex?: number
 }) {
+  const { dim } = useBlockOff(action)
   return (
-    <div style={S.blockContainer('embed')}>
+    <div className={dim} style={S.blockContainer('embed')}>
       <div className="wb-bh" style={S.blockHeader('embed')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.embed.badge)}>{blockIndex !== undefined ? `Embed ${blockIndex + 1}` : 'Embed'}</span>
+        {action.disabled && <OffBadge />}
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>(plays another sequence)</span>
         <input placeholder="Sequence name" value={action.sequence || ''} onChange={e => onUpdate({ ...action, sequence: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 120 }} />
-        <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
+        <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px' }}>Plays another of your sequences at this spot. Type its name exactly.</div>
     </div>
@@ -683,10 +706,12 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
     const child: BuilderAction = type === 'action' ? { id: nid(), type: 'action', macro: '' } : type === 'pause' ? { id: nid(), type: 'pause', clicks: 1 } : type === 'embed' ? { id: nid(), type: 'embed', sequence: '' } : type === 'loop' ? { id: nid(), type: 'loop', stepFunction: 'Sequential', repeat: 1, children: [] } : { id: nid(), type: 'if', variable: '', then: [], else: [] }
     onUpdate({ ...action, children: [...(action.children || []), child] })
   }
+  const { off, dim } = useBlockOff(action)
   return (
-    <div style={S.blockContainer('loop')}>
+    <div className={dim} style={S.blockContainer('loop')}>
       <div className="wb-bh" style={S.blockHeader('loop')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.loop.badge)}>{blockIndex !== undefined ? `Loop ${blockIndex + 1}` : 'Loop'}</span>
+        {action.disabled && <OffBadge />}
         <input placeholder="Name" value={action.name || ''} onChange={e => onUpdate({ ...action, name: e.target.value })} style={{ ...S.input(), width: 100, fontSize: 'var(--text-xs)' }} />
         <input placeholder="Label" value={action.label || ''} onChange={e => onUpdate({ ...action, label: e.target.value })} style={{ ...S.input(), width: 80, fontSize: 'var(--text-xs)' }} />
         <select value={action.stepFunction || 'Sequential'} onChange={e => onUpdate({ ...action, stepFunction: e.target.value as StepFunction })} style={{ ...S.select(), fontSize: 'var(--text-xs)' }}>
@@ -694,11 +719,13 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
         </select>
         <input type="number" min={1} max={50} value={action.repeat ?? 1} onChange={e => onUpdate({ ...action, repeat: Math.min(50, Math.max(1, Number(e.target.value))) })} style={{ ...S.input(), width: 42 }} />
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>times</span>
-        <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
+        <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Repeats the steps inside it as many times as you set. {action.stepFunction || 'Sequential'}: {STEP_FUNCTION_HELP[action.stepFunction || 'Sequential']}</div>
       <div style={{ padding: '8px 10px' }}>
-        <BlockList actions={action.children || []} onUpdate={updateChild} onDelete={deleteChild} onMove={moveChild} onClone={cloneChild} depth={depth + 1} classId={classId} keyPressLen={keyPressLen} droppableId={droppableId} />
+        <InsideOffContext.Provider value={off}>
+          <BlockList actions={action.children || []} onUpdate={updateChild} onDelete={deleteChild} onMove={moveChild} onClone={cloneChild} depth={depth + 1} classId={classId} keyPressLen={keyPressLen} droppableId={droppableId} />
+        </InsideOffContext.Provider>
         <AddBlockBar onAdd={addChild} />
       </div>
     </div>
@@ -714,19 +741,22 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
   function deleteBranch(branch: 'then' | 'else', i: number) { if (okToDelete(blockHasContent((action[branch] || [])[i]), 'this block')) onUpdate({ ...action, [branch]: (action[branch] || []).filter((_, j) => j !== i) }) }
   function moveBranch(branch: 'then' | 'else', i: number, dir: -1 | 1) { const a = [...(action[branch] || [])]; const t = i + dir; if (t < 0 || t >= a.length) return; [a[i], a[t]] = [a[t], a[i]]; onUpdate({ ...action, [branch]: a }) }
   function cloneBranch(branch: 'then' | 'else', i: number) { const a = [...(action[branch] || [])]; a.splice(i + 1, 0, deepCloneAction(a[i])); onUpdate({ ...action, [branch]: a }) }
+  const { off, dim } = useBlockOff(action)
   return (
-    <div data-wb-block style={S.blockContainer('if')}>
+    <div data-wb-block className={dim} style={S.blockContainer('if')}>
       <div className="wb-bh" style={S.blockHeader('if')}>
         <span className="wb-badge" style={S.badge(BLOCK_COLORS.if.badge)}>{blockIndex !== undefined ? `If ${blockIndex + 1}` : 'If'}</span>
+        {action.disabled && <OffBadge />}
         <input aria-label="Condition" placeholder="Condition, like combat or mod:shift" value={action.variable || ''} onChange={e => onUpdate({ ...action, variable: e.target.value })} style={{ ...S.input(), flex: 1, minWidth: 100, fontSize: 'var(--text-xs)' }} />
-        <BlockControls onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
+        <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
       <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Then runs when this is true, Else when it isn't. Leave it blank and only Then runs.</div>
-      {checkIfCondition(action.variable || '').map(note => note.tier === 'note' ? (
+      {!off && checkIfCondition(action.variable || '').map(note => note.tier === 'note' ? (
         <div key={note.text} style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '4px 10px 0', lineHeight: 1.4 }}>Note: {note.text}</div>
       ) : (
         <div key={note.text} data-wb-problem style={{ fontSize: 'var(--text-xs)', color: '#c8960c', border: '0.5px solid #c8960c', background: 'rgba(200,150,12,0.08)', borderRadius: 'var(--radius-sm)', padding: '4px 8px', margin: '6px 10px 0', lineHeight: 1.4 }}>Warning: {note.text}</div>
       ))}
+      <InsideOffContext.Provider value={off}>
       <div className="wb-stack" style={{ padding: '8px 10px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
         {(['then', 'else'] as const).map(branch => (
           <div key={branch}>
@@ -736,6 +766,7 @@ function IfBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, de
           </div>
         ))}
       </div>
+      </InsideOffContext.Provider>
     </div>
   )
 }
@@ -1206,16 +1237,22 @@ export default function WorkshopBuildPage() {
     const currentModel = modelRef.current
     const serialized = JSON.stringify(currentModel)
     if (serialized === lastPayload.current) return
+    // Set before the request, so an answer that comes after a newer change is not used.
+    lastPayload.current = serialized
     const hasContent = currentModel.sequences.some(s => s.versions.some(v => hasTypedStep(v.actions)))
     if (!hasContent) { setExportCode(''); setWarnings([]); return }
     try {
       const res = await fetch('/api/workshop/build', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: serialized })
       const data = await res.json()
+      if (lastPayload.current !== serialized) return
       if (!res.ok) { setWarnings([data.error || 'Unable to build export.']); return }
-      lastPayload.current = serialized
       setExportCode(data.export || '')
       setWarnings((data.warnings || []).filter(Boolean))
-    } catch { setWarnings(['Network error. Please try again.']) }
+    } catch {
+      if (lastPayload.current !== serialized) return
+      lastPayload.current = ''
+      setWarnings(['Network error. Please try again.'])
+    }
   }
 
   // An Effect Event: the effect below calls it, and only a change to model re-runs
@@ -1335,6 +1372,10 @@ export default function WorkshopBuildPage() {
            line above the label of plain buttons such as New Sequence, Add Version and the
            Step buttons inside an If. Inside a builder button the icon sits inline again. */
         .wb-root button > svg { display: inline-block; vertical-align: -1px; }
+        /* A switched-off block. It is drawn in full while its text is edited, because the spell
+           list opens inside it and would be see-through and under the next block. */
+        .wb-off { opacity: 0.6; }
+        .wb-off:has(textarea:focus) { opacity: 1; }
         @media (max-width: 700px) {
           .wb-root { padding: 16px 12px !important; }
           .wb-stack { grid-template-columns: 1fr !important; }
