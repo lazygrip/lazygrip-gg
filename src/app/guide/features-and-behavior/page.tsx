@@ -175,7 +175,7 @@ export default function FeaturesAndBehaviorPage() {
           If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again.
         </p>
         <p style={{ marginBottom: 12 }}>
-          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
+          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn&apos;t touched read as changed, so import that one again. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
         </p>
       </GuideSection>
 
