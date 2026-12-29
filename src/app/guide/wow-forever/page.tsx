@@ -52,7 +52,7 @@ export default function WowForeverPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The newest GRIP-EMS release (v2.5.2) was last checked December 28, 2026 and the game builds December 26, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.5.2 has been run in game by us.
+        The newest GRIP-EMS release (v2.5.2) and the game builds were last checked December 28, 2026, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.5.2 has been run in game by us.
       </div>
 
       <GuideSection title="What is confirmed">
@@ -69,7 +69,7 @@ export default function WowForeverPage() {
 
       <GuideSection title="How Forever is different">
         <p style={{ marginBottom: 12 }}>
-          Forever runs on the retail codebase (per Sataana) while carrying a Classic-style interface number, so don&apos;t assume anything that&apos;s true on retail or Classic Era is true here. It also has no realms, it uses Rulesets instead, and addon authors report that the game has returned an empty realm name since a November 20 hotfix. GRIP-EMS uses the realm name to keep each character&apos;s records apart, so if a character shows up twice or your per-character data looks wrong, tell Sataana in the GRIP-EMS Discord.
+          Forever runs on the retail codebase (per Sataana) while carrying a Classic-style interface number, so don&apos;t assume anything that&apos;s true on retail or Classic Era is true here. It also has no realms, it uses Rulesets instead, and <a href="https://warcraft.wiki.gg/wiki/Patch_1.60.1/API_changes" target="_blank" rel="noopener noreferrer" style={link}>Blizzard&apos;s add-on notes from November 19</a> say addons now get an empty realm name there. GRIP-EMS uses the realm name to keep each character&apos;s records apart, so if a character shows up twice or your per-character data looks wrong, tell Sataana in the GRIP-EMS Discord.
         </p>
         <p>
           Blizzard has been changing Forever&apos;s classes every few days since launch. Sequences here are written with spell names, so a renamed or reworked ability can leave a step doing nothing without any error telling you why, and an older sequence is worth checking against your spellbook before you blame the addon.

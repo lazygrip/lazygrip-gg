@@ -58,7 +58,7 @@ export default function SettingsPage() {
           This decides what happens when you press during a channel. Without it that press casts nothing and still uses up a step. With Hold cursor on, the sequence stays on the same step until the channel is done. Hold + release at max also ends an empowered spell like Fire Breath or Upheaval as soon as it hits full rank, so try it first for those.
         </p>
         <GuideCallout>
-          Known issue, still listed in v2.4.31: on some clients Release at max ends the spell at the first rank, with nothing on screen to tell you. If your empowered casts end early, set that version back to Hold cursor.
+          Known issue, still listed in v2.5.1: on some clients Release at max ends the spell at the first rank, with nothing on screen to tell you. If your empowered casts end early, set that version back to Hold cursor.
         </GuideCallout>
         <p style={{ marginBottom: 12 }}>
           With this set you don&apos;t need to write <code style={code}>[channeling]</code> or <code style={code}>[nochanneling]</code> guards into your steps, which saves characters. <code style={code}>[combat]</code> still matters.
@@ -146,6 +146,9 @@ export default function SettingsPage() {
         <p style={{ marginBottom: 4, fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>/gems health</p>
         <p style={{ marginBottom: 12 }}>
           <GuideCommand>/gems health</GuideCommand> (v2.4.29 and later) lists what&apos;s stopping your sequences from running and what to do about each, things like dead keys, steps the game refuses in combat and settings that matter. It only checks out of combat.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          From v2.5.0 it also opens Refused Casts (<GuideCommand>/gems refused</GuideCommand>), which shows what the game turned down in your last 10 fights and why. That list clears when you log out or reload.
         </p>
         <p style={{ marginBottom: 12 }}>
           Since v2.4.31 it&apos;s also worth knowing that the game hides most auras from addons in combat, so a HasBuff or HasDebuff check can read no while the buff is up. If a conditional buff step never fires in a fight, check that first. The Variables tab warns you about it.

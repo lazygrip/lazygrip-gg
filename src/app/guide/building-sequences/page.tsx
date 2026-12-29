@@ -245,6 +245,9 @@ export default function BuildingSequencesPage() {
         <p style={{ marginTop: 12 }}>
           An If has a True and a False branch and turns them into macro conditions for you, so read the Compiled output pane before you save.
         </p>
+        <p style={{ marginTop: 12 }}>
+          v2.5.0 added a few things that help here. Test true and Test false on an If show you either branch in the preview without changing what your key plays, Ctrl+B in a step&apos;s text box opens a line builder with fields for the command, target and conditions, and Second window puts another sequence or version beside the one you&apos;re editing.
+        </p>
       </GuideSection>
 
       <GuideSection title="Charged and empower spells">
