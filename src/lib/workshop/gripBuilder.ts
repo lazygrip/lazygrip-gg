@@ -13,7 +13,7 @@ import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
-import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
+import { legacyMark, pauseLength, pausePresses, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -231,7 +231,7 @@ function createActionNormalizer(
       }
       const interval = Number(action.interval);
       if (Number.isFinite(interval) && interval > 0) {
-        node.interval = Math.min(50, Math.max(1, Math.floor(interval)));
+        Object.assign(node, { interval: Math.min(50, Math.max(1, Math.floor(interval))), ...legacyMark(action) });
       }
       return attachNodeMetadata(node, action);
     }
@@ -249,6 +249,7 @@ function createActionNormalizer(
         type: "loop",
         stepFunction: normalizeStepFunction(action.stepFunction),
         repeat: clampLoopRepeat(action.repeat),
+        ...legacyMark(action),
         children
       }, action);
     }

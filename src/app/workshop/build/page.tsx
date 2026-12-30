@@ -44,7 +44,7 @@ interface BuilderAction {
   clicks?: number
   ms?: number
   gcd?: number
-  // The mark of a pause that came from another addon's string. A pause made here has none.
+  // The mark of a pause, a step with Every or a loop that came from a GSE string. One made here has none.
   legacyOrder?: boolean
   sequence?: string
   variable?: string
@@ -159,6 +159,11 @@ const STEP_FUNCTION_HELP: Record<StepFunction, string> = {
   Priority: 'plays step 1, then 1 2, then 1 2 3 and so on, so the top steps come up most.',
   ReversePriority: 'like Priority turned upside down, so the bottom steps come up most.',
   Random: 'picks any step on each key press.',
+}
+// A marked loop with one of these plays in another order than one made here.
+const MARKED_LOOP_HELP: Partial<Record<StepFunction, string>> = {
+  ReversePriority: 'Repeats the steps inside it as many times as you set. ReversePriority: plays step 1, then 2 1, then 3 2 1 and so on, so the top steps come up most. This loop comes from a GSE string and keeps the order it had there.',
+  Random: 'Random: plays the steps inside it once, in one mixed order that stays the same, whatever number of times you set. This loop comes from a GSE string and keeps the order it had there.',
 }
 const StepLengthContext = createContext<Map<string, StepLength>>(new Map())
 // True inside a loop or If that is switched off. Nothing in there plays, whatever its own switch says.
@@ -707,6 +712,9 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
     onUpdate({ ...action, children: [...(action.children || []), child] })
   }
   const { off, dim } = useBlockOff(action)
+  const stepFunction = action.stepFunction || 'Sequential'
+  const help = (action.legacyOrder && MARKED_LOOP_HELP[stepFunction])
+    || `Repeats the steps inside it as many times as you set. ${stepFunction}: ${STEP_FUNCTION_HELP[stepFunction]}`
   return (
     <div className={dim} style={S.blockContainer('loop')}>
       <div className="wb-bh" style={S.blockHeader('loop')}>
@@ -721,7 +729,7 @@ function LoopBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone, 
         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)' }}>times</span>
         <BlockControls action={action} onUpdate={onUpdate} onMoveUp={onMoveUp} onMoveDown={onMoveDown} onClone={onClone} onDelete={onDelete} dragHandleProps={dragHandleProps} />
       </div>
-      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>Repeats the steps inside it as many times as you set. {action.stepFunction || 'Sequential'}: {STEP_FUNCTION_HELP[action.stepFunction || 'Sequential']}</div>
+      <div style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', padding: '6px 10px 0' }}>{help}</div>
       <div style={{ padding: '8px 10px' }}>
         <InsideOffContext.Provider value={off}>
           <BlockList actions={action.children || []} onUpdate={updateChild} onDelete={deleteChild} onMove={moveChild} onClone={cloneChild} depth={depth + 1} classId={classId} keyPressLen={keyPressLen} droppableId={droppableId} />

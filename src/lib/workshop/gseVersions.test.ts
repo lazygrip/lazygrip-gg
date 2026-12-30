@@ -27,13 +27,17 @@ describe("the step function of a version", () => {
     ["Sequential", "beside a Priority loop", [action("/say first"), loop("Priority")]],
     ["Sequential", "with two loops of which the first is a Priority loop", [loop("Priority"), loop("Sequential")]],
     ["Sequential", "beside a ReversePriority loop", [loop("ReversePriority"), action("/say last")]],
-    ["Random", "beside a Random loop", [action("/say first"), loop("Random")]]
+    ["Sequential", "beside a Random loop", [action("/say first"), loop("Random")]]
   ])("is %s %s when the version names none", (stepFunction, _name, Actions) => {
     expect(versionOf({ Actions }).stepFunction).toBe(stepFunction);
   });
 
   it("is the one that the version names (control)", () => {
     expect(versionOf({ StepFunction: "Priority", Actions: [action("/say one"), loop("Sequential")] }).stepFunction).toBe("Priority");
+  });
+
+  it("comes from the older field Step first, as in the addon", () => {
+    expect(versionOf({ Step: "Priority", StepFunction: "Random", Actions: [action("/say one")] }).stepFunction).toBe("Priority");
   });
 
   it("stays with the loop that holds it", () => {
@@ -127,6 +131,65 @@ describe("the field that holds the versions", () => {
   });
 });
 
+// The oldest strings have no MetaData table (MV1 and MV5 in the addon's Test/test_legacy_import_archive.lua).
+describe("metadata beside MacroVersions", () => {
+  const contexts = ["Normal", "Raid", "Arena", "PVP", "Mythic", "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party", "Scenario"];
+  const versions = { "1": { 1: "/say one" }, "2": { 1: "/say two" } };
+  const fields = {
+    Name: "Oldest", SpecID: 258, Author: "Someone@Realm", Help: "Press it.", Default: 2,
+    ...Object.fromEntries(contexts.map(context => [context, 1]))
+  };
+  const oldest = { ...fields, MacroVersions: versions };
+  const payloadOf = (payload: unknown) =>
+    decodeEMSPayload(convertDecodedGseToGripExport(decodeGSEExport(encodeGSEExport(payload))).export) as any;
+  const decode = (sequence: object) => (decodeGSEExport(encodeGSEExport(sequence)) as any).sequences[0];
+
+  const Two = { MetaData: { Default: 1, SpecID: 253 }, Versions: { "1": { Actions: [action("/say new")] } } };
+  it.each<[string, unknown]>([
+    ["alone", oldest],
+    ["as a pair of its name and the sequence", ["Oldest", oldest]],
+    ["as a pair without a name", [false, oldest]],
+    ["in a list", [oldest]],
+    ["in a collection", { type: "COLLECTION", payload: { Sequences: { Oldest: oldest, Two } } }],
+    ["in a collection as a pair", { type: "COLLECTION", payload: { Sequences: { Oldest: ["Oldest", oldest], Two } } }]
+  ])("is read %s", (_name, source) => {
+    const payload = payloadOf(source);
+    if (!payload.sequences) expect(payload.name).toBe("Oldest");
+    expect(payload.sequences?.Oldest ?? payload.sequence).toMatchObject({
+      classID: 5, specID: 258, author: "Someone@Realm", description: "Press it.", defaultVersion: 2,
+      contextOverrides: Object.fromEntries(contexts.map(context => [context, 1]))
+    });
+  });
+
+  it.each([["filled", { Author: "Inside" }, "Inside"], ["empty", {}, undefined]])("gives way to a MetaData table, %s", (_name, own, author) => {
+    for (const field of ["MetaData", "metaData"]) {
+      const { name, metaData, defaultVersion, spec } = decode({ ...oldest, [field]: own });
+      expect([name, metaData.Author, defaultVersion, spec]).toEqual(["Sequence", author, 1, ""]);
+    }
+  });
+
+  it("is not read beside Versions or Macros, also when MacroVersions is there too", () => {
+    for (const moved of [{ Versions: versions }, { Macros: versions }, { Versions: versions, MacroVersions: versions }]) {
+      const { name, metaData, defaultVersion } = decode({ ...fields, ...moved });
+      expect([name, metaData, defaultVersion]).toEqual(["Sequence", {}, 1]);
+    }
+  });
+
+  it("holds no table and no name with a small first letter", () => {
+    const { metaData } = decode({ ...oldest, Extra: { 1: "x" }, List: ["x"], originalAuthor: "First", _Odd: 1 });
+    expect(metaData).toEqual(fields);
+  });
+
+  it("gives no spec for a SpecID from 0 to 13, which was the number of a class", () => {
+    for (const SpecID of [0, 5, "5", 13]) {
+      for (const one of [{ ...oldest, SpecID }, { MetaData: { SpecID, ClassID: 5 }, Versions: versions }]) {
+        expect(decode(one)).toMatchObject({ spec: "", specId: null });
+        expect(payloadOf(one).sequence.specID ?? null).toBeNull();
+      }
+    }
+  });
+});
+
 describe("the description of a sequence", () => {
   it.each([["Help"], ["Notes"], ["HelpTxt"]])("comes from %s", field => {
     expect(sequenceOf({ "1": { Actions: [action("/say one")] } }, { [field]: "How to use it" }).description).toBe("How to use it");
@@ -192,7 +255,7 @@ describe("the string that the Convert page gives", () => {
       stepFunction: "Sequential",
       resetOnCombat: true,
       actions: [
-        { type: "action", macro: "/say each time", interval: 1 },
+        { type: "action", macro: "/say each time", interval: 1, legacyOrder: true },
         { type: "action", macro: "/say one" },
         { type: "action", macro: "/say off", disabled: true },
         { type: "if", variable: "= Known()", children: [[{ macro: "/say yes" }], [{ macro: "/say no" }]] },

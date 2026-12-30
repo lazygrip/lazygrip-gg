@@ -19,6 +19,7 @@ export interface LengthNode {
   gcd?: number;
   legacyOrder?: boolean;
   repeat?: number;
+  stepFunction?: string;
   variable?: string;
   children?: LengthNode[];
   then?: LengthNode[];
@@ -187,7 +188,9 @@ function compileNode(node: LengthNode): Compiled[] {
   }
   if (node.type === "loop") {
     const inner = compileList(node.children || []);
-    const rounds = Math.min(Math.max(1, Math.floor(Number(node.repeat) || 1)), 50);
+    // EMS plays a marked Random loop once, whatever its repeat.
+    const playsOnce = node.legacyOrder === true && node.stepFunction === "Random";
+    const rounds = playsOnce ? 1 : Math.min(Math.max(1, Math.floor(Number(node.repeat) || 1)), 50);
     const out: Compiled[] = [];
     for (let i = 0; i < rounds && out.length < MAX_PER_BRANCH; i++) out.push(...inner);
     return out;

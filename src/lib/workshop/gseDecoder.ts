@@ -206,7 +206,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
   if (Array.isArray(container)) {
     if (container.length >= 2 && typeof container[1] === "object" && container[1] !== null) {
       return [{
-        name: typeof container[0] === "string" ? container[0] : normalizeRecord(container[1]).MetaData?.Name || "Sequence",
+        name: typeof container[0] === "string" ? container[0] : nameInMetadata(container[1]) || "Sequence",
         value: container[1]
       }];
     }
@@ -214,7 +214,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
     return container
       .filter((item: unknown) => item && typeof item === "object")
       .map((item: LooseRecord, index: number) => ({
-        name: normalizeRecord(item).MetaData?.Name || normalizeRecord(item).metaData?.name || `Sequence ${index + 1}`,
+        name: nameInMetadata(item) || `Sequence ${index + 1}`,
         value: item
       }));
   }
@@ -233,7 +233,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
 
   if (record.MetaData || record.metaData || record.Versions || record.Macros || record.MacroVersions || record.Actions || record.actions) {
     return [{
-      name: record.MetaData?.Name || record.metaData?.name || "Sequence",
+      name: nameInMetadata(record) || "Sequence",
       value: record
     }];
   }
@@ -253,9 +253,32 @@ function collectionMember(value: unknown): unknown {
   return Array.isArray(member) && typeof member[1] === "object" ? member[1] : member;
 }
 
+/**
+ * The metadata of a sequence. The oldest strings have no table for it and hold its fields beside MacroVersions, so
+ * there it is made of those (movedMetadata in GRIP-EMS). A name with a small first letter is a field of EMS itself.
+ */
+function sequenceMetadata(sequence: unknown): LooseRecord {
+  const record = normalizeRecord(sequence);
+  const isTable = (value: unknown) => typeof value === "object" && value !== null;
+  const own = [record.MetaData, record.metaData].find(isTable);
+  if (own) {
+    return normalizeRecord(own);
+  }
+
+  const entries = findVersionEntries(record);
+  return entries && entries === record.MacroVersions
+    ? Object.fromEntries(Object.entries(record).filter(([key, value]) => /^[A-Z]/.test(key) && !isTable(value)))
+    : {};
+}
+
+function nameInMetadata(sequence: unknown): string {
+  const metaData = sequenceMetadata(sequence);
+  return metaData.Name || metaData.name || "";
+}
+
 function normalizeSequence(name: string, sequence: unknown): LooseRecord {
   const record = normalizeRecord(sequence);
-  const metaData = normalizeRecord(record.MetaData || record.metaData || {});
+  const metaData = sequenceMetadata(record);
   const profile = readClassInfo(metaData);
   const wowPatch = readForeverPatch(metaData);
   const versions = normalizeVersions(record, catalogFlavourForPatch(wowPatch));
@@ -295,11 +318,15 @@ function readForeverPatch(metaData: LooseRecord): string {
   return major === 1 && minor >= 60 ? `${major}.${minor}.${Math.floor(toc) % 100}` : "";
 }
 
+// The order of LI.RepairSequence in GRIP-EMS, which passes over one that is empty.
+function findVersionEntries(record: LooseRecord): LooseRecord | undefined {
+  return [record.Versions, record.Macros, record.MacroVersions, record.versions, record.macros]
+    .find(entries => entries && typeof entries === "object" && Object.keys(entries).length > 0);
+}
+
 function normalizeVersions(sequence: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const record = normalizeRecord(sequence);
-  // The order of LI.RepairSequence in GRIP-EMS, which passes over one that is empty.
-  const versionEntries = [record.Versions, record.Macros, record.MacroVersions, record.versions, record.macros]
-    .find(entries => entries && typeof entries === "object" && Object.keys(entries).length > 0);
+  const versionEntries = findVersionEntries(record);
 
   let versions: LooseRecord[] = [];
   if (versionEntries) {
@@ -325,7 +352,7 @@ function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavo
   return {
     index,
     name: record.Label || record.label || record.Name || record.name || `Version ${index}`,
-    stepFunction: record.StepFunction || record.stepFunction || "",
+    stepFunction: record.Step || record.StepFunction || record.stepFunction || "",
     resetOnCombat: Boolean(record.InbuiltVariables?.Combat),
     keyPress: joinKeyLines(record.KeyPress || record.keyPress),
     keyRelease: joinKeyLines(record.KeyRelease || record.keyRelease),
@@ -417,7 +444,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      interval: readNumber(record.Interval || record.interval || record.Repeat || record.repeat),
+      interval: repeatInterval(record),
       text,
       children: []
     };
@@ -442,7 +469,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      sequence: record.Sequence || record.sequence || "",
+      sequence: embeddedName(record),
       text: "",
       children: []
     };
@@ -555,6 +582,17 @@ function extractBlockText(block: LooseRecord): string {
   return inlineValues.join("\n");
 }
 
+/** After how many steps a Repeat block comes back: the first of the two fields that is a number, 0 too, else null. */
+function repeatInterval(block: LooseRecord): number | null {
+  return readNumber(block.Interval, block.interval, block.Repeat, block.repeat);
+}
+
+/** The name an Embed block gives its sequence, in the order of LI.EmbeddedName in GRIP-EMS. */
+function embeddedName(block: LooseRecord): string {
+  const name = [block.Sequence, block.sequence, block.Spell].find(value => typeof value === "string" && value.trim());
+  return String(name || block.SequenceID || "").trim();
+}
+
 function buildBlockLabel(kind: string, block: LooseRecord): string {
   if (kind === "Loop") {
     const parts = ["Loop"];
@@ -570,7 +608,7 @@ function buildBlockLabel(kind: string, block: LooseRecord): string {
   }
 
   if (kind === "Repeat") {
-    const interval = block.Interval || block.interval;
+    const interval = repeatInterval(block);
     return interval ? `Repeat · every ${interval}` : "Repeat";
   }
 
@@ -590,7 +628,7 @@ function buildBlockLabel(kind: string, block: LooseRecord): string {
   }
 
   if (kind === "Embed") {
-    const sequence = block.Sequence || block.sequence;
+    const sequence = embeddedName(block);
     return sequence ? `Embed · ${sequence}` : "Embed";
   }
 
@@ -735,12 +773,14 @@ function readClassInfo(record: unknown): LooseRecord {
     source.ClassId,
     source.classId
   );
-  const specId = readNumber(
+  const givenSpec = readNumber(
     source.SpecID,
     source.specID,
     source.SpecId,
     source.specId
   );
+  // A client without specializations wrote the number of the class here, 1 to 13, and 0 stood for none.
+  const specId = givenSpec !== null && givenSpec > 13 ? givenSpec : null;
   const specInfo = specId ? SPEC_BY_ID[specId] : null;
   const resolvedClassId = classId || specInfo?.classId || CLASS_BY_FOREVER_SPEC[Number(specId)] || null;
 
@@ -748,13 +788,13 @@ function readClassInfo(record: unknown): LooseRecord {
     class: source.Class || source.class || (resolvedClassId != null ? CLASS_BY_ID[resolvedClassId] : "") || "",
     classId: resolvedClassId,
     spec: source.Spec || source.spec || (specInfo ? specInfo.name : ""),
-    specId: specId || null
+    specId
   };
 }
 
 function readDefaultVersion(sequence: unknown, versions: LooseRecord[]): number {
   const record = normalizeRecord(sequence);
-  const metaData = normalizeRecord(record.MetaData || record.metaData || {});
+  const metaData = sequenceMetadata(record);
   const value = readNumber(
     record.DefaultVersion,
     record.defaultVersion,
@@ -766,7 +806,8 @@ function readDefaultVersion(sequence: unknown, versions: LooseRecord[]): number 
 
 function readNumber(...values: unknown[]): number | null {
   for (const value of values) {
-    if (value === undefined || value === null || value === "") {
+    // Number() would read true as 1 and blank text as 0.
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim())) {
       continue;
     }
     const parsed = Number(value);

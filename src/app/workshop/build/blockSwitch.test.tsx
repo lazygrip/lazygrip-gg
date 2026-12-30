@@ -293,6 +293,30 @@ describe('what follows the switch at once', () => {
   })
 })
 
+describe('the sentence under the header of a loop', () => {
+  const kept = 'This loop comes from a GSE string and keeps the order it had there.'
+  const marked = { legacyOrder: true, repeat: 3 }
+  it.each<[string, Raw, string, string]>([
+    ['ReversePriority', marked, 'plays step 1, then 2 1, then 3 2 1 and so on, so the top steps come up most.', 'the bottom steps come up most'],
+    ['Random', marked, 'plays the steps inside it once, in one mixed order that stays the same, whatever number of times you set.', 'picks any step'],
+  ])('says how a marked %s loop plays, and the export keeps the mark', async (stepFunction, more, says, not) => {
+    await show(loop([step('/say a'), step('/say b')], { stepFunction, ...more }))
+    expect(words()).toContain(`${says} ${kept}`)
+    expect(words()).not.toContain(not)
+    expect(wire()[0]).toMatchObject({ stepFunction, legacyOrder: true, repeat: 3 })
+  })
+
+  it.each([
+    ['ReversePriority', 'like Priority turned upside down, so the bottom steps come up most.'],
+    ['Random', 'picks any step on each key press.'],
+  ])('is the usual one for a %s loop without the mark', async (stepFunction, says) => {
+    await show(loop([step('/say a'), step('/say b')], { stepFunction }))
+    expect(words()).toContain(`Repeats the steps inside it as many times as you set. ${stepFunction}: ${says}`)
+    expect(words()).not.toContain('GSE string')
+    expect(wire()[0]).not.toHaveProperty('legacyOrder')
+  })
+})
+
 describe('a sequence in which every block is off', () => {
   it('says that GRIP-EMS imports it and that the key does nothing', async () => {
     await show(step('/say a'), loop([step('/say b')]))
