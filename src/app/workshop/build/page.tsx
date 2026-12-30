@@ -11,7 +11,7 @@ import { CONTENT_TYPES, GAME_VERSIONS, getClassById } from '@/lib/wow-data'
 import { LATEST_PATCH } from '@/lib/patches'
 import { RESET_MODIFIER_LABELS, RESET_MODIFIER_GROUPS, createEmptyResetModifiers } from '@/lib/workshop/gripResetModifiers'
 import { adjustContextOverridesAfterVersionDelete } from '@/lib/workshop/gripContextOverrides'
-import { adjustLevelVersionsAfterVersionDelete, type LevelVersion } from '@/lib/workshop/gripLevelVersions'
+import { adjustLevelVersionsAfterVersionDelete, summarizeLevelVersions, type LevelVersion } from '@/lib/workshop/gripLevelVersions'
 import { adjustSpecVersionsAfterVersionDelete, defaultVersionAfterVersionDelete, summarizeSpecVersions } from '@/lib/workshop/gripVersionNumbers'
 import { pauseLength, pausePresses, type PauseLength } from '@/lib/workshop/gripPause'
 import { patchForSequence } from '@/lib/workshop/patchForSequence'
@@ -50,7 +50,6 @@ interface BuilderAction {
   variable?: string
   then?: BuilderAction[]
   else?: BuilderAction[]
-  useSpellIds?: boolean
 }
 
 interface GripResetModifiers {
@@ -597,30 +596,6 @@ function ActionBlock({ action, onUpdate, onDelete, onMoveUp, onMoveDown, onClone
   const overMessage = off ? null : overLimitMessage(stepLen + conditionLen, keyPressLen)
   const overLimit = overMessage !== null
   const nearLimit = !off && total > 200
-  const [converting, setConverting] = useState(false)
-  const wowPatch = useContext(PatchContext)
-
-  async function toggleSpellIds(toIds: boolean) {
-    if (!action.macro?.trim()) { onUpdate({ ...action, useSpellIds: toIds }); return }
-    setConverting(true)
-    try {
-      const res = await fetch('/api/workshop/convert-spell-texts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: [action.macro], spellIds: [action.spellIds], wowPatch }),
-      })
-      const data = await res.json()
-      if (res.ok && data.texts?.[0] !== undefined) {
-        onUpdate({ ...action, macro: data.texts[0], spellIds: data.spellIds?.[0] ?? undefined, useSpellIds: toIds })
-      } else {
-        onUpdate({ ...action, useSpellIds: toIds })
-      }
-    } catch {
-      onUpdate({ ...action, useSpellIds: toIds })
-    } finally {
-      setConverting(false)
-    }
-  }
 
   return (
     <div data-wb-block className={dim} style={S.blockContainer('action')}>
@@ -836,19 +811,19 @@ function collectMacroActions(actions: BuilderAction[]): BuilderAction[] {
   return macros
 }
 
-type ConvertedMacros = { texts: string[]; spellIds?: (Record<string, number[]> | null)[] }
+type ConvertedMacros = Map<string, { sent?: string; macro: string; spellIds?: Record<string, number[]> }>
 
-function applyConvertedMacros(actions: BuilderAction[], data: ConvertedMacros, idx: { v: number }): BuilderAction[] {
+// Goes by the id of a block, because blocks can move while the answer is on its way. A text that
+// is no longer the one that was sent was changed in the wait, and stays.
+function applyConvertedMacros(actions: BuilderAction[], converted: ConvertedMacros): BuilderAction[] {
   return actions.map(a => {
-    if (a.type === 'action' && (a.macro || '').trim()) {
-      const at = idx.v++
-      return { ...a, macro: data.texts[at], spellIds: data.spellIds?.[at] ?? undefined }
-    }
-    if (a.type === 'loop' && a.children) return { ...a, children: applyConvertedMacros(a.children, data, idx) }
+    const answer = converted.get(a.id)
+    if (answer && answer.sent === a.macro) return { ...a, macro: answer.macro, spellIds: answer.spellIds }
+    if (a.type === 'loop' && a.children) return { ...a, children: applyConvertedMacros(a.children, converted) }
     if (a.type === 'if') {
       const updated = { ...a }
-      if (a.then) updated.then = applyConvertedMacros(a.then, data, idx)
-      if (a.else) updated.else = applyConvertedMacros(a.else, data, idx)
+      if (a.then) updated.then = applyConvertedMacros(a.then, converted)
+      if (a.else) updated.else = applyConvertedMacros(a.else, converted)
       return updated
     }
     return a
@@ -1040,7 +1015,11 @@ function applyReorderToActions(actions: BuilderAction[], sourceId: string, sourc
   return actions
 }
 
-function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion; onUpdate: (v: BuilderVersion) => void; classId: number }) {
+type VersionChange = (now: BuilderVersion) => BuilderVersion
+
+// startLateUpdate is for an answer that comes later: call it before the wait, and what it returns
+// after the wait, with a function that changes the version as it is by then.
+function VersionPanel({ version, onUpdate, startLateUpdate, classId }: { version: BuilderVersion; onUpdate: (v: BuilderVersion) => void; startLateUpdate: () => (change: VersionChange) => void; classId: number }) {
   const wowPatch = useContext(PatchContext)
   const keyPressLen = keyLinesLength(version.keyPress || '', version.keyRelease || '')
   const [moreOpen, setMoreOpen] = useState(false)
@@ -1123,16 +1102,14 @@ function VersionPanel({ version, onUpdate, classId }: { version: BuilderVersion;
             <AddBlockBar onAdd={addAction} useSpellIds={Boolean(version.useSpellIds)} onToggleSpellIds={async (toIds) => {
               const nodes = collectMacroActions(version.actions)
               if (!nodes.length) { onUpdate({ ...version, useSpellIds: toIds }); return }
+              const changeLater = startLateUpdate()
+              const converted: ConvertedMacros = new Map()
               try {
                 const res = await fetch('/api/workshop/convert-spell-texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: nodes.map(n => n.macro), spellIds: nodes.map(n => n.spellIds), wowPatch }) })
                 const data = await res.json()
-                if (res.ok && data.texts) {
-                  const updatedActions = applyConvertedMacros(version.actions, data, { v: 0 })
-                  onUpdate({ ...version, actions: updatedActions, useSpellIds: toIds })
-                } else {
-                  onUpdate({ ...version, useSpellIds: toIds })
-                }
-              } catch { onUpdate({ ...version, useSpellIds: toIds }) }
+                if (res.ok && data.texts) nodes.forEach((n, i) => converted.set(n.id, { sent: n.macro, macro: data.texts[i], spellIds: data.spellIds?.[i] ?? undefined }))
+              } catch { /* The box follows all the same, and the texts stay. */ }
+              changeLater(v => ({ ...v, actions: applyConvertedMacros(v.actions, converted), useSpellIds: toIds }))
             }} />
             <button className="wb-resetall" onClick={() => { if (okToDelete(version.actions.length > 0, 'every block in this version')) onUpdate({ ...version, actions: [] }) }} style={{ ...S.btn(), fontSize: 'var(--text-xs)', display: 'flex', alignItems: 'center', gap: 4 }} title="Reset all blocks">
               <RotateCcw size={11} /> Reset all
@@ -1183,6 +1160,9 @@ export default function WorkshopBuildPage() {
   const buildTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const lastPayload = useRef('')
   const modelRef = useRef<BuilderModel>(model)
+  // Counts the imports and resets. Each numbers its ids from 1 again, so an answer that was asked
+  // for before one would find the same ids in other work.
+  const modelLoads = useRef(0)
 
   useEffect(() => { modelRef.current = model }, [model])
 
@@ -1200,6 +1180,7 @@ export default function WorkshopBuildPage() {
             const data = await res.json()
             if (res.ok && data.model) {
               _nodeId = 1; _seqId = 1; _verId = 1; _varId = 1; _macroId = 1
+              modelLoads.current++
               setModel(data.model)
               setActiveSeqId(data.model.sequences[0].id)
               setActiveVerId(data.model.sequences[0].versions[0].id)
@@ -1286,7 +1267,15 @@ export default function WorkshopBuildPage() {
   const activeVer = activeSeq?.versions.find(v => v.id === activeVerId) || activeSeq?.versions[0]
 
   function updateSeq(updated: BuilderSequence) { setModel(m => ({ ...m, sequences: m.sequences.map(s => s.id === updated.id ? updated : s) })) }
-  function updateVer(updated: BuilderVersion) { updateSeq({ ...activeSeq, versions: activeSeq.versions.map(v => v.id === updated.id ? updated : v) }) }
+  // Works on the model as it is at that moment, so nothing that changed since the last render is lost.
+  function changeVer(seqId: string, verId: string, change: VersionChange) {
+    setModel(m => ({ ...m, sequences: m.sequences.map(s => s.id !== seqId ? s : { ...s, versions: s.versions.map(v => v.id === verId ? change(v) : v) }) }))
+  }
+  function updateVer(updated: BuilderVersion) { changeVer(activeSeq.id, updated.id, () => updated) }
+  function startLateUpdate() {
+    const seqId = activeSeq.id, verId = activeVer.id, asked = modelLoads.current
+    return (change: VersionChange) => { if (asked === modelLoads.current) changeVer(seqId, verId, change) }
+  }
 
   function addSequence() { const seq = defaultSequence(); setModel(m => ({ ...m, sequences: [...m.sequences, seq] })); setActiveSeqId(seq.id); setActiveVerId(seq.versions[0].id) }
   function cloneSequence(id: string) {
@@ -1339,6 +1328,7 @@ export default function WorkshopBuildPage() {
       if (!res.ok) { setImportError(data.error || 'Unable to import.'); return }
       const imported = data.model as BuilderModel
       _nodeId = 1; _seqId = 1; _verId = 1; _varId = 1; _macroId = 1
+      modelLoads.current++
       setModel(imported)
       setActiveSeqId(imported.sequences[0].id)
       setActiveVerId(imported.sequences[0].versions[0].id)
@@ -1356,6 +1346,7 @@ export default function WorkshopBuildPage() {
 
   const debugWarnings = getDebugWarnings(model)
   const specVersions = summarizeSpecVersions(activeSeq.specVersions, activeSeq.versions.map(v => v.name))
+  const levelVersions = summarizeLevelVersions(activeSeq.levelVersions, activeSeq.versions.map(v => v.name))
 
   // One choice drives both the spell catalog (through the patch) and the game
   // version carried to /post. See GAME_VERSIONS in wow-data.
@@ -1459,6 +1450,7 @@ export default function WorkshopBuildPage() {
     if (!window.confirm('Reset everything and start from scratch?')) return
     _nodeId = 1; _seqId = 1; _verId = 1; _varId = 1; _macroId = 1
     const m = defaultModel()
+    modelLoads.current++
     setModel(m)
     setActiveSeqId(m.sequences[0].id)
     setActiveVerId(m.sequences[0].versions[0].id)
@@ -1661,6 +1653,7 @@ export default function WorkshopBuildPage() {
           <button onClick={addVersion} style={{ ...S.btn(true), fontSize: 'var(--text-xs)' }}><Plus size={11} style={{ marginRight: 3 }} /> Add Version</button>
         </div>
         {specVersions && <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 12px' }}>Version per spec, kept from your import: {specVersions}</p>}
+        {levelVersions && <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 12px' }}>Version per level, kept from your import: {levelVersions}</p>}
 
         {/* Version tabs — click to switch, separate name field */}
         <div style={{ display: 'flex', gap: 4, marginBottom: 0, flexWrap: 'wrap' }}>
@@ -1679,7 +1672,7 @@ export default function WorkshopBuildPage() {
         {activeVer && (
           <div style={{ border: '0.5px solid var(--accent)', borderRadius: '0 var(--radius-md) var(--radius-md) var(--radius-md)', padding: '14px' }}>
             <PatchContext.Provider value={patchForSequence(activeSeq, model.exportMeta.wowPatch)}>
-              <VersionPanel version={activeVer} onUpdate={updateVer} classId={activeSeq.classId} />
+              <VersionPanel version={activeVer} onUpdate={updateVer} startLateUpdate={startLateUpdate} classId={activeSeq.classId} />
             </PatchContext.Provider>
           </div>
         )}
