@@ -11,9 +11,15 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request stops the run of the push before it. On main a run that has started always finishes.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       # Build-only placeholders. These are NOT real credentials. next build
       # constructs the Supabase client and evaluates the author-lock secret
@@ -58,6 +64,7 @@ jobs:
   # and issue #78.
   schema-from-scratch:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:15

@@ -22,11 +22,14 @@ permissions:
 jobs:
   update-version:
     runs-on: ubuntu-latest
+    timeout-minutes: 15 # leaves room for the waits between tries when Wago is down
 
     steps:
+      # This action gets the bot's private key, and create-pull-request below gets its token.
+      # So both stand on a commit, which nobody can move the way a version tag can be moved.
       - name: Create the lazygrip-update-bot token
         id: app-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           client-id: ${{ vars.LG_BOT_CLIENT_ID }}
           private-key: ${{ secrets.LG_BOT_PRIVATE_KEY }}
@@ -202,7 +205,7 @@ jobs:
 
       - name: Create pull request
         if: steps.check.outputs.needed == 'true'
-        uses: peter-evans/create-pull-request@v6
+        uses: peter-evans/create-pull-request@c5a7806660adbe173f04e3e038b0ccdcd758773c # v6.1.0
         id: cpr
         with:
           token: ${{ steps.app-token.outputs.token }}
