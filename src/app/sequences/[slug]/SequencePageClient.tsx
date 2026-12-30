@@ -1443,9 +1443,6 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                   onCopied={() => { setCopied(true); setTimeout(() => setCopied(false), 2000); void recordGripCopy() }}
                 />
               </div>
-              <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 8 }}>
-                In-game: type <span style={{ whiteSpace: 'nowrap' }}><code style={{ fontFamily: 'var(--font-mono)' }}>/gems import</code><CopyButton text="/gems import" label="Copy /gems import" size={11} style={{ width: 18, height: 18, marginLeft: 3, verticalAlign: 'middle', background: 'transparent', border: 'none' }} /></span> and paste this string
-              </p>
               <h3 style={{ fontSize: 'var(--text-sm)', fontWeight: 500, marginTop: 16, marginBottom: 8 }}>Import in three steps</h3>
               <ol style={{ fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
                 <li>Install GRIP-EMS. The <Link href="/guide/installation">installation guide</Link> has the download links.</li>
