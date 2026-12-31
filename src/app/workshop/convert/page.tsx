@@ -70,7 +70,7 @@ export default function WorkshopConvertPage() {
 
   function openInBuilder() {
     if (!report) return
-    try { sessionStorage.setItem('workshop_build_import', report.export) } catch { /* storage unavailable */ }
+    try { sessionStorage.setItem('workshop_build_import', report.export); sessionStorage.removeItem('workshop_build_import_game') } catch { /* storage unavailable */ }
     router.push('/workshop/build')
   }
 
@@ -209,7 +209,7 @@ export default function WorkshopConvertPage() {
                   >
                     {GAME_VERSIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
                   </select>
-                  <Link href={`/post?gv=${shareGameVersion}`} style={secondaryBtn}>Share it on LazyGrip <ArrowRight size={14} /></Link>
+                  <Link href={`/post?new=1&gv=${shareGameVersion}`} style={secondaryBtn}>Share it on LazyGrip <ArrowRight size={14} /></Link>
                 </div>
                 <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', lineHeight: 1.5, marginTop: 10 }}>
                   In game, type <span style={{ whiteSpace: 'nowrap' }}><code style={{ fontFamily: 'var(--font-mono)' }}>/gems import</code><CopyButton text="/gems import" label="Copy /gems import" size={11} style={{ width: 18, height: 18, marginLeft: 3, verticalAlign: 'middle', background: 'transparent', border: 'none' }} /></span> and paste the export. New to GRIP-EMS? <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none' }}>Coming from GSE</Link> covers what behaves differently.

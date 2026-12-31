@@ -401,6 +401,10 @@ function isForeverPatch(patch?: string): boolean {
 // model's (patchForSequence).
 const PatchContext = createContext('')
 
+// On for the step blocks while Use Spell IDs is ticked, so a suggestion puts in
+// the number of the exact spell picked instead of its name.
+const SpellIdsContext = createContext(false)
+
 // The word is already one of the offers and no other offer continues it.
 function finished(typed: string, offers: string[]): boolean {
   if (!typed) return false
@@ -409,6 +413,9 @@ function finished(typed: string, offers: string[]): boolean {
 }
 
 function useMacroAutocomplete(classId: number) {
+  const useIds = useContext(SpellIdsContext)
+  const useIdsRef = useRef(useIds)
+  useEffect(() => { useIdsRef.current = useIds }, [useIds])
   const patch = useContext(PatchContext)
   const patchRef = useRef(patch)
   useEffect(() => { patchRef.current = patch }, [patch])
@@ -451,7 +458,7 @@ function useMacroAutocomplete(classId: number) {
         const data = await res.json()
         if (asked !== latest.current) return
         if (finished(q.query.toLowerCase(), (data.results || []).map((s: { name: string }) => s.name))) { setSuggestions([]); return }
-        setSuggestions((data.results || []).map((spell: { id: number; name: string }) => ({ kind: 'spell' as const, label: spell.name, detail: `ID: ${spell.id}`, insert: spell.name, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
+        setSuggestions((data.results || []).map((spell: { id: number; name: string }) => ({ kind: 'spell' as const, label: spell.name, detail: `ID: ${spell.id}`, insert: useIdsRef.current ? String(spell.id) : spell.name, replaceStart: q.replaceStart, replaceEnd: q.replaceEnd })))
         setActiveIndex(0)
       } catch { setSuggestions([]) }
       return
@@ -1105,7 +1112,7 @@ function VersionPanel({ version, onUpdate, startLateUpdate, classId }: { version
               const changeLater = startLateUpdate()
               const converted: ConvertedMacros = new Map()
               try {
-                const res = await fetch('/api/workshop/convert-spell-texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: nodes.map(n => n.macro), spellIds: nodes.map(n => n.spellIds), wowPatch }) })
+                const res = await fetch('/api/workshop/convert-spell-texts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ direction: toIds ? 'toids' : 'tonames', texts: nodes.map(n => n.macro), spellIds: nodes.map(n => n.spellIds), wowPatch, classId }) })
                 const data = await res.json()
                 if (res.ok && data.texts) nodes.forEach((n, i) => converted.set(n.id, { sent: n.macro, macro: data.texts[i], spellIds: data.spellIds?.[i] ?? undefined }))
               } catch { /* The box follows all the same, and the texts stay. */ }
@@ -1123,11 +1130,16 @@ function VersionPanel({ version, onUpdate, startLateUpdate, classId }: { version
               <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-primary)', margin: 0, padding: '10px 14px' }}>As you build, notes show up under a step, and you click one to read what it means and how to fix it. <span style={{ color: '#c0392b' }}>Error</span> wants fixing, <span style={{ color: '#c8960c' }}>Warning</span> is worth checking, and Note is just a heads up. None of them lock anything. The Name and Label boxes are optional and never change what gets cast: Name is what GRIP-EMS calls the block in its editor, and Label is a short tag it shows beside the step. Tick Every on a step to have it dropped in again every so many steps, which suits buffs and cooldowns. <GuideLink to="features-and-behavior#interleave-weave">What Every does, in the guide</GuideLink></p>
             </details>
           )}
+          {version.useSpellIds && (
+            <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', margin: '0 0 10px', lineHeight: 1.5 }}>Some spell names have more than one ID (different specs or ranks), so they stay as names and the game picks the right one. To pin a particular one, pick it from the suggestion list and its ID goes in.</p>
+          )}
+          <SpellIdsContext.Provider value={Boolean(version.useSpellIds)}>
           <StepLengthContext.Provider value={compiledStepLengths(version.actions)}>
           <StepNotesContext.Provider value={stepNotes}>
             <BlockList actions={version.actions} onUpdate={updateAction} onDelete={deleteAction} onMove={moveAction} onClone={cloneAction} classId={classId} keyPressLen={keyPressLen} droppableId="root" />
           </StepNotesContext.Provider>
           </StepLengthContext.Provider>
+          </SpellIdsContext.Provider>
         </div>
       </div>
     </DragDropContext>
@@ -1174,9 +1186,11 @@ export default function WorkshopBuildPage() {
       const pending = sessionStorage.getItem('workshop_build_import')
       if (pending) {
         sessionStorage.removeItem('workshop_build_import')
+        const forever = sessionStorage.getItem('workshop_build_import_game') === 'forever'
+        sessionStorage.removeItem('workshop_build_import_game')
         setTimeout(async () => {
           try {
-            const res = await fetch('/api/workshop/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pending }) })
+            const res = await fetch('/api/workshop/import', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: pending, wowPatch: forever ? FOREVER_PATCH : undefined }) })
             const data = await res.json()
             if (res.ok && data.model) {
               _nodeId = 1; _seqId = 1; _verId = 1; _varId = 1; _macroId = 1
@@ -1438,7 +1452,7 @@ export default function WorkshopBuildPage() {
       {GAME_VERSIONS.map(g => <option key={g.value} value={g.value}>{g.label}</option>)}
     </select>
   {user ? (
-    <Link href={`/post?gv=${gameVersion}`} target="_blank" style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
+    <Link href={`/post?new=1&gv=${gameVersion}`} target="_blank" style={{ ...S.btn(), display: 'flex', alignItems: 'center', gap: 5, whiteSpace: 'nowrap' as const, textDecoration: 'none' }}>
       Share on LazyGrip
     </Link>
   ) : (

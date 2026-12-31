@@ -8,7 +8,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Too many requests. Please slow down and try again shortly.' }, { status: 429 })
   }
 
-  let body: { code?: string }
+  let body: { code?: string; wowPatch?: unknown }
   try { body = await req.json() } catch { return NextResponse.json({ error: 'Invalid JSON body.' }, { status: 400 }) }
 
   const { code } = body
@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
 
   let data: any
   try {
-    data = importToBuilderModel(code.trim())
+    data = importToBuilderModel(code.trim(), typeof body.wowPatch === 'string' ? body.wowPatch : undefined)
     if (data.model) {
       attachAuthorLockToken(data.model)
     }

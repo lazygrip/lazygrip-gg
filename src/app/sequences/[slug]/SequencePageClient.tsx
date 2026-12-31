@@ -1405,6 +1405,9 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                   const str = selectedVersion?.grip_string
                   if (!str) return
                   sessionStorage.setItem('workshop_build_import', str)
+                  // The string does not always say it is a Forever one, so the builder is told.
+                  if (sequence.game_version === 'forever') sessionStorage.setItem('workshop_build_import_game', 'forever')
+                  else sessionStorage.removeItem('workshop_build_import_game')
                   // A full page load, which is what the builder was written for: it picks up the
                   // stashed import when the page loads. A client-side push would be a behaviour
                   // change, not a lint fix.

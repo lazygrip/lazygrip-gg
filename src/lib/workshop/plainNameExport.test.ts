@@ -148,10 +148,9 @@ describe("a plain name survives an import and export untouched", () => {
   });
 });
 
-describe("the converter's to-ids direction still answers with numbers", () => {
-  it("a shared name takes the id the name index holds", () => {
-    expect(formatMacroToBareSpellIds(`/cast ${PROWL}`, RETAIL)).toBe(`/cast ${getSpellIdByName(PROWL, RETAIL)}`);
-    expect(formatMacroToBareSpellIds(`/cast ${FLASH_OF_LIGHT}`, FOREVER))
-      .toBe(`/cast ${getSpellIdByName(FLASH_OF_LIGHT, FOREVER)}`);
+describe("the converter's to-ids direction", () => {
+  it("a shared name with no class picked stays a name", () => {
+    expect(formatMacroToBareSpellIds(`/cast ${PROWL}`, RETAIL)).toBe(`/cast ${PROWL}`);
+    expect(formatMacroToBareSpellIds(`/cast ${FLASH_OF_LIGHT}`, FOREVER)).toBe(`/cast ${FLASH_OF_LIGHT}`);
   });
 });

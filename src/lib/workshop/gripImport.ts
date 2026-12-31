@@ -807,7 +807,31 @@ function applyForgeAttribution(imported: LooseRecord, forge: LooseRecord): void 
   imported.forge = forge;
 }
 
-function importToBuilderModel(input: unknown): ImportResult {
+// A WoW Forever string does not always say so: many carry no client version and
+// some carry a retail one. When the caller knows the sequence is Forever (the
+// page it was opened from says so), that patch stands in, so spell ids are read
+// with the Forever catalog and the builder shows Forever. Only a Forever patch
+// overrides, and only a string that does not already read as Forever.
+function applyKnownPatch(decoded: LooseRecord, knownPatch?: string): void {
+  if (catalogFlavourForPatch(knownPatch) !== "forever") {
+    return;
+  }
+
+  const meta = (decoded.meta || (decoded.meta = {})) as LooseRecord;
+  const envelope = (meta.envelope || (meta.envelope = {})) as LooseRecord;
+  const exportMeta = (meta.exportMeta || (meta.exportMeta = {})) as LooseRecord;
+  if (catalogFlavourForPatch(exportMeta.wowPatch || envelope.wowPatch) === "forever") {
+    return;
+  }
+
+  envelope.wowPatch = knownPatch;
+  exportMeta.wowPatch = knownPatch;
+  for (const sequence of decoded.sequences || []) {
+    delete sequence.wowPatch;
+  }
+}
+
+function importToBuilderModel(input: unknown, knownPatch?: string): ImportResult {
   const code = String(input || "").trim();
   resetIdCounters();
 
@@ -827,7 +851,9 @@ function importToBuilderModel(input: unknown): ImportResult {
 
   if (format === "EMS1" || format === "GRIP1") {
     const rawPayload = decodeEMSPayload(code);
-    const result = importFromDecoded(decodeEMSExport(code), rawPayload);
+    const decoded = decodeEMSExport(code);
+    applyKnownPatch(decoded, knownPatch);
+    const result = importFromDecoded(decoded, rawPayload);
     enforceSpellNamesDefault(result.model, envelopeCatalogFlavour(result.envelope));
     return result;
   }

@@ -151,9 +151,11 @@ interface ReferenceOptions {
   collect?: CollectSpellId;
   // Export leg: the id carried for a name, if one is.
   carried?: (name: string) => number | null;
+  // To-ids leg: the class picked in the builder, as the game's class id.
+  classId?: number;
 }
 
-type ExportOptions = Pick<ReferenceOptions, "bareIds" | "flavour" | "carried">;
+type ExportOptions = Pick<ReferenceOptions, "bareIds" | "flavour" | "carried" | "classId">;
 
 // For each lowercased spell name in one macro text, the ids its cast lines held,
 // in the order the export leg meets them. The builder keeps this beside a text
@@ -289,10 +291,11 @@ function tagMacrotextToSpellIds(text: unknown, options: ExportOptions = {}): str
 function formatMacroToBareSpellIds(
   macroText: unknown,
   flavour: CatalogFlavour = "retail",
-  spellIds?: unknown
+  spellIds?: unknown,
+  classId?: number
 ): string {
   const carried = carriedIdLookup(spellIds, flavour);
-  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true, flavour, carried });
+  return tagMacrotextToSpellIds(String(macroText || ""), { bareIds: true, flavour, carried, classId });
 }
 
 function resolveSpellIdsInLine(
@@ -480,15 +483,18 @@ function formatSpellReference(
 
   if (tagForExport) {
     // An id carried for the name from an import stays. A name someone typed that
-    // more than one id shares stays a plain name on the GRIP export, because a
-    // {spell:N} tag pins that exact spell and a plain name lets EMS pick for the
-    // character (by class first, then by the ranks it knows). The bare-id leg is
-    // the converter's "to ids" direction, which asks for numbers, so it pins.
-    const carriedId = carried?.(value);
-    if (!carriedId && !bareIds && nameHasSeveralIds(value, flavour)) {
-      return value;
+    // more than one id shares stays a plain name, because an id pins that exact
+    // spell and a plain name lets EMS pick for the character (by class first,
+    // then by the ranks it knows). The builder's "to ids" direction may still
+    // answer with a number when the picked class lists only one id for the name.
+    let spellId = carried?.(value) || null;
+    if (!spellId) {
+      if (!nameHasSeveralIds(value, flavour)) {
+        spellId = getSpellIdByName(value, flavour);
+      } else if (bareIds) {
+        spellId = onlyClassSpellId(value, flavour, options.classId);
+      }
     }
-    const spellId = carriedId || getSpellIdByName(value, flavour);
     if (spellId) {
       return bareIds ? String(spellId) : `{spell:${spellId}}`;
     }
@@ -764,6 +770,21 @@ function loadNameIndex(flavour: CatalogFlavour): Map<string, number> {
 
   state.nameIndex = nameIndex;
   return nameIndex;
+}
+
+// The one id the class list holds for a name. Null when no class is picked, when
+// the class does not list the name, or when it lists several (spec versions,
+// ranks), because nothing here can tell which of those the character has.
+function onlyClassSpellId(spellName: string, flavour: CatalogFlavour, classId: unknown): number | null {
+  const classKey = classIdToCatalogKey(classId);
+  if (!classKey) {
+    return null;
+  }
+
+  const name = spellName.trim().toLowerCase();
+  const matches = (loadSpellCatalog(flavour).byClass.get(classKey) || [])
+    .filter(spell => spell.name.toLowerCase() === name);
+  return matches.length === 1 ? matches[0].id : null;
 }
 
 // The lowercased names that more than one id of one catalog shares. Built once

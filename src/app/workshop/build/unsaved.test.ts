@@ -25,7 +25,7 @@ describe('unsaved work', () => {
   })
   it('asks only when a click would replace the builder', () => {
     expect(leavesBuilder(click, link('/guide'), here)).toBe(true)
-    expect(leavesBuilder(click, link('/post?gv=retail'), here)).toBe(true)
+    expect(leavesBuilder(click, link('/post?new=1&gv=retail'), here)).toBe(true)
     expect(leavesBuilder(click, link('/guide', '_blank'), here)).toBe(false)
     expect(leavesBuilder(click, link(`${here}#top`), here)).toBe(false)
     expect(leavesBuilder(click, link('mailto:admin@lazygrip.net'), here)).toBe(false)
