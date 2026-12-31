@@ -57,9 +57,11 @@ const row = {
     { index: 2, kind: 'Step', depth: 0, label: 'Step', text: '/say off', disabled: true },
   ],
 }
+// What the database gives back. A test can put another row, or more drafts, in its place.
+let stored: Array<Record<string, unknown>> = [row]
 const { supabase, rpc } = vi.hoisted(() => {
   const rpc = vi.fn(async (..._call: [string, Record<string, any>]) => ({ data: null, error: null }))
-  const query: any = { select: () => query, eq: () => query, order: async () => ({ data: [row], error: null }), single: async () => ({ data: row, error: null }) }
+  const query: any = { select: () => query, eq: () => query, order: async () => ({ data: stored, error: null }), single: async () => ({ data: stored[0], error: null }) }
   return { rpc, supabase: { rpc, from: () => query, auth: { getUser: async () => ({ data: { user: { id: 'u' } } }) } } }
 })
 vi.mock('@/lib/supabase/client', () => ({ createClient: () => supabase }))
@@ -145,5 +147,76 @@ describe('a draft that is opened again', () => {
       actions: null,
       count: 1,
     })
+  })
+})
+
+const heroSelect = () => find(form(), element => element.props.label === 'Hero talent').props.children
+const heroOptions = () => heroSelect().props.children.flat().filter(Boolean).map((option: any) => [option.props.value, option.props.children])
+const empty = ['', 'Select hero talent...']
+const own = (name: string) => [name, name]
+
+describe.each([
+  ['the edit of a published sequence, autosave', 'edit=s&mode=edit', 1, 'update_sequence_metadata', autosave],
+  ['the edit of a published sequence, Save changes', 'edit=s&mode=edit', 1, 'update_sequence_metadata', saveChanges],
+  ['the only draft', '', 1, 'update_draft_sequence', autosave],
+  ['a draft from its link', 'draftId=s', 1, 'update_draft_sequence', autosave],
+  ['a draft from the list of drafts', '', 2, 'update_draft_sequence', autosave],
+])('the saved hero talent in the form: %s', (_name, query, rows, call, save) => {
+  async function load(changes: Record<string, unknown>) {
+    const saved = { ...row, class_id: 3, spec_name: 'Survival', ...changes }
+    stored = rows === 1 ? [saved] : [saved, { ...saved, id: 't' }]
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+    if (rows > 1) await find(form(), element => element.type === 'button' && element.props.children === 'Resume').props.onClick()
+  }
+  // The save of a draft sends the game version in a call of its own after this one.
+  async function saved() {
+    form()
+    await save()
+    const [name, sent] = rpc.mock.calls.findLast(sending => 'p_hero_talent' in sending[1])!
+    return { name, title: sent.p_title, talent: sent.p_hero_talent }
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    address.query = query
+    hooks.reset()
+    rpc.mockClear()
+  })
+  afterEach(() => { vi.useRealTimers(); address.query = 'edit=s&mode=edit'; stored = [row] })
+
+  it('shows and saves one that the spec does not have', async () => {
+    await load({ hero_talent: 'Dark Ranger' })
+    expect(heroSelect().props.value).toBe('Dark Ranger')
+    expect(heroOptions()).toEqual([empty, own('Dark Ranger'), own('Pack Leader'), own('Sentinel')])
+    titleBox().props.onChange({ target: { value: 'Bear two' } })
+    expect(await saved()).toEqual({ name: call, title: 'Bear two', talent: 'Dark Ranger' })
+  })
+
+  it('drops it from the list when the author picks another one', async () => {
+    await load({ hero_talent: 'Dark Ranger' })
+    expect(heroOptions()).toContainEqual(own('Dark Ranger'))
+    heroSelect().props.onChange({ target: { value: 'Sentinel' } })
+    expect(heroSelect().props.value).toBe('Sentinel')
+    expect(heroOptions()).toEqual([empty, own('Pack Leader'), own('Sentinel')])
+    expect(await saved()).toEqual({ name: call, title: 'Bear', talent: 'Sentinel' })
+  })
+
+  it('has one of the spec only once', async () => {
+    await load({ hero_talent: 'Pack Leader' })
+    expect(heroSelect().props.value).toBe('Pack Leader')
+    expect(heroOptions()).toEqual([empty, own('Pack Leader'), own('Sentinel')])
+  })
+
+  it('shows a text of the update form whole', async () => {
+    await load({ hero_talent: 'Sentinel for raid' })
+    expect(heroSelect().props.value).toBe('Sentinel for raid')
+    expect(heroOptions()).toEqual([empty, own('Sentinel for raid'), own('Pack Leader'), own('Sentinel')])
+  })
+
+  it('shows it in the disabled select when there is no spec', async () => {
+    await load({ spec_name: null, hero_talent: 'Dark Ranger' })
+    expect(heroSelect().props.disabled).toBe(true)
+    expect(heroSelect().props.value).toBe('Dark Ranger')
+    expect(heroOptions()).toEqual([['', 'Select a spec first...'], own('Dark Ranger')])
   })
 })
