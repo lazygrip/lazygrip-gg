@@ -31,6 +31,24 @@ import { decodeExport } from '@/lib/workshop'
 // it from the sequence row's author_id, which is exactly why the builder takes
 // a finished authorName string and does not work it out for itself.
 
+// Discord counts webhook posts against the sender's IP address, and Cloudflare Workers
+// share addresses, so a 429 can arrive that this site did nothing to earn. A 429 was not
+// posted, so trying once more cannot make a duplicate. The wait is capped because this
+// runs inside after(), which the host does not keep alive for long.
+async function postToDiscord(url: string, payload: unknown): Promise<Response> {
+  const init = {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  }
+  const first = await fetch(url, init)
+  if (first.status !== 429) return first
+  const seconds = Math.min(Number(first.headers.get('retry-after')) || 2, 10)
+  console.error('[notify-discord] Discord answered 429, retrying in seconds:', seconds)
+  await new Promise((resolve) => setTimeout(resolve, seconds * 1000))
+  return fetch(url, init)
+}
+
 export async function POST(req: NextRequest) {
   const webhookUrl = process.env.DISCORD_WEBHOOK_URL
   if (!webhookUrl) {
@@ -461,11 +479,7 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    let res = await fetch(postUrl, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    })
+    let res = await postToDiscord(postUrl, body)
 
     let retriedAsNewThread = false
     if (!res.ok && existingThreadId) {
@@ -497,11 +511,7 @@ export async function POST(req: NextRequest) {
       if (appliedTags.length > 0) {
         retryBody.applied_tags = appliedTags
       }
-      res = await fetch(`${webhookUrl}?wait=true`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(retryBody),
-      })
+      res = await postToDiscord(`${webhookUrl}?wait=true`, retryBody)
       retriedAsNewThread = true
     }
 

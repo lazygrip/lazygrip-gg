@@ -11,6 +11,8 @@
 // ---------------------------------------------------------------------------
 
 const SECURITY_HEADERS = [
+  // Vercel added this on its own for lazygrip.net. Cloudflare does not, so it is set here.
+  { key: 'Strict-Transport-Security', value: 'max-age=63072000' },
   { key: 'Reporting-Endpoints', value: 'csp="/api/csp-report"' },
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'X-Frame-Options', value: 'DENY' },
@@ -51,6 +53,11 @@ const nextConfig = {
       {
         source: '/:path*',
         has: [{ type: 'host', value: '(?<deployHost>.*\\.vercel\\.app)' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(?<workerHost>.*\\.workers\\.dev)' }],
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
       // Audit M1. LIVE-VERIFIED 2026-09-17: /browse on lazygrip.net carried

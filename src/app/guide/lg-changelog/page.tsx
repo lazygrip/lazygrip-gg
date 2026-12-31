@@ -43,9 +43,13 @@ async function getCommits(): Promise<Commit[]> {
       try {
         const res = await fetch(
           `https://api.github.com/repos/lazygrip/lazygrip-gg/commits?per_page=100&page=${i + 1}`,
-          { headers: { Accept: 'application/vnd.github+json' }, next: { revalidate: 3600 } },
+          // GitHub rejects a request with no User-Agent, and Cloudflare Workers do not add one.
+          { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'lazygrip.net' }, next: { revalidate: 3600 } },
         )
-        if (!res.ok) return []
+        if (!res.ok) {
+          console.error('[lg-changelog] GitHub refused:', res.status, 'remaining', res.headers.get('x-ratelimit-remaining'))
+          return []
+        }
         const data = (await res.json()) as any[]
         return data.map(c => ({
           sha: c.sha as string,
