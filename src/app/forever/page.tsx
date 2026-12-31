@@ -111,7 +111,7 @@ const STEPS: Array<{ title: string; text: ReactNode; icon: ReactNode }> = [
     icon: <Download size={18} />,
     text: (
       <>
-        Install v2.4.25 or later from{' '}
+        Install the newest release from{' '}
         <a href="https://www.curseforge.com/wow/addons/grip-enhanced-macro-sequencer" target="_blank" rel="noopener noreferrer" style={link}>CurseForge</a>
         , Wago or WoWInterface, the same way you would on retail. v2.4.20 broke at every Forever login, so an old copy is worth replacing.
       </>
@@ -305,7 +305,7 @@ export default async function ForeverPage() {
 
         {/* Timeline */}
         <section style={{ marginBottom: 56, maxWidth: 820 }}>
-          <SectionHeading id="timeline" title="From the beta to the raids">
+          <SectionHeading id="timeline" title="From the beta to now">
             The game&apos;s dates and the addon&apos;s releases on one line, so you can see which fixes landed before or after the thing you&apos;re troubleshooting.
           </SectionHeading>
           <p className="forever-legend">

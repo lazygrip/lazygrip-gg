@@ -25,11 +25,11 @@ export const FOREVER_OBSERVATIONS: ForeverObservation[] = [
     source: 'Blizzard US forums and Blue Tracker, read November 7',
   },
   {
-    id: 'v2425-current',
-    date: '2026-12-08',
+    id: 'v280-current',
+    date: '2026-12-31',
     status: 'reported',
-    text: 'v2.4.25, released December 4, is the current release. CurseForge, Wago and WoWInterface all carried it on December 4, and CurseForge still showed it as the newest file on December 8. We found nothing in its notes aimed at Forever. By December 8 both our Retail and Forever installs reported it and every file matched, and we have not run it on the live Forever client.',
-    source: 'GRIP-EMS v2.4.25 changelog, the store listings and the installed files, read December 4 and December 8',
+    text: 'v2.8.0, released December 31, is the current release, and CurseForge, Wago and WoWInterface all carried it that day. v2.7.0 added ready sequences for 25 Forever specs, tried in a simulator only. Our Retail and Forever installs both report v2.8.0 and every file matches, and we have not run it on the live Forever client.',
+    source: 'GRIP-EMS changelog, the store listings and the installed files, read December 31',
   },
   {
     id: 'realm-name-blank',
@@ -153,6 +153,7 @@ export const FOREVER_TIMELINE: ForeverTimelineEntry[] = [
   { date: '2026-11-05', title: 'v2.4.23', detail: 'Fixes two v2.4.22 problems seen on Forever.', kind: 'addon' },
   { date: '2026-11-28', title: 'v2.4.24', detail: 'Adds the 12.1.7 interface number and new spell warnings. Its notes list no Forever fix.', kind: 'addon' },
   { date: FOREVER_RAIDS_DATE, title: 'Raids open', detail: 'Barrow Deeps, Hyjal Summit and Onyxia\'s Lair, per Blizzard\'s launch posts. Blizzard can move it.', kind: 'game' },
+  { date: '2026-12-30', title: 'v2.7.0', detail: 'Ready sequences arrive for 25 Forever specs, tried in a simulator only.', kind: 'addon' },
 ]
 
 // Whole days from today to an ISO date, negative once it has passed. "Today" is the calendar day in

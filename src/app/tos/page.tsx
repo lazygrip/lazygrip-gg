@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default function TermsPage() {
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 24px' }}>
-      <PageHeader title="Terms of Service" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: October 21, 2026</span>} />
+      <PageHeader title="Terms of Service" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: December 31, 2026</span>} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
 
@@ -78,7 +78,7 @@ export default function TermsPage() {
             Email: <a href="mailto:admin@lazygrip.net" style={{ color: 'var(--accent)', textDecoration: 'none' }}>admin@lazygrip.net</a>
           </p>
 
-          <p style={{ marginBottom: 12 }}>This designation covers both LazyGrip.net and the GRIP-EMS Community forum. We&apos;re in the process of registering this agent with the U.S. Copyright Office.</p>
+          <p style={{ marginBottom: 12 }}>This designation covers LazyGrip.net. We&apos;re in the process of registering this agent with the U.S. Copyright Office.</p>
 
           <p style={{ marginBottom: 6 }}>A formal notice needs to include:</p>
           <ul style={{ marginBottom: 12, paddingLeft: 20 }}>

@@ -35,17 +35,17 @@ const GROUPS: { heading: string; items: FaqItem[] }[] = [
     items: [
       {
         q: 'What is GRIP-EMS?',
-        a: 'It is a World of Warcraft addon that moves through a sequence of your spells one step each time you press a key. You build the sequence, bind it to a key and do the pressing yourself. It is available on CurseForge and WoWInterface and it is free.',
+        a: 'It is a World of Warcraft addon that moves through a sequence of your spells one step each time you press a key. You build the sequence, bind it to a key and do the pressing yourself. It is available on CurseForge, Wago and WoWInterface and it is free.',
       },
       {
         q: 'Is it allowed by Blizzard?',
         a: (
           <>
-            Nobody at Blizzard has ruled on GRIP-EMS or any sequencer like it by name. The closest thing to guidance is a 2019 Customer Support reply saying one action per keypress is the rule, and GRIP-EMS is built to fire exactly one spell per keypress, the same as a castsequence macro. That is a reading of the available evidence, not a Blizzard approval, and the full source-by-source breakdown, with dates and links, is on the guide.{' '}
+            Nobody at Blizzard has ruled on GRIP-EMS or any sequencer like it by name. The closest thing to guidance is a December 2019 Customer Support reply saying one action per keypress is the rule, and the same rep said they wouldn&apos;t ever touch anything that did more than the game&apos;s own systems allow, so it isn&apos;t a green light. With GRIP-EMS you do the pressing and each press moves the sequence one step, though a step can hold several lines like any macro and the game decides what goes out. That is a reading of the available evidence, not a Blizzard approval, and the full source-by-source breakdown, with dates and links, is on the guide.{' '}
             <a href="/guide/blizzard-and-addons" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>What Blizzard has said about addons like GRIP-EMS</a>
           </>
         ),
-        aPlain: 'Nobody at Blizzard has ruled on GRIP-EMS or any sequencer like it by name. The closest thing to guidance is a 2019 Customer Support reply saying one action per keypress is the rule, and GRIP-EMS fires exactly one spell per keypress, the same as a castsequence macro. That is a reading of the evidence, not a Blizzard approval. See https://lazygrip.net/guide/blizzard-and-addons for the full breakdown with dates and links.',
+        aPlain: 'Nobody at Blizzard has ruled on GRIP-EMS or any sequencer like it by name. The closest thing to guidance is a December 2019 Customer Support reply saying one action per keypress is the rule, and the same rep said they wouldn\'t ever touch anything that did more than the game\'s own systems allow, so it isn\'t a green light. With GRIP-EMS you do the pressing and each press moves the sequence one step, though a step can hold several lines like any macro and the game decides what goes out. That is a reading of the available evidence, not a Blizzard approval. See https://lazygrip.net/guide/blizzard-and-addons for the full breakdown with dates and links.',
       },
       {
         q: 'Where do I learn how to build sequences?',

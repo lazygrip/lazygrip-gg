@@ -85,6 +85,12 @@ export default function InstallationPage() {
         </p>
       </GuideSection>
 
+      <GuideSection title="Ready sequences" layout="stack">
+        <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
+          If you&apos;d rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a <strong>Ready sequences</strong> button and so does the import window, <strong>Add</strong> puts one in your list (Undo Last Import takes it back out), <strong>Talents</strong> gives you the talent string it was made for and you bind the key yourself. They&apos;ve only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again.
+        </p>
+      </GuideSection>
+
       <GuideSection title="Binding a key" layout="stack">
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
           To bind a key to a sequence, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it&apos;s <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --add</GuideCommand> to add a key and <GuideCommand>/gems unbind &lt;sequence&gt; &lt;key&gt;</GuideCommand> to remove one.

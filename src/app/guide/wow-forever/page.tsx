@@ -52,7 +52,7 @@ export default function WowForeverPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The newest GRIP-EMS release (v2.8.0) was last checked December 31, 2026 and the game builds December 28, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and all we know of v2.7.0 in the game is what Sataana tried in the last build before it: on a level 39 Mage it loaded with no Lua errors and added its three ready Mage sequences. None of them has been played in a fight, and none of that comes from v2.8.0 itself.
+        GRIP-EMS v2.8.0 and the game builds were last checked December 31, 2026, but the only readings of the addon inside the game are Sataana&apos;s (November 4 at launch, and a level 39 Mage on the last build before v2.7.0 that loaded with no Lua errors and added its three ready Mage sequences) and we couldn&apos;t find them backed up anywhere public. Nobody has told us they&apos;ve played a sequence through a fight, none of it comes from v2.8.0 itself, and a lot of what&apos;s further down is older than the date in this box.
       </div>
 
       <GuideSection title="What is confirmed">

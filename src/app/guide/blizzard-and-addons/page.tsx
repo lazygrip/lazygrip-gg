@@ -58,7 +58,7 @@ export default function BlizzardAndAddonsPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The GRIP-EMS version and the game builds were last checked December 28, 2026, but most of what&apos;s here about what Blizzard restricts is older than that (some of it goes back to October 27, 2026), so go by the date on each item. Blizzard can change any of this without notice.
+        The GRIP-EMS version and the game builds were last checked December 31, 2026, but most of what&apos;s here about what Blizzard restricts is older than that (some of it goes back to October 27, 2026), so go by the date on each item. Blizzard can change any of this without notice.
       </div>
 
       <GuideSection title="The short version">
@@ -75,7 +75,7 @@ export default function BlizzardAndAddonsPage() {
           In 2008 <Ext href="https://www.bluetracker.gg/wow/topic/us-en/6762551711-seeking-blue-clarification-key-repeating/">Blizzard posters wrote</Ext> that one hardware function equals one action, that you can&apos;t use hardware or software to auto-spam a rotation or chain one behind a single key with delays, and that a keyboard repeating an ability while you hold a key isn&apos;t permitted either. It&apos;s old and it was about macro keyboards, not addons, but it&apos;s the plainest thing Blizzard has written and it&apos;s what the community goes by.
         </p>
         <p>
-          GRIP-EMS advances one step each time you press the key. A step can hold several lines, like any macro, and the game still decides what goes out. Our searches of the addon&apos;s code, the last one against v2.5.1, found nothing that clicks a sequence on a timer. There&apos;s an experimental hold-to-repeat mode in the code, and it was still switched off and hidden in that version. Sataana&apos;s position is that GRIP-EMS isn&apos;t a bot because you do the pressing, which is his position and not Blizzard&apos;s. A macro keyboard, mouse software or key repeat tool that presses for you falls under the 2008 language no matter which addon you run.
+          GRIP-EMS advances one step each time you press the key. A step can hold several lines, like any macro, and the game still decides what goes out. Our searches of the addon&apos;s code, the last one against v2.8.0, found nothing that clicks a sequence on a timer. There&apos;s an experimental hold-to-repeat mode in the code, and it was still switched off and hidden in that version. Sataana&apos;s position is that GRIP-EMS isn&apos;t a bot because you do the pressing, which is his position and not Blizzard&apos;s. A macro keyboard, mouse software or key repeat tool that presses for you falls under the 2008 language no matter which addon you run.
         </p>
       </GuideSection>
 
@@ -105,7 +105,7 @@ export default function BlizzardAndAddonsPage() {
           With Midnight, Blizzard <Ext href="https://news.blizzard.com/en-us/article/24246290/combat-philosophy-and-addon-disarmament-in-midnight">cut back what addons can know in combat</Ext>. A lot of combat information can be shown on screen but not read by an addon. For sequences that means a step can use the macro conditionals the game checks itself, and <Link href="/guide/how-it-works" style={link}>Variables</Link> can only answer true or false, never numbers like stacks or time remaining.
         </p>
         <p>
-          The article says nothing about macros or sequencers. Blizzard also added its own One-Button Rotation on retail, which tells you nothing about whether a third-party addon may do the same. We found no new macro or combat restriction for sequences in the notes for 12.1.5 or 12.1.7, and GRIP-EMS v2.4.24 loaded and ran on live 12.1.7 when we tried it on December 4. The <Ext href="https://warcraft.wiki.gg/wiki/Patch_12.2.0/API_changes">12.2.0 test notes</Ext> tighten a few things around spell alerts and cooldown frames, with no new macro restriction as of December 28.
+          The article says nothing about macros or sequencers. Blizzard also added its own One-Button Rotation on retail, which tells you nothing about whether a third-party addon may do the same. We found no new macro or combat restriction for sequences in the notes for 12.1.5 or 12.1.7, and GRIP-EMS v2.4.24 loaded and ran on live 12.1.7 when we tried it on December 4. The <Ext href="https://warcraft.wiki.gg/wiki/Patch_12.2.0/API_changes">12.2.0 test notes</Ext> tighten a few things around spell alerts and cooldown frames, with no new macro restriction as of December 31.
         </p>
       </GuideSection>
 
