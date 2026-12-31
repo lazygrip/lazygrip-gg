@@ -64,6 +64,12 @@ export async function middleware(request: NextRequest) {
 
   let supabaseResponse = nextWithCsp()
 
+  // No Supabase auth cookie means nobody is signed in, so there is no session
+  // to refresh and nothing to gate. Skip building the client and save the CPU.
+  if (!request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'))) {
+    return supabaseResponse
+  }
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -122,6 +128,8 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    '/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)',
+    // Static files and server-to-server endpoints need no nonce and carry no
+    // session, so they never reach this function.
+    '/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|sitemap.xml|api/relay|api/csp-report|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|txt)$).*)',
   ],
 }
