@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { convertDecodedGseToGripExport } from "./absoluteUnitOfANonIssue";
+import { compiledStepLengths } from "./compiledLength";
 import { decodeEMSPayload, encodeEMSExport } from "./emsEncoder";
 import { buildGripFromModel } from "./gripBuilder";
 import { importToBuilderModel } from "./gripImport";
@@ -168,6 +169,91 @@ describe("the mark of a block that keeps the order of its source", () => {
     const made = [{ ...step("/say a"), interval: 2 }, { type: "loop", stepFunction: "Random", repeat: 2, children: [step("/say b")] }];
     const model = { sequences: [{ name: "P", versions: [{ actions: made }] }] };
     expect(actionsIn(buildGripFromModel(model as any).export)).toEqual(made);
+  });
+});
+
+// loopRepeats and loopBlocks in the addon's LegacyImport.lua.
+describe("a loop", () => {
+  const blocks = { 1: action("/say one"), 2: action("/say two") };
+  const sourceOf = (fields: object) => encodeGSEExport({ Sequences: { Block: {
+    MetaData: { SpecID: 253 }, Versions: { "1": { Actions: [{ Type: "Loop", StepFunction: "Sequential", ...fields }, action("/say after")] } }
+  } } });
+
+  it.each<[string, object, number]>([
+    ["Count alone", { Count: 3 }, 3],
+    ["Count as text", { Count: "3" }, 3],
+    ["Repeat beside Count", { Repeat: 2, Count: 3 }, 2],
+    ["Count, where Repeat is no number", { Repeat: "often", Count: 3 }, 3],
+    ["1, where neither is there", {}, 1],
+    ["1, where Repeat is 0, which is a number and wins over Count", { Repeat: 0, Count: 3 }, 1],
+    ["Repeat alone (control)", { Repeat: 4 }, 4]
+  ])("repeats by %s, in the block and in its label", (_name, fields, repeat) => {
+    const code = sourceOf({ ...fields, ...blocks });
+    const [block] = (decodeGSEExport(code) as any).sequences[0].versions[0].blocks;
+    expect([block.repeat, block.label]).toEqual([repeat, `Loop \u00b7 Sequential \u00b7 \u00d7${repeat}`]);
+    expect(actionsIn(convertDecodedGseToGripExport(decodeGSEExport(code)).export)[0].repeat).toBe(repeat);
+  });
+
+  it("can hold its blocks in Actions", () => {
+    const version = versionOf([{ Type: "Loop", StepFunction: "Sequential", Count: 2, Actions: [action("/say one"), action("/say two")] }]);
+    expect(version.actions).toEqual([{ type: "loop", stepFunction: "Sequential", repeat: 2, children: [step("/say one"), step("/say two")] }]);
+  });
+});
+
+describe("a Random loop in the flat step list", () => {
+  const random = (fields: object) => ({ type: "loop", stepFunction: "Random", repeat: 3, children: [step("/say one"), step("/say two")], ...fields });
+  const stepsOf = (...actions: object[]) =>
+    (decodeEMSPayload(buildGripFromModel({ sequences: [{ name: "P", versions: [{ actions }] }] } as any).export) as any).sequence.versions[0].steps;
+  const once = ["/say one", "/say two"];
+
+  it("is one pass with the mark, and all of its repeats without it", () => {
+    expect(stepsOf(random({ legacyOrder: true }))).toEqual(once);
+    expect(stepsOf(random({ legacyOrder: true, stepFunction: "random" }))).toEqual(once);
+    expect(stepsOf(random({}))).toEqual([...once, ...once, ...once]);
+    expect(stepsOf(random({ legacyOrder: true, stepFunction: "ReversePriority" }))).toEqual([...once, ...once, ...once]);
+  });
+
+  it("is one pass when it comes from a GSE string", () => {
+    const { next } = throughTheBuilder(convert([loop("Random", action("/say one"), action("/say two"))]));
+    expect((decodeEMSPayload(next) as any).sequence.versions[0].steps).toEqual(once);
+  });
+
+  it("counts as one pass in the step budget", () => {
+    const nested = (fields: object) => random({ repeat: 50, ...fields, children: [random({ repeat: 50, ...fields, children: [random({ repeat: 50, ...fields })] })] });
+    expect(stepsOf(nested({ legacyOrder: true }))).toEqual(once);
+    expect(() => stepsOf(nested({}))).toThrow("too many steps");
+  });
+
+  it("is one pass in the measured lengths as well", () => {
+    const node = random({ id: "loop", legacyOrder: true, stepFunction: "random", children: [{ ...step("/cast One"), id: "one" }] });
+    const other = { ...step("/cast Two"), id: "two" };
+    const inIf = { id: "if", type: "if", variable: "combat", then: [node], else: [other] };
+    expect(compiledStepLengths([inIf] as any).get("one")?.joined).toBe(true);
+  });
+});
+
+// LI.PlainText in the addon's LegacyImport.lua.
+describe("the markup of an editor in a text", () => {
+  it.each([
+    ["colours", "/cast |cffffffffGripping Bolt|r", "/cast Gripping Bolt"],
+    ["a named colour", "/cast |cnWHITE_FONT_COLOR:Gripping Bolt|r", "/cast Gripping Bolt"],
+    ["doubled bars", "/cast ||cffffffffGripping Bolt||r", "/cast Gripping Bolt"],
+    ["a link", "/cast |cff71d5ff|Hspell:1|h[Gripping Bolt]|h|r", "/cast [Gripping Bolt]"],
+    ["icons", "/say |T136243:0|t|A:star:16:16|aone", "/say one"],
+    ["a bar for the slash of cast", "/say one\n |cast Gripping Bolt", "/say one\n /cast Gripping Bolt"],
+    ["none (control)", "/say one", "/say one"]
+  ])("is left out of a step and of Key Press: %s", (_name, macro, text) => {
+    const Versions = { "1": { Label: "|cffffffffName|r", KeyPress: macro, Actions: [action(macro), action("/say after")] } };
+    const converted = convertDecodedGseToGripExport(decodeGSEExport(encodeGSEExport({ Sequences: { Block: { MetaData: {}, Versions } } })));
+    const [version] = (decodeEMSPayload(converted.export) as any).sequence.versions;
+    expect(version.actions[0].macro).toBe(text);
+    expect(version.keyPress.split("\n").map((line: string) => line.trim())).toEqual(text.split("\n").map(line => line.trim()));
+    expect(version.name).toBe("|cffffffffName|r");
+  });
+
+  it("goes from the Lua of a condition only as far as colours", () => {
+    const version = versionOf([{ Type: "If", Variable: "= |cffffffffF|r(\"|Ta|t\")", 1: [action("/say yes")] }]);
+    expect(version.actions[0].variable).toBe("= F(\"|Ta|t\")");
   });
 });
 

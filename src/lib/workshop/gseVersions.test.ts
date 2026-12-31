@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { convertDecodedGseToGripExport } from "./absoluteUnitOfANonIssue";
 import { decodeEMSPayload } from "./emsEncoder";
 import { buildGripFromModel } from "./gripBuilder";
+import { importToBuilderModel } from "./gripImport";
 import { decodeGSEExport, encodeGSEExport } from "./gseDecoder";
 
 vi.stubEnv("LAZYGRIP_AUTHOR_LOCK_SECRET", "test-secret-for-gse-versions");
@@ -187,6 +188,176 @@ describe("metadata beside MacroVersions", () => {
         expect(payloadOf(one).sequence.specID ?? null).toBeNull();
       }
     }
+  });
+});
+
+/** A sequence of the oldest form after a conversion. */
+const oldestOf = (MacroVersions: unknown, fields: object = {}) => (decodeEMSPayload(convertDecodedGseToGripExport(
+  decodeGSEExport(encodeGSEExport({ Name: "Oldest", SpecID: 258, ...fields, MacroVersions }))
+).export) as any).sequence;
+/** What each version plays: the flat steps that the builder makes of the string. */
+const playedBy = (MacroVersions: unknown) => {
+  const { model } = importToBuilderModel(encodeGSEExport({ Name: "Oldest", SpecID: 258, MacroVersions })) as any;
+  return (decodeEMSPayload(buildGripFromModel(model).export) as any).sequence.versions.map((version: any) => version.steps);
+};
+const step = (macro: string) => ({ type: "action", macro });
+
+// Preparation:ListToBlocks in the addon's LegacyImport.lua, and MV1 to MV6 in its Test/test_legacy_import_archive.lua.
+describe("a version that holds its steps as lines", () => {
+  const first = {
+    Combat: true, StepFunction: "Sequential", LoopLimit: 2,
+    KeyPress: ["/say |cffffffffkey|r", "/startattack"], KeyRelease: ["/petattack"],
+    PreMacro: ["/say |cffffffffpre|r", "  ", "/say pre two"], PostMacro: ["/say post"],
+    1: "/say one", 2: "", 3: "/say |cfffffffftwo|r"
+  };
+  const second = {
+    StepFunction: "Priority", KeyPress: [], PreMacro: [], PostMacro: ["/say never"], KeyRelease: [],
+    1: "/say a", 2: "/say b", 3: "/say c"
+  };
+
+  it("becomes a loop of them with PreMacro in front and PostMacro behind it", () => {
+    const { versions } = oldestOf({ 1: first, 2: second });
+    expect(versions[0]).toMatchObject({
+      stepFunction: "Sequential", resetOnCombat: true, keyPress: "/say key\n/startattack", keyRelease: "/petattack"
+    });
+    expect(versions[0].actions).toEqual([
+      step("/say pre"), step("/say pre two"),
+      { type: "loop", stepFunction: "Sequential", repeat: 2, children: [step("/say one"), step("/say two")] },
+      step("/say post")
+    ]);
+    expect(versions[1]).toMatchObject({ stepFunction: "Sequential", resetOnCombat: false });
+    expect(versions[1].actions).toEqual([
+      { type: "loop", stepFunction: "Priority", repeat: 1, children: [step("/say a"), step("/say b"), step("/say c")] }
+    ]);
+    expect(playedBy({ 1: first })).toEqual([
+      ["/say pre", "/say pre two", "/say one", "/say two", "/say one", "/say two", "/say post"]
+    ]);
+  });
+
+  it.each<[string, object, string[]]>([
+    ["0", { LoopLimit: 0 }, ["/say p", "/say a", "/say b"]],
+    ["1", { LoopLimit: 1 }, ["/say p", "/say a", "/say b", "/say q"]],
+    ["the text 2", { LoopLimit: "2" }, ["/say p", "/say a", "/say b", "/say a", "/say b", "/say q"]],
+    ["no number", { LoopLimit: "none" }, ["/say p", "/say a", "/say b"]],
+    ["left out", {}, ["/say p", "/say a", "/say b"]]
+  ])("plays PostMacro only with a LoopLimit of 1 or more: %s", (_name, limit, steps) => {
+    expect(playedBy({ 1: { 1: "/say a", 2: "/say b", PreMacro: ["/say p"], PostMacro: "/say q", ...limit } })).toEqual([steps]);
+  });
+
+  it("can be a plain list", () => {
+    expect(playedBy([["/say a", "/say b"], ["/say c"]])).toEqual([["/say a", "/say b"], ["/say c"]]);
+  });
+
+  it("puts a line of comment on top of the next line, and drops one with no line after it", () => {
+    const { actions } = oldestOf({ 1: {
+      LoopLimit: 1, PreMacro: ["/say p", "-- not carried on"], PostMacro: ["-- post", "/say q"],
+      1: "-- one", 2: "-- two", 3: "/say a", 4: "-- a name", 5: "MyMacro", 6: "-- code", 7: "= one\ntwo", 8: "-- last"
+    } }).versions[0];
+    expect(actions.map((node: any) => node.macro ?? node.children.map((child: any) => child.macro)))
+      .toEqual(["/say p", ["-- one\n-- two\n/say a", "MyMacro", "= one\ntwo"], "-- post\n/say q"]);
+  });
+
+  it("keeps of its comments the nearest ones that fit in 255 characters", () => {
+    const line = `/say ${"x".repeat(240)}`;
+    const { actions } = oldestOf({ 1: { 1: "-- far", 2: "-- near", 3: line } }).versions[0];
+    expect(actions[0].children).toEqual([step(`-- near\n${line}`)]);
+  });
+
+  it("resets on combat with either of the two marks", () => {
+    const resets = (fields: object) => oldestOf({ 1: { 1: "/say a", ...fields } }).versions[0].resetOnCombat;
+    expect([{ Combat: true }, { InbuiltVariables: { Combat: true }, Combat: false }].map(resets)).toEqual([true, true]);
+    expect([{}, { Combat: false }, { InbuiltVariables: { Neck: true } }].map(resets)).toEqual([false, false, false]);
+  });
+
+  it("holds nothing without a line, and one with blocks of its own keeps them", () => {
+    const empty = { StepFunction: "Sequential", PreMacro: ["/say p"], 1: " ", 2: 5 };
+    const comment = { PreMacro: ["/say p"], 1: "-- only this" };
+    const blocks = { StepFunction: "Priority", Combat: true, LoopLimit: 2, PreMacro: ["/say p"], Actions: [action("/say x"), action("/say y")], 1: "/say z" };
+    const { versions } = oldestOf({ 1: empty, 2: comment, 3: blocks });
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toMatchObject({ stepFunction: "Priority", resetOnCombat: false });
+    expect(versions[0].actions).toEqual([step("/say x"), step("/say y")]);
+    expect(() => oldestOf({ 1: empty })).toThrow("did not contain any macro blocks");
+  });
+
+  it("stays as it is when its own list holds blocks and no text (control)", () => {
+    const { versions } = oldestOf({ 1: { StepFunction: "Priority", LoopLimit: 2, PreMacro: ["/say p"], 1: action("/say x"), 2: action("/say y") } });
+    expect(versions[0].stepFunction).toBe("Priority");
+    expect(versions[0].actions).toEqual([step("/say x"), step("/say y")]);
+  });
+});
+
+// LI.ClosedList and LI.MovedIndex in the addon's LegacyImport.lua.
+describe("the numbers of the versions", () => {
+  const version = (text: string) => ({ Actions: [action(text)] });
+  const both = (first: number, second: number) => ({ [first]: version("/say first"), [second]: version("/say second") });
+
+  it.each<[string, Record<string, unknown>, Record<string, unknown>, number, object | undefined]>([
+    ["1 and 3, and Default is 3", both(1, 3), { Default: 3, Raid: 1 }, 2, { Raid: 1 }],
+    ["1 and 3, and Default is the text 3", both(1, 3), { Default: "3" }, 2, undefined],
+    ["1 and 3, and Raid is 3", both(1, 3), { Default: 1, Raid: 3 }, 1, { Raid: 2 }],
+    ["1 and 5, and Default is in the gap", both(1, 5), { Default: 3 }, 2, undefined],
+    ["1 and 5, and PVP is in the gap", both(1, 5), { Default: 1, PVP: 4 }, 1, { PVP: 2 }],
+    ["1 and 3, and both are past the end", both(1, 3), { Default: 4, Raid: 4 }, 1, undefined],
+    ["0 and 1, and Default is 1", both(0, 1), { Default: 1, Raid: 0 }, 2, { Raid: 1 }],
+    ["0 and 1, and Default is 0", both(0, 1), { Default: 0, Raid: 1 }, 1, { Raid: 2 }],
+    ["1 and 2 (control)", both(1, 2), { Default: 2, Raid: 1 }, 2, { Raid: 1 }]
+  ])("close up, and what names a version moves along: %s", (_name, Versions, MetaData, defaultVersion, overrides) => {
+    const sequence = sequenceOf(Versions, MetaData);
+    expect(sequence.versions.map((one: any) => one.steps[0])).toEqual(["/say first", "/say second"]);
+    expect([sequence.defaultVersion, sequence.contextOverrides]).toEqual([defaultVersion, overrides]);
+  });
+
+  it("move along beside MacroVersions, and in DefaultVersion too", () => {
+    const MacroVersions = { 1: { 1: "/say first" }, 3: { 1: "/say second" } };
+    expect(oldestOf(MacroVersions, { Default: 3, Raid: 1 })).toMatchObject({ defaultVersion: 2, contextOverrides: { Raid: 1 } });
+    expect(oldestOf(MacroVersions, { DefaultVersion: 3 }).defaultVersion).toBe(2);
+  });
+
+  it("leave out an entry whose key is no number", () => {
+    const sequence = sequenceOf({ Extra: version("/say extra"), ...both(1, 3) }, { Default: 3 });
+    expect(sequence.versions.map((one: any) => one.steps[0])).toEqual(["/say first", "/say second"]);
+    expect(sequence.defaultVersion).toBe(2);
+  });
+
+  it("count a hole in a list", () => {
+    const sequence = sequenceOf([version("/say first"), null, version("/say second")] as any, { Default: 3 });
+    expect(sequence.defaultVersion).toBe(2);
+  });
+
+  it("give the version for normal content to a sequence without a default", () => {
+    const sequence = sequenceOf(both(1, 2), { Default: null, Normal: 2, Raid: 1 });
+    expect([sequence.defaultVersion, sequence.contextOverrides]).toEqual([2, { Raid: 1 }]);
+  });
+});
+
+describe("the talents of a sequence", () => {
+  const source = (fields: object) => encodeGSEExport({ Name: "Oldest", SpecID: 258, ...fields, MacroVersions: { 1: { 1: "/say a" } } });
+  const payloadOf = (code: string) => decodeEMSPayload(code) as any;
+  const throughBuilder = (code: string) => {
+    const { model } = importToBuilderModel(code) as any;
+    return { model, next: buildGripFromModel(model).export };
+  };
+
+  it("come through the conversion, the builder and a second import", () => {
+    const converted = convertDecodedGseToGripExport(decodeGSEExport(source({ Talents: "3131312" }))).export;
+    expect(payloadOf(converted).sequence).toMatchObject({ talentString: "3131312", classID: 5, specID: 258 });
+    const first = throughBuilder(source({ Talents: "3131312" }));
+    expect(first.model.sequences[0]).toMatchObject({ talentString: "3131312", classId: 5, specId: 258 });
+    expect(payloadOf(first.next).sequence).toMatchObject({ talentString: "3131312", classID: 5, specID: 258 });
+    const again = throughBuilder(first.next);
+    expect(again.model.sequences[0]).toMatchObject({ talentString: "3131312", classId: 5, specId: 258 });
+    expect(payloadOf(again.next).sequence.talentString).toBe("3131312");
+  });
+
+  it("give a sequence without a class or spec neither", () => {
+    const { model } = throughBuilder(source({ SpecID: 0, Talents: "3131312" }));
+    expect(model.sequences[0]).toMatchObject({ talentString: "3131312", classId: 0, specId: null });
+  });
+
+  it.each([["left out", {}], ["blank", { Talents: "  " }], ["no text", { Talents: 3131312 }]])("add no field when they are %s", (_name, fields) => {
+    expect(payloadOf(convertDecodedGseToGripExport(decodeGSEExport(source(fields))).export).sequence).not.toHaveProperty("talentString");
+    expect(payloadOf(throughBuilder(source(fields)).next).sequence).not.toHaveProperty("talentString");
   });
 });
 

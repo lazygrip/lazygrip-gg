@@ -5,6 +5,7 @@ import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
 import { pauseLength } from "./gripPause";
+import { CONTEXTS } from "./gseDecoder";
 import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
@@ -22,10 +23,6 @@ const INTERLEAVE_MIN = 1;
 const INTERLEAVE_DEFAULT = 2;
 const INTERLEAVE_MAX = 50;
 const LOOP_REPEAT_MAX = 50;
-// The settings of a sequence that name the version it plays in one kind of content.
-const CONTEXTS = [
-  "Normal", "Raid", "Arena", "PVP", "Mythic", "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party", "Scenario"
-];
 
 // Builds a GRIP export payload from an already-decoded block/sequence structure.
 // Used by GRIP Forge (!FRG1!) import, whose version 1 envelope wraps its inner
@@ -197,6 +194,9 @@ function buildSequencePayload(
   };
 
   // Source metadata is carried through only when the source actually had a value.
+  if (typeof sequenceMeta.Talents === "string" && sequenceMeta.Talents.trim()) {
+    payload.talentString = sequenceMeta.Talents;
+  }
   if (helpUrl) {
     payload.helpUrl = helpUrl;
   }
