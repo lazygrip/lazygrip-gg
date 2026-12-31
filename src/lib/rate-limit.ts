@@ -61,7 +61,13 @@ function prune(now: number, windowMs: number) {
 // header for why it is in-memory and what it does and does not promise. The
 // point of this change is that its key stops being caller-chosen.
 export function getClientIp(req: Request): string {
-  const vercel = req.headers.get('x-vercel-forwarded-for')?.trim()
+  // On Cloudflare (wrangler.jsonc sets LG_HOST) its own header is the only one a
+  // caller cannot write, and a caller could send the Vercel one, so it is ignored.
+  const onCloudflare = process.env.LG_HOST === 'cloudflare'
+  const cloudflare = onCloudflare ? req.headers.get('cf-connecting-ip')?.trim() : undefined
+  if (cloudflare) return cloudflare
+
+  const vercel = onCloudflare ? undefined : req.headers.get('x-vercel-forwarded-for')?.trim()
   if (vercel) return vercel
 
   const forwarded = req.headers.get('x-forwarded-for')
