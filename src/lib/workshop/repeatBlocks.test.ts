@@ -5,9 +5,9 @@ import { decodeEMSPayload } from "./emsEncoder";
 import { decodeGSEExport, encodeGSEExport } from "./gseDecoder";
 
 // Lines that every step starts with go to Key Press. That may not take the last line of a step, because a
-// version without a step converts to nothing. A Repeat block runs between the steps beside it, at the
-// interval it names, wherever it stands; with no step beside it, it is a step of its own. The addon's own
-// import has done the same since v2.3.6.
+// version without a step converts to nothing. A Repeat block keeps its interval, 2 when it names none, and the
+// mark legacyOrder, wherever it stands. The addon plays a marked block at its own place first (AC.PlaceRepeats
+// in its ActionCompiler.lua), so blocks with no step beside them still play once each, in order.
 
 const repeat = (macro: string, Interval?: number) => ({ Type: "Repeat", type: "macro", macro, ...(Interval ? { Interval } : {}) });
 const action = (macro: string) => ({ Type: "Action", type: "macro", macro });
@@ -34,10 +34,10 @@ describe("a version made only of Repeat blocks", () => {
     ["one block without an interval", [repeat("/say one")]],
     ["two blocks", [repeat("/say one", 3), repeat("/say two", 5)]],
     ["three blocks", [repeat("/say one", 3), repeat("/say two", 5), repeat("/say three", 2)]]
-  ])("%s: every block is a plain step, in order", (_name, blocks) => {
+  ])("%s: every block is a marked step with its interval, in order", (_name, blocks) => {
     const version = versionOf(blocks);
     const texts = blocks.map(block => block.macro);
-    expect(version.actions).toEqual(texts.map(macro => ({ type: "action", macro })));
+    expect(version.actions).toEqual(blocks.map(block => ({ type: "action", macro: block.macro, interval: block.Interval ?? 2, legacyOrder: true })));
     expect(version.steps).toEqual(texts);
     expect(version.keyPress).toBe("");
     expect(version.keyRelease).toBe("");
@@ -54,20 +54,55 @@ describe("a version with a step beside its Repeat blocks", () => {
     expect(versionOf(blocks).keyRelease).toBe("");
   });
 
-  it("makes a Repeat block without an interval a plain step at either end, and every second step between others", () => {
+  it("gives a Repeat block without an interval every second step, at either end and between others", () => {
     const blocks = [repeat("/say one"), action("/say two"), repeat("/say three"), action("/say four"), repeat("/say five")];
     expect(nodesOf(blocks)).toEqual([
-      ["/say one", undefined], ["/say two", undefined], ["/say three", 2], ["/say four", undefined], ["/say five", undefined]
+      ["/say one", 2], ["/say two", undefined], ["/say three", 2], ["/say four", undefined], ["/say five", 2]
     ]);
   });
 
   it("keeps the interval of a Repeat block in the middle (control)", () => {
     const version = versionOf([action("/say one"), repeat("/say two", 4), action("/say three")]);
-    expect(version.actions[1]).toEqual({ type: "action", macro: "/say two", interval: 4 });
+    expect(version.actions[1]).toEqual({ type: "action", macro: "/say two", interval: 4, legacyOrder: true });
   });
 
-  it("counts a switched-off step as no step beside it", () => {
-    expect(nodesOf([repeat("/say one", 3), { ...action("/say two"), Disabled: true }])).toEqual([["/say one", undefined], ["/say two", undefined]]);
+  it("keeps the interval beside a switched-off step", () => {
+    expect(nodesOf([repeat("/say one", 3), { ...action("/say two"), Disabled: true }])).toEqual([["/say one", 3], ["/say two", undefined]]);
+  });
+
+  it("marks it in a loop and in both branches of an If too, and marks no other step", () => {
+    const blocks = [repeat("/say r"), action("/say a")];
+    const nodes = [{ type: "action", macro: "/say r", interval: 2, legacyOrder: true }, { type: "action", macro: "/say a" }];
+    const version = versionOf([
+      { Type: "Loop", StepFunction: "Sequential", Repeat: 2, ...blocks },
+      { Type: "If", Variable: "= Known()", 1: blocks, 2: blocks }
+    ]);
+    expect(version.actions[0].children).toEqual(nodes);
+    expect(version.actions[1].children).toEqual([nodes, nodes]);
+  });
+});
+
+// repeatInterval in the addon's LegacyImport.lua: Interval, then Repeat, then 2, and the first that is a number counts.
+describe("the interval of a Repeat block", () => {
+  it.each<[string, Record<string, unknown>, number]>([
+    ["Interval 0, which is a number and wins over Repeat", { Interval: 0, Repeat: 4 }, 1],
+    ["Repeat, where Interval is no number", { Interval: "soon", Repeat: 4 }, 4],
+    ["Repeat, where Interval is blank", { Interval: " ", Repeat: 4 }, 4],
+    ["Repeat, where Interval is no text and no number", { Interval: true, Repeat: 4 }, 4],
+    ["Repeat alone", { Repeat: "5" }, 5],
+    ["Interval beside Repeat (control)", { Interval: 3, Repeat: 4 }, 3],
+    ["2, where neither is a number", { Interval: "soon", Repeat: "late" }, 2]
+  ])("comes from %s", (_name, fields, interval) => {
+    const version = versionOf([action("/say one"), { ...repeat("/say two"), ...fields }]);
+    expect(version.actions[1]).toEqual({ type: "action", macro: "/say two", interval, legacyOrder: true });
+  });
+
+  it("is the one that the label names", () => {
+    const labelOf = (fields: object) => (decodeGSEExport(encodeGSEExport({
+      Sequences: { Block: sequence([{ ...repeat("/say one"), ...fields }]) }
+    })) as any).sequences[0].versions[0].blocks[0].label;
+    expect(labelOf({ Interval: "soon", Repeat: 4 })).toBe("Repeat \u00b7 every 4");
+    expect(labelOf({})).toBe("Repeat");
   });
 });
 
@@ -115,11 +150,20 @@ describe("lines that the blocks share", () => {
     expect(version.keyPress).toBe("");
     expect(macrosOf(version)).toEqual(["/say one\n/say two", "pause", "/say one\n/say three"]);
   });
+
+  it.each([
+    ["beside the steps", (block: object) => block],
+    ["in a loop", (block: object) => loop([block])]
+  ])("stay in the steps with an Embed %s, whose own steps would get them too", (_name, put) => {
+    const version = versionOf([action("/startattack\n/say one"), put({ Type: "Embed", Sequence: "Other" }), action("/startattack\n/say two")]);
+    expect(version.keyPress).toBe("");
+    expect([version.actions[0].macro, version.actions[2].macro]).toEqual(["/startattack\n/say one", "/startattack\n/say two"]);
+  });
 });
 
 describe("a sequence that cannot be converted", () => {
-  const embed = [{ Type: "Embed", Sequence: "Elsewhere" }];
-  const empty = sequence(embed, "Empty");
+  const nothing = [{ Type: "Loop", StepFunction: "Sequential", Repeat: 2, Actions: [] }];
+  const empty = sequence(nothing, "Empty");
 
   it("is left out of a collection with a warning, and the others convert", () => {
     const { converted, payload } = convert({ Good: sequence([action("/say one")], "Good"), Empty: empty });
@@ -134,6 +178,6 @@ describe("a sequence that cannot be converted", () => {
   });
 
   it("stops the conversion when no sequence of a collection is left (control)", () => {
-    expect(() => convert({ Empty: empty, Other: sequence(embed, "Other") })).toThrow(/no convertible macro blocks/);
+    expect(() => convert({ Empty: empty, Other: sequence(nothing, "Other") })).toThrow(/no convertible macro blocks/);
   });
 });

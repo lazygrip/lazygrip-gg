@@ -73,6 +73,7 @@ const importAnswer = async (body: any) => (await importRoute({ headers: new Head
 let html = ''
 let pageSlots = 0
 let answerBuild: (body: any) => Promise<any>
+let answerConvert: (body: any) => Promise<any>
 
 function render() {
   for (let i = 0; i === 0 || hooks.dirty; i++) {
@@ -130,6 +131,7 @@ beforeEach(async () => {
   answerBuild = async body => buildGripFromModel(body)
   vi.stubGlobal('fetch', async (url: string, init: any) => {
     const body = JSON.parse(init.body)
+    if (url.endsWith('/convert-spell-texts')) return answerConvert(body)
     try {
       const data = url.endsWith('/build') ? await answerBuild(body)
         : url.endsWith('/import') ? await importAnswer(body)
@@ -293,6 +295,30 @@ describe('what follows the switch at once', () => {
   })
 })
 
+describe('the sentence under the header of a loop', () => {
+  const kept = 'This loop comes from a GSE string and keeps the order it had there.'
+  const marked = { legacyOrder: true, repeat: 3 }
+  it.each<[string, Raw, string, string]>([
+    ['ReversePriority', marked, 'plays step 1, then 2 1, then 3 2 1 and so on, so the top steps come up most.', 'the bottom steps come up most'],
+    ['Random', marked, 'plays the steps inside it once, in one mixed order that stays the same, whatever number of times you set.', 'picks any step'],
+  ])('says how a marked %s loop plays, and the export keeps the mark', async (stepFunction, more, says, not) => {
+    await show(loop([step('/say a'), step('/say b')], { stepFunction, ...more }))
+    expect(words()).toContain(`${says} ${kept}`)
+    expect(words()).not.toContain(not)
+    expect(wire()[0]).toMatchObject({ stepFunction, legacyOrder: true, repeat: 3 })
+  })
+
+  it.each([
+    ['ReversePriority', 'like Priority turned upside down, so the bottom steps come up most.'],
+    ['Random', 'picks any step on each key press.'],
+  ])('is the usual one for a %s loop without the mark', async (stepFunction, says) => {
+    await show(loop([step('/say a'), step('/say b')], { stepFunction }))
+    expect(words()).toContain(`Repeats the steps inside it as many times as you set. ${stepFunction}: ${says}`)
+    expect(words()).not.toContain('GSE string')
+    expect(wire()[0]).not.toHaveProperty('legacyOrder')
+  })
+})
+
 describe('a sequence in which every block is off', () => {
   it('says that GRIP-EMS imports it and that the key does nothing', async () => {
     await show(step('/say a'), loop([step('/say b')]))
@@ -305,6 +331,143 @@ describe('a sequence in which every block is off', () => {
     flip(0)
     await settle()
     expect(words()).not.toContain('Nothing here plays')
+  })
+})
+
+describe('Use Spell IDs, while the answer is on its way', () => {
+  const box = () => all('label', p => p.className === 'wb-spellids')[0].children[0].props
+  const steps = () => all('textarea', p => p.placeholder === '/cast Spell Name').map(p => p.value)
+  const type = (i: number, value: string) => {
+    all('textarea', p => p.placeholder === '/cast Spell Name')[i].onChange({ target: { value, selectionStart: value.length } })
+    render()
+  }
+  // For a click after which there are other blocks on the page.
+  const press = (click: () => void) => { click(); forgetBlocks(); render() }
+  const press1 = (title: string, i: number) => press(buttons(title)[i].onClick)
+  const nameField = () => all('input', p => p['aria-label'] === 'Sequence name')[0]
+  const openVersion = (name: string) => press(all('div', p => p.onClick && p.children?.[0]?.props?.children === name)[0].onClick)
+  const names = () => all('option', p => typeof p.children === 'string').map(p => p.children)
+  const showVersions = (versions: Raw[], more: Raw = {}) =>
+    paste(encodeEMSExport({ format: 'GRIP-EMS', version: 5, name: 'T', sequence: { versions, ...more } }, '!GRIP1!'))
+
+  const good = (body: any) => ({ ok: true, json: async () => ({ texts: body.texts.map((t: string) => t.replace('/cast ', '/cast id:')), spellIds: body.texts.map(() => null) }) })
+  const refused = () => ({ ok: false, json: async () => ({ error: 'No.' }) })
+  const offline = () => { throw new Error('offline') }
+
+  // Ticks the box and holds the answer back. What it returns lets the answer through.
+  function tick(answer: (body: any) => any = good) {
+    let release = () => {}
+    const held = new Promise<void>(done => { release = done })
+    answerConvert = async body => { await held; return answer(body) }
+    const done = box().onChange({ target: { checked: true } })
+    return async () => { release(); await done; forgetBlocks(); await settle() }
+  }
+
+  it.each<[string, (body: any) => any, string]>([
+    ['is good', good, '/cast id:'], ['is an error', refused, '/cast '], ['never comes', offline, '/cast '],
+  ])('keeps what changed in the wait when the answer %s', async (_name, answer, cast) => {
+    await show(step('/cast Keep'), step('/cast Typed'), step('/cast Off'), step('/cast Moved'), step('/cast Gone'))
+    const arrive = tick(answer)
+    type(1, '/cast Other')
+    flip(2)
+    press(all('button', p => p.children === '+ Step')[0].onClick)
+    type(5, '/cast Keep')
+    press1('Move up', 3)
+    press1('Delete', 4)
+    nameField().onChange({ target: { value: 'RENAMED' } })
+    render()
+    const stands = () => {
+      expect(states()).toEqual([true, true, true, false, true])
+      expect(nameField().value).toBe('RENAMED')
+    }
+    stands()
+    expect(steps()).toEqual(['/cast Keep', '/cast Other', '/cast Moved', '/cast Off', '/cast Keep'])
+
+    await arrive()
+    stands()
+    expect(steps()).toEqual([`${cast}Keep`, '/cast Other', `${cast}Moved`, `${cast}Off`, '/cast Keep'])
+    expect(box().checked).toBe(true)
+  })
+
+  it('finds a step in a loop and under Then after the blocks around it moved', async () => {
+    await show(loop([step('/cast A'), step('/cast B')]), when([step('/cast C'), step('/cast D')], [step('/cast E')]))
+    const arrive = tick()
+    type(1, '/cast Typed')
+    press1('Move down', 1)
+    type(3, '/cast Typed too')
+    press1('Move up', 3)
+    expect(steps()).toEqual(['/cast C', '/cast Typed too', '/cast E', '/cast Typed', '/cast A'])
+
+    await arrive()
+    expect(steps()).toEqual(['/cast id:C', '/cast Typed too', '/cast id:E', '/cast Typed', '/cast id:A'])
+    expect(box().checked).toBe(true)
+  })
+
+  it('converts the version it was ticked in, and leaves the one that is open alone', async () => {
+    await showVersions([{ name: 'First', actions: [step('/cast A')] }, { name: 'Second', actions: [step('/cast A')] }])
+    const arrive = tick()
+    openVersion('Second')
+    press(all('button', p => p.children === '+ Step')[0].onClick)
+    type(1, '/cast New')
+
+    await arrive()
+    expect(steps()).toEqual(['/cast A', '/cast New'])
+    expect(box().checked).toBe(false)
+    openVersion('First')
+    expect(steps()).toEqual(['/cast id:A'])
+    expect(box().checked).toBe(true)
+  })
+
+  it('brings no deleted version back', async () => {
+    await showVersions([{ name: 'First', actions: [step('/cast A')] }, { name: 'Second', actions: [step('/cast B')] }])
+    const arrive = tick()
+    press(() => buttons('Delete version')[0].onClick({ stopPropagation() {} }))
+    await arrive()
+    expect(names()).not.toContain('First')
+    expect(steps()).toEqual(['/cast B'])
+    expect(box().checked).toBe(false)
+  })
+
+  it('brings no deleted sequence back', async () => {
+    await show(step('/cast A'))
+    const arrive = tick()
+    press(all('button', p => p.children?.[1] === ' New Sequence')[0].onClick)
+    press(() => buttons('Delete sequence')[0].onClick({ stopPropagation() {} }))
+    await arrive()
+    expect(buttons('Clone sequence')).toHaveLength(1)
+    expect(nameField().value).toBe('NEW_SEQUENCE')
+    expect(box().checked).toBe(false)
+  })
+
+  // Every import numbers its ids from 1, so the next one has the same ids.
+  it('leaves an import made in the wait alone', async () => {
+    await show(step('/cast A'))
+    const arrive = tick()
+    await show(step('/cast A'), step('/cast B'))
+    await arrive()
+    expect(steps()).toEqual(['/cast A', '/cast B'])
+    expect(box().checked).toBe(false)
+  })
+
+  it('leaves a builder that was reset in the wait alone', async () => {
+    const reset = () => press(buttons('Reset builder to blank state')[0].onClick)
+    const addStep = () => { press(all('button', p => p.children === '+ Step')[0].onClick); type(0, '/cast A') }
+    reset()
+    addStep()
+    const arrive = tick()
+    reset()
+    addStep()
+    await arrive()
+    expect(steps()).toEqual(['/cast A'])
+    expect(box().checked).toBe(false)
+  })
+
+  it('shows the versions per level of an import, and no line without them', async () => {
+    const versions = [{ name: 'Leveling', actions: [step('/cast A')] }, { name: 'Raid', actions: [step('/cast B')] }]
+    await showVersions(versions, { levelVersions: [{ min: 10, version: 1 }, { min: 40, version: 2, spell: 133 }] })
+    expect(words()).toContain('Version per level, kept from your import: from level 10: Leveling, from level 40, once spell 133 is known: Raid ')
+    await showVersions(versions)
+    expect(words()).not.toContain('Version per level')
   })
 })
 
