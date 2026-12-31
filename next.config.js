@@ -53,6 +53,11 @@ const nextConfig = {
         has: [{ type: 'host', value: '(?<deployHost>.*\\.vercel\\.app)' }],
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
       },
+      {
+        source: '/:path*',
+        has: [{ type: 'host', value: '(?<workerHost>.*\\.workers\\.dev)' }],
+        headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
       // Audit M1. LIVE-VERIFIED 2026-09-17: /browse on lazygrip.net carried
       // strict-transport-security and nothing else -- no CSP in either form, no
       // nosniff, no frame-options, no referrer-policy, no permissions-policy.

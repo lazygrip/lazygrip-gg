@@ -95,6 +95,8 @@ const config = [
   {
     ignores: [
       '.next/**',
+      '.open-next/**',
+      '.wrangler/**',
       'out/**',
       'next-env.d.ts',
       // Standalone generators, run by hand, not part of the app build.
