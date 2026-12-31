@@ -27,6 +27,15 @@ describe('lengths with If conditions written in', () => {
   it('adds nothing for a fixed value, a variable or a blank box', () => {
     for (const v of ['', '= true', '~Burst~']) expect(len([block(v, [step('a', '/cast A')])], 'a')).toBe(7)
   })
+  it('counts one pass of a marked Random loop, whatever its repeat', () => {
+    const joined = (more: object) => {
+      const loop = { id: 'l', type: 'loop', stepFunction: 'Random', repeat: 3, children: [step('a', '/cast Mangle')], ...more }
+      return compiledStepLengths([block('combat', [loop], [step('b', '/cast Thrash')])]).get('a')?.joined
+    }
+    expect(joined({ legacyOrder: true })).toBe(true)
+    expect(joined({})).toBe(false)
+    expect(joined({ legacyOrder: true, stepFunction: 'ReversePriority' })).toBe(false)
+  })
   it('does not hang on a long run of brackets', () => {
     const condition = '[combat,harm]'.repeat(40) + '[@focus]'
     expect(len([block(condition, [], [step('a', '/cast A')])], 'a')).toBe(7)

@@ -134,7 +134,7 @@ export interface BuilderActionNode {
   ms?: number | string;
   gcd?: number | string;
   clicks?: number;
-  /** On a Pause: it came from another addon's string and keeps the timing it had there. */
+  /** On a Pause, a step with an interval or a loop: it came from a GSE string and keeps the timing or order it had there. */
   legacyOrder?: boolean;
   children?: BuilderActionNode[];
   then?: BuilderActionNode[];

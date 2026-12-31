@@ -3,7 +3,7 @@ import { decodeEMSExport } from "@/lib/workshop/emsDecoder";
 import { decodeEMSPayload } from "@/lib/workshop/emsEncoder";
 import { buildGripFromModel } from "@/lib/workshop/gripBuilder";
 import { importToBuilderModel } from "@/lib/workshop/gripImport";
-import { adjustLevelVersionsAfterVersionDelete, normalizeLevelVersions } from "@/lib/workshop/gripLevelVersions";
+import { adjustLevelVersionsAfterVersionDelete, normalizeLevelVersions, summarizeLevelVersions } from "@/lib/workshop/gripLevelVersions";
 
 const version = (id: string) => ({
   id, name: id, stepFunction: "Sequential", keyPress: "", keyRelease: "",
@@ -52,6 +52,16 @@ describe("versions per level", () => {
       { min: 0, version: 1 }, { min: 1000, version: 1 }, { min: 2.5, version: 1 }, { min: "3", version: 1 },
       { min: 5, version: 3 }, { min: 6, version: 1, spell: "x" }, null, { min: 7, version: 2 }
     ], 2)).toEqual([{ min: 7, version: 2 }]);
+  });
+
+  it("says the rows in one line, and nothing without rows", () => {
+    expect(summarizeLevelVersions([{ min: 10, version: 1 }, { min: 40, version: 3 }], ["Leveling", "", "Raid"]))
+      .toBe("from level 10: Leveling, from level 40: Raid");
+    expect(summarizeLevelVersions([{ min: 40, version: 2, spell: 133 }, { min: 50, version: 3 }], ["Leveling", ""]))
+      .toBe("from level 40, once spell 133 is known: Version 2");
+    for (const none of [undefined, [], {}]) {
+      expect(summarizeLevelVersions(none, ["Leveling"])).toBe("");
+    }
   });
 
   it("follows a deleted version", () => {

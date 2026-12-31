@@ -9,6 +9,7 @@ import Fingerprint from '@/components/changelog/Fingerprint'
 import { groupForPublic, UPKEEP_LINE, type ChangelogDay, type Commit } from '@/lib/changelog/lg'
 import { matches } from '@/lib/changelog/areas'
 import { LG_AREAS, areaOfEntry, kindOf } from '@/lib/changelog/lg-tags'
+import builtCommits from '@/data/lg-commits.json'
 
 const DESCRIPTION =
   'Recent changes to LazyGrip.net, pulled from the site repository, with search, a colour for each kind of change and a link to every day. Behind-the-scenes upkeep is rolled into one line a day.'
@@ -38,6 +39,9 @@ const month = (d: string) =>
   new Date(d.slice(0, 7) + '-15T12:00:00Z').toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' })
 
 async function getCommits(): Promise<Commit[]> {
+  // Filled in by scripts/lg-history.mjs during the Cloudflare build, and empty everywhere else.
+  if (builtCommits.length > 0) return builtCommits as Commit[]
+
   const pages = await Promise.all(
     Array.from({ length: PAGES }, async (_, i) => {
       try {
@@ -120,7 +124,7 @@ export default async function LgChangelogPage({ searchParams }: { searchParams: 
       <PageHeader
         icon={GitCommit}
         title="LG-Changelog"
-        description="Every change shipped to LazyGrip.net, newest first, pulled live from GitHub. Search it, filter by part of the site, or jump to a month. Behind-the-scenes upkeep is rolled into one line a day."
+        description="Every change shipped to LazyGrip.net, newest first, straight from the site's GitHub history. Search it, filter by part of the site, or jump to a month. Behind-the-scenes upkeep is rolled into one line a day."
       />
 
       {allDays.length === 0 ? (

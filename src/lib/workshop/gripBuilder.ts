@@ -13,7 +13,7 @@ import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
-import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
+import { legacyMark, pauseLength, pausePresses, pauseStepText, playsOnce } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -115,7 +115,7 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
 
     if (type === "loop") {
       assertDepthWithinLimit(depth + 1);
-      const repeat = clampLoopRepeat(node.repeat);
+      const repeat = playsOnce(node) ? 1 : clampLoopRepeat(node.repeat);
       const children = node.children || [];
       for (let round = 0; round < repeat; round += 1) {
         children.forEach((child: LooseRecord) => walk(child, depth + 1));
@@ -231,7 +231,7 @@ function createActionNormalizer(
       }
       const interval = Number(action.interval);
       if (Number.isFinite(interval) && interval > 0) {
-        node.interval = Math.min(50, Math.max(1, Math.floor(interval)));
+        Object.assign(node, { interval: Math.min(50, Math.max(1, Math.floor(interval))), ...legacyMark(action) });
       }
       return attachNodeMetadata(node, action);
     }
@@ -249,6 +249,7 @@ function createActionNormalizer(
         type: "loop",
         stepFunction: normalizeStepFunction(action.stepFunction),
         repeat: clampLoopRepeat(action.repeat),
+        ...legacyMark(action),
         children
       }, action);
     }
