@@ -52,7 +52,7 @@ export default function WowForeverPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The newest GRIP-EMS release (v2.4.31) and the game builds were last checked December 26, 2026, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.4.31 has been run in game by us.
+        The newest GRIP-EMS release (v2.6.0) was last checked December 29, 2026 and the game builds December 28, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.6.0 has been run in game by us.
       </div>
 
       <GuideSection title="What is confirmed">
@@ -60,7 +60,7 @@ export default function WowForeverPage() {
           Yes, it runs. On launch night, November 4, Sataana put a development build (the one after v2.4.22) on a fresh level 1 Mage on the live client, and it loaded with no Lua errors, imported a Fire Mage string as three sequences and still had all three after a UI reload. He hadn&apos;t run one of them in a fight, and nobody has told us they&apos;ve confirmed a sequence plays correctly on Forever, so loading and saving are confirmed and playing isn&apos;t.
         </p>
         <p style={{ marginBottom: 12 }}>
-          Install the newest release (v2.4.31 as of December 26) the same way you would on retail. Forever has had its own spell list since v2.4.26, and where you know more than one rank of a spell EMS takes the highest one, the way the game does. If you&apos;re still on v2.4.20 or v2.4.20-hotfix, update, because v2.4.20 stopped with a Lua error at every Forever login (v2.4.21 fixed it).
+          Install the newest release (v2.6.0 as of December 29) the same way you would on retail. Forever has had its own spell list since v2.4.26, and where you know more than one rank of a spell EMS takes the highest one, the way the game does. From v2.5.0 on the spell lists show the rank of each row, and Repair points out a rank you haven&apos;t learned yet. Once you have a second talent group, Keybinds for each talent group in the General settings gives each group its own keys. If you&apos;re still on v2.4.20 or v2.4.20-hotfix, update, because v2.4.20 stopped with a Lua error at every Forever login (v2.4.21 fixed it).
         </p>
         <p>
           The addon declares interface <code style={guideCodeStyle}>16001</code>, which is what the live 1.60.1 client uses (the newest build we&apos;ve seen is 71619 from December 22). A 1.60.2 test realm is up with <code style={guideCodeStyle}>16002</code>, which GRIP-EMS doesn&apos;t declare yet, so if that goes live before an update the game may mark the addon out of date, and ticking Load out of date AddOns should get you through (that&apos;s our reading, not something we&apos;ve tested).
@@ -69,7 +69,7 @@ export default function WowForeverPage() {
 
       <GuideSection title="How Forever is different">
         <p style={{ marginBottom: 12 }}>
-          Forever runs on the retail codebase (per Sataana) while carrying a Classic-style interface number, so don&apos;t assume anything that&apos;s true on retail or Classic Era is true here. It also has no realms, it uses Rulesets instead, and addon authors report that the game has returned an empty realm name since a November 20 hotfix. GRIP-EMS uses the realm name to keep each character&apos;s records apart, so if a character shows up twice or your per-character data looks wrong, tell Sataana in the GRIP-EMS Discord.
+          Forever runs on the retail codebase (per Sataana) while carrying a Classic-style interface number, so don&apos;t assume anything that&apos;s true on retail or Classic Era is true here. It also has no realms, it uses Rulesets instead, and <a href="https://warcraft.wiki.gg/wiki/Patch_1.60.1/API_changes" target="_blank" rel="noopener noreferrer" style={link}>Blizzard&apos;s add-on notes from November 19</a> say addons now get an empty realm name there. GRIP-EMS uses the realm name to keep each character&apos;s records apart, so if a character shows up twice or your per-character data looks wrong, tell Sataana in the GRIP-EMS Discord.
         </p>
         <p>
           Blizzard has been changing Forever&apos;s classes every few days since launch. Sequences here are written with spell names, so a renamed or reworked ability can leave a step doing nothing without any error telling you why, and an older sequence is worth checking against your spellbook before you blame the addon.

@@ -88,6 +88,23 @@ describe("the site round trip keeps each spell id", () => {
     expect(payload.Macros.Mine.category).toBe("p");
     expect(payload.variables.Ready.events).toBe("PLAYER_TARGET_CHANGED");
   });
+
+  it("the route keeps the versions per level of a sequence", async () => {
+    const levelVersions = [{ min: 11, version: 2 }, { min: 40, version: 1, spell: 5487 }];
+    const action = { type: "action", macro: "/cast Tiger Palm" };
+    const code = encodeEMSExport({
+      name: "Levels",
+      wowPatch: "12.1.7",
+      sequence: { versions: [{ actions: [action] }, { actions: [action] }], levelVersions }
+    });
+
+    const imported = await importRoute(post("http://localhost/api/workshop/import", { code }));
+    const { model } = await imported.json();
+    expect(model.sequences[0].levelVersions).toEqual(levelVersions);
+
+    const built = await buildRoute(post("http://localhost/api/workshop/build", model));
+    expect((decodeEMSPayload((await built.json()).export) as any).sequence.levelVersions).toEqual(levelVersions);
+  });
 });
 
 // A GSE collection can mix a sequence saved on WoW Forever (TOC 16001) with one
@@ -120,5 +137,21 @@ describe("the site round trip keeps a sequence's own patch", () => {
     expect(payload.sequences.Forever.wowPatch).toBe("1.60.1");
     expect(payload.sequences.Retail.versions[0].actions[0].macro).toBe("/cast {spell:116858}");
     expect(payload.sequences.Retail.wowPatch).toBeUndefined();
+  });
+});
+
+describe("the site round trip keeps what the builder only carries", () => {
+  it("the version per spec and the time of a pause", async () => {
+    const code = encodeEMSExport({ format: "GRIP-EMS", version: 5, name: "T", sequence: {
+      defaultVersion: 1, specVersions: { 104: 1 },
+      versions: [{ actions: [{ type: "action", macro: "/say a" }, { type: "pause", gcd: 2 }, { type: "pause", ms: 750 }] }]
+    } });
+    const { model } = await (await importRoute(post("http://localhost/api/workshop/import", { code }))).json();
+    expect(model.sequences[0].specVersions).toEqual({ 104: 1 });
+
+    const built = await buildRoute(post("http://localhost/api/workshop/build", model));
+    const { sequence } = decodeEMSPayload((await built.json()).export) as any;
+    expect(sequence.specVersions).toEqual({ 104: 1 });
+    expect(sequence.versions[0].actions.slice(1)).toEqual([{ type: "pause", gcd: 2 }, { type: "pause", ms: 750 }]);
   });
 });

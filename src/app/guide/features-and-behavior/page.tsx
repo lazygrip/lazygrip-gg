@@ -98,10 +98,16 @@ export default function FeaturesAndBehaviorPage() {
           caption="The Conditions tab, which only shows content once a sequence has a second version, so add one from the small + next to &quot;Version N of N&quot; to unlock it."
         />
         <p style={{ marginBottom: 12 }}>
-          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then your context ticks, then the default. Pinning is how you force one, say for testing, and it holds until you unpin it.
+          Versions can also follow your spec or saved talent build. The first of these that applies wins: a version you&apos;ve pinned, then talent build, then spec, then level, then your context ticks, then the default. Pinning is how you force one, say for testing, and it holds until you unpin it.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Levels came in with v2.5.0. Under Version per level on the Conditions tab, each row says from which level a version runs, and the highest row you&apos;ve reached counts. A row can also wait until you know a spell. If someone imports your sequence on an older EMS, the level rows are left out.
         </p>
         <p style={{ marginBottom: 12 }}>
           Per-loadout keybinds (Settings, General) are a different thing. They decide which keys fire a sequence for each talent loadout, where versions decide what the sequence does. The slash form is <GuideCommand>/gems bind &lt;sequence&gt; &lt;key&gt; --loadout &lt;name or id&gt;</GuideCommand>.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Since v2.5.0 one key can also run a different sequence in each form. Click Other sequence in a form... on the Keybind tab, then pick the key, the form and the sequence. The key changes when you shift, in combat too.
         </p>
       </GuideSection>
 
@@ -148,6 +154,9 @@ export default function FeaturesAndBehaviorPage() {
           Paste a string into the import window or <GuideCommand>/gems import</GuideCommand>. One paste can hold several strings, and any macros they need are listed and made for you. A macro you wrote yourself isn&apos;t overwritten, so if one is skipped because the names match, rename one and import again. Add as version brings an import in as a version of one of your own sequences, and importing something again keeps the macros you edited unless you tick them. With Auto-Accept from Friends on, <GuideCommand>/gems accept</GuideCommand> opens something a friend sent that you already have.
         </p>
         <p style={{ marginBottom: 12 }}>
+          Since v2.5.0 you can update a sequence you&apos;ve edited without losing your edits. Import the newer copy and a window lists every difference. Your own changes stay, the author&apos;s changes come in, and where you both changed the same thing you pick. The first update of a sequence you imported before v2.5.0 still opens the normal import window. If an import was a mistake, <GuideCommand>/gems import undo</GuideCommand> takes the last one back, out of combat.
+        </p>
+        <p style={{ marginBottom: 12 }}>
           Imported Lua code doesn&apos;t run until you&apos;ve seen it and allowed it. Moving over from GSE has its own page, <Link href="/guide/from-gse" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Coming from GSE</Link>.
         </p>
       </GuideSection>
@@ -166,7 +175,7 @@ export default function FeaturesAndBehaviorPage() {
           If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again.
         </p>
         <p style={{ marginBottom: 12 }}>
-          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
+          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn&apos;t touched read as changed, so import that one again. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
         </p>
       </GuideSection>
 

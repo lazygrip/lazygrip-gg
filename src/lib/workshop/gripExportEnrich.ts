@@ -1,5 +1,7 @@
 import { buildSequenceTalentFields } from "./gripEnvelope";
 import { exportContextOverrides } from "./gripContextOverrides";
+import { exportLevelVersions } from "./gripLevelVersions";
+import { exportSpecVersions } from "./gripVersionNumbers";
 
 type LooseRecord = Record<string, any>;
 
@@ -495,6 +497,16 @@ function enrichSequencePayload(sequence: LooseRecord, model: LooseRecord, builtV
   const contextOverrides = exportContextOverrides(sequence.contextOverrides, builtVersions.length);
   if (contextOverrides) {
     payload.contextOverrides = contextOverrides;
+  }
+
+  const levelVersions = exportLevelVersions(sequence.levelVersions, builtVersions.length);
+  if (levelVersions) {
+    payload.levelVersions = levelVersions;
+  }
+
+  const specVersions = exportSpecVersions(sequence.specVersions, builtVersions.length);
+  if (specVersions) {
+    payload.specVersions = specVersions;
   }
 
   Object.assign(payload, provenance);

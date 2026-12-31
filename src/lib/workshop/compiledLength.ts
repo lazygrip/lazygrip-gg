@@ -1,4 +1,5 @@
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
+import { pausePresses } from "./gripPause";
 import { macroLength } from "./macroLength";
 
 // How long each step box really is once GRIP-EMS has written the If conditions
@@ -14,6 +15,9 @@ export interface LengthNode {
   macro?: string;
   disabled?: boolean;
   clicks?: number;
+  ms?: number;
+  gcd?: number;
+  legacyOrder?: boolean;
   repeat?: number;
   variable?: string;
   children?: LengthNode[];
@@ -178,7 +182,7 @@ function compileNode(node: LengthNode): Compiled[] {
     return node.macro?.trim() ? [{ text: node.macro, ids: [node.id] }] : [];
   }
   if (node.type === "pause") {
-    const presses = Math.min(MAX_PER_BRANCH, Math.max(1, Math.floor(Number(node.clicks) || 1)));
+    const presses = Math.min(MAX_PER_BRANCH, pausePresses({ ...node }));
     return Array.from({ length: presses }, () => ({ text: "", ids: [] }));
   }
   if (node.type === "loop") {

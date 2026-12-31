@@ -81,6 +81,16 @@ export {
   summarizeContextOverrides
 } from "./gripContextOverrides";
 export {
+  normalizeLevelVersions,
+  exportLevelVersions,
+  adjustLevelVersionsAfterVersionDelete
+} from "./gripLevelVersions";
+export {
+  normalizeSpecVersions,
+  exportSpecVersions,
+  adjustSpecVersionsAfterVersionDelete
+} from "./gripVersionNumbers";
+export {
   extractTalentStringFromText,
   findTalentStringInComments,
   isLikelyTalentString,

@@ -16,6 +16,7 @@ import {
   enrichSequence,
   formatEpoch
 } from "./gripEnvelope";
+import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -578,12 +579,14 @@ function stepCharCount(step: LooseRecord): number {
 function flattenActions(actions: unknown[], output: FlatSteps, flavour: CatalogFlavour): void {
   for (const action of actions) {
     const node = normalizeRecord(action);
-    if (!node.disabled && !node.Disabled) {
+    const waitsNothing = String(node.type || node.Type || "").toLowerCase() === "pause" && pausePresses(node) === 0;
+    if (!node.disabled && !node.Disabled && !waitsNothing) {
       flattenAction(node, output, flavour);
       continue;
     }
 
-    // A switched-off block stays in the list, with a mark on every step it holds.
+    // A switched-off block stays in the list, with a mark on every step it holds. A Pause that waits nothing gets the
+    // same mark, because the game has no step for it.
     const hidden: FlatSteps = { all: [], live: [] };
     flattenAction(node, hidden, flavour);
     for (const step of hidden.all) {
@@ -643,8 +646,7 @@ function flattenAction(node: LooseRecord, output: FlatSteps, flavour: CatalogFla
   }
 
   if (type === "pause") {
-    const text = node.ms ? `/pause ${node.ms}ms` : node.gcd ? `/pause ${node.gcd} gcd` : `/pause ${node.clicks || 1} clicks`;
-    appendMacroSteps(output, text, node, flavour);
+    appendMacroSteps(output, pauseStepText(node), node, flavour);
     return;
   }
 
@@ -873,13 +875,14 @@ function normalizeGripAction(action: unknown, index: number, flavour: CatalogFla
   }
 
   if (type === "pause") {
-    const clicks = node.clicks || node.Clicks || 1;
+    const { clicks, ms, gcd } = pauseLength(node);
+    const length = gcd !== undefined ? `${gcd} GCD` : ms !== undefined ? `${ms} ms` : `${clicks} clicks`;
     const customLabel = firstString(node, ["label", "Label", "name", "Name"]);
     return {
       index,
       kind: "Pause",
       depth,
-      label: customLabel || `Pause · ${clicks} clicks`,
+      label: customLabel || `Pause · ${length}`,
       text: "",
       children: []
     };

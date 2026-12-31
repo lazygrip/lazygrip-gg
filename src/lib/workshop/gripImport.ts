@@ -19,6 +19,9 @@ import {
 import type { CatalogFlavour } from "./spellCatalog";
 import { normalizeResetModifiers } from "./gripResetModifiers";
 import { normalizeContextOverrides } from "./gripContextOverrides";
+import { normalizeLevelVersions } from "./gripLevelVersions";
+import { normalizeSpecVersions } from "./gripVersionNumbers";
+import { pauseLength } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -136,20 +139,6 @@ function attachImportedMetadata(target: LooseRecord, node: LooseRecord): LooseRe
   return target;
 }
 
-function pauseClicks(node: LooseRecord): number {
-  const clicks = Number(node.clicks || node.Clicks);
-  if (Number.isFinite(clicks) && clicks > 0) {
-    return Math.floor(clicks);
-  }
-
-  const ms = Number(node.ms || node.Ms);
-  if (Number.isFinite(ms) && ms > 0) {
-    return Math.max(1, Math.ceil(ms / 250));
-  }
-
-  return 1;
-}
-
 function mapRawAction(action: unknown, warnings: string[]): LooseRecord | null {
   const node = normalizeRecord(action);
   const type = String(node.type || node.Type || "").toLowerCase();
@@ -204,7 +193,7 @@ function mapRawAction(action: unknown, warnings: string[]): LooseRecord | null {
   }
 
   if (type === "pause") {
-    return attachImportedMetadata({ id: newNodeId(), type: "pause", clicks: pauseClicks(node) }, node);
+    return attachImportedMetadata({ id: newNodeId(), type: "pause", ...pauseLength(node) }, node);
   }
 
   if (type === "embed") {
@@ -249,19 +238,10 @@ function mapStepsToBuilder(steps: LooseRecord[] | null | undefined, warnings: st
       continue;
     }
 
-    const pauseMsMatch = text.match(/^\/pause\s+(\d+)\s*ms$/i);
-    if (pauseMsMatch) {
-      actions.push({
-        id: newNodeId(),
-        type: "pause",
-        clicks: Math.max(1, Math.ceil(Number(pauseMsMatch[1]) / 250))
-      });
-      continue;
-    }
-
-    const pauseClicksMatch = text.match(/^\/pause\s+(\d+)\s*clicks?$/i);
-    if (pauseClicksMatch) {
-      actions.push({ id: newNodeId(), type: "pause", clicks: Number(pauseClicksMatch[1]) });
+    const pauseMatch = text.match(/^\/pause\s+(\d+(?:\.\d+)?)\s*(ms|gcd|clicks?)$/i);
+    if (pauseMatch) {
+      const unit = pauseMatch[2].toLowerCase();
+      actions.push({ id: newNodeId(), type: "pause", ...pauseLength({ [unit === "click" ? "clicks" : unit]: pauseMatch[1] }) });
       continue;
     }
 
@@ -404,6 +384,11 @@ function importSequence(
     return null;
   }
 
+  // Its keys are the ids of one character's saved talent builds, which mean nothing to anybody else.
+  if (Object.keys(rawSequence?.loadoutVersions || {}).length) {
+    warnings.push(`Versions tied to a saved talent build were left out of "${sequence.name || "Untitled"}", because those builds exist only on the character that made them.`);
+  }
+
   const resolved = resolveSequenceHelpAndComments(rawSequence || sequence);
 
   return {
@@ -429,6 +414,8 @@ function importSequence(
         || sequence.ContextOverrides,
       versions.length
     ),
+    levelVersions: normalizeLevelVersions(rawSequence?.levelVersions || sequence.levelVersions, versions.length),
+    specVersions: normalizeSpecVersions(rawSequence?.specVersions || sequence.specVersions, versions.length),
     versions
   };
 }

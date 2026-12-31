@@ -1,8 +1,10 @@
+import { playedSteps } from "@/lib/sequence-steps";
 import { encodeEMSExport, GRIP_PREFIX, GRIP_FORMAT_VERSION, versionNameField } from "./emsEncoder";
 import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
+import { pauseLength, pausePresses } from "./gripPause";
 import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
@@ -266,7 +268,8 @@ function mapBlocksToActions(
     .filter((action): action is LooseRecord => Boolean(action));
 
   // A Repeat block runs between the steps beside it. With no step beside them, the Repeat blocks are the steps, in order.
-  const live = actions.filter(action => !action.disabled);
+  // A Pause that waits nothing is no step.
+  const live = actions.filter(action => !action.disabled && (action.type !== "pause" || pausePresses(action) > 0));
   if (live.every(action => action.interval !== undefined)) {
     live.forEach(action => delete action.interval);
   }
@@ -355,24 +358,23 @@ function mapEnabledBlock(
   }
 }
 
+// As the addon's own import reads a Pause: a time wins over clicks, and text that is no number is 1000 milliseconds.
+// The time goes on as a time, because the addon works out its presses from the player's haste and click rate.
+// legacyOrder is the addon's mark for a block that keeps the timing of its source.
 function mapPauseBlock(block: LooseRecord): LooseRecord {
-  const ms = block.ms;
+  const pause = { type: "pause", legacyOrder: true };
+  const ms = String(block.ms ?? "").trim();
   if (ms === "GCD" || ms === "~~GCD~~") {
-    return { type: "pause", clicks: 2 };
+    return { ...pause, gcd: 1 };
   }
-
-  if (block.clicks && block.clicks > 0) {
-    return { type: "pause", clicks: block.clicks };
+  if (ms) {
+    return { ...pause, ...pauseLength({ ...pause, ms: Number.isFinite(Number(ms)) ? ms : 1000 }) };
   }
-
-  if (ms !== undefined && ms !== null && ms !== "") {
-    const parsed = Number(ms);
-    if (Number.isFinite(parsed) && parsed > 0) {
-      return { type: "pause", clicks: Math.max(1, Math.ceil(parsed / 250)) };
-    }
+  if (Number(block.clicks) >= 2) {
+    return { ...pause, ...pauseLength({ ...pause, clicks: block.clicks }) };
   }
-
-  return { type: "pause", clicks: 1 };
+  // One click or none waits nothing at the source. Switched off, the Pause keeps its place, and it can be switched on.
+  return { ...pause, gcd: 1, disabled: true };
 }
 
 /**
@@ -417,18 +419,8 @@ function clampLoopRepeat(value: unknown): number {
   return Math.min(LOOP_REPEAT_MAX, Math.floor(parsed));
 }
 
-function withoutDisabled(actions: LooseRecord[]): LooseRecord[] {
-  return actions.filter(action => !action.disabled).map(action => {
-    if (!Array.isArray(action.children)) {
-      return action;
-    }
-    const children = action.type === "if" ? action.children.map(withoutDisabled) : withoutDisabled(action.children);
-    return { ...action, children };
-  });
-}
-
 function buildExportSteps(actions: LooseRecord[]): string[] {
-  return stepsFromActions(withoutDisabled(actions))
+  return playedSteps(stepsFromActions(actions))
     .map(step => formatStepForExport(step))
     .filter(Boolean);
 }

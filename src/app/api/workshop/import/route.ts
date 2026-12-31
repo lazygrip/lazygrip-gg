@@ -39,6 +39,8 @@ export async function POST(req: NextRequest) {
     url: seq.url || '',
     contentTypes: Array.isArray(seq.contentTypes) ? seq.contentTypes : [],
     contextOverrides: seq.contextOverrides || {},
+    levelVersions: seq.levelVersions || [],
+    specVersions: seq.specVersions || {},
     classId: seq.classId,
     specId: seq.specId,
     defaultVersion: seq.defaultVersion,

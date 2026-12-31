@@ -36,7 +36,7 @@ export default function ValidatingPage() {
           Repair is the quickest way to catch problems before they cost you a key.
         </p>
         <p style={{ marginBottom: 12 }}>
-          It checks for things like steps over the 255 character limit, renamed spells and missing variables, shows a health score in the editor and fixes most issues in one click.
+          It checks for things like steps over the 255 character limit, renamed spells, missing variables and (since v2.5.0) brackets that don&apos;t match and slash commands nothing knows, shows a health score in the editor and fixes most issues in one click.
         </p>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>

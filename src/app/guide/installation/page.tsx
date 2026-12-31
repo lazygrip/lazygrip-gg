@@ -138,6 +138,10 @@ export default function InstallationPage() {
           solution="Update to v2.4.30 or later and log in again so your macros get their new text. Before that the macro moved the sequence along without casting. Lines such as /castsequence, /startattack, /targetenemy, /run and a cast at your cursor still only work from the key you set in EMS, and the Steps tab, the Repair window and /gems health point them out."
         />
         <TroubleshootItem
+          problem="A spell in an imported sequence turned into a different one after a login"
+          solution="Update to v2.5.1 or later. Older versions could rename a talent spell at login (Barbed Shot into Steady Shot, for one), and the names come back at your next login with that talent picked. If you saved the step while it was renamed, type the spell in once more."
+        />
+        <TroubleshootItem
           problem="Sequence fires once then stops"
           solution="GRIP-EMS advances one step for each keypress it receives, so one press fires one step and then waits for your next press. Press the key again for every step you want to fire."
         />
@@ -171,6 +175,8 @@ export default function InstallationPage() {
             { cmd: '/gems settings', desc: 'Opens settings including Cvar Health' },
             { cmd: '/gems binds', desc: 'Shows all currently bound sequences for your active spec' },
             { cmd: '/gems keys', desc: 'Checks every sequence, vehicle, and pet battle key against your saved bindings and names conflicts' },
+            { cmd: '/gems health', desc: 'Lists what is stopping your sequences from running and what to do about each (v2.4.29 and later)' },
+            { cmd: '/gems refused', desc: 'Shows the casts the game refused in your last fights and why (v2.5.0 and later)' },
             { cmd: '/gems debug', desc: 'Turns debug output to chat on or off, useful when something is not firing' },
             { cmd: '/gems debugwindow', desc: 'Opens the debug window with additional diagnostic information' },
             { cmd: '/gems validate', desc: 'Runs spell validation across all your sequences and reports stale spells' },

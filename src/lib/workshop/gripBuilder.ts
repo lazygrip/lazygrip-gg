@@ -13,6 +13,7 @@ import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog
 import type { CatalogFlavour } from "./spellCatalog";
 import { exportResetModifiers } from "./gripResetModifiers";
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
+import { pauseLength, pausePresses, pauseStepText } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -82,20 +83,11 @@ function clampLoopRepeat(value: unknown): number {
 
 function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour: CatalogFlavour): string[] {
   const steps: string[] = [];
-  const disabledSeen = new Set();
 
   function appendAction(node: LooseRecord): void {
     const macro = formatMacroForGripExport(node.macro || "", flavour, node.spellIds);
     if (!macro.trim()) {
       return;
-    }
-
-    if (node.disabled) {
-      const key = node.id || macro;
-      if (disabledSeen.has(key)) {
-        return;
-      }
-      disabledSeen.add(key);
     }
 
     spendStep(budget);
@@ -110,7 +102,8 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
   // shape already living in normalizeGripAction, which threads a depth parameter
   // that nothing ever compares.
   function walk(node: LooseRecord, depth: number): void {
-    if (!node || typeof node !== "object") {
+    // The game has no step for a switched-off block or for anything inside it.
+    if (!node || typeof node !== "object" || node.disabled || node.Disabled) {
       return;
     }
 
@@ -138,11 +131,10 @@ function buildGripFlatSteps(actions: LooseRecord[], budget: StepBudget, flavour:
     }
 
     if (type === "pause") {
-      const clicks = Number(node.clicks);
-      spendStep(budget);
-      steps.push(Number.isFinite(clicks) && clicks > 0
-        ? `/pause ${Math.floor(clicks)} clicks`
-        : "/pause 1 clicks");
+      if (pausePresses(node) > 0) {
+        spendStep(budget);
+        steps.push(pauseStepText(node));
+      }
       return;
     }
 
@@ -196,28 +188,33 @@ function createActionNormalizer(
   warnings: string[],
   contextLabel: string,
   flavour: CatalogFlavour
-): (list: LooseRecord[], depth: number, inside: string) => LooseRecord[] {
-  function warn(message: string): void {
-    warnings.push(prefixWarning(contextLabel, message));
-  }
+): (list: LooseRecord[], depth: number, inside: string, isOff: boolean) => LooseRecord[] {
 
   // A block is named the way the builder labels it: by its place among blocks of
   // the same kind in the same list, then by whatever holds that list.
-  function normalizeList(list: LooseRecord[], depth: number, inside: string): LooseRecord[] {
+  // isOff says that a block around the list is switched off.
+  function normalizeList(list: LooseRecord[], depth: number, inside: string, isOff: boolean): LooseRecord[] {
     const seen: Record<string, number> = {};
     return list
       .map((child: LooseRecord) => {
         const kind = String(child?.type || "action").toLowerCase();
         seen[kind] = (seen[kind] || 0) + 1;
         const title = kind === "action" ? "Step" : kind.charAt(0).toUpperCase() + kind.slice(1);
-        return normalize(child, depth, `${title} ${seen[kind]}${inside}`);
+        return normalize(child, depth, `${title} ${seen[kind]}${inside}`, isOff || Boolean(child?.disabled || child?.Disabled));
       })
       .filter(Boolean) as LooseRecord[];
   }
 
-  function normalize(action: LooseRecord, depth: number, name: string): LooseRecord | null {
+  function normalize(action: LooseRecord, depth: number, name: string, isOff: boolean): LooseRecord | null {
     if (!action || typeof action !== "object") {
       return null;
+    }
+
+    // Nothing in a switched-off block plays, so there is nothing to warn about until it is on.
+    function warn(message: string): void {
+      if (!isOff) {
+        warnings.push(prefixWarning(contextLabel, message));
+      }
     }
 
     const type = String(action.type || "action").toLowerCase();
@@ -241,7 +238,7 @@ function createActionNormalizer(
 
     if (type === "loop") {
       assertDepthWithinLimit(depth + 1);
-      const children = normalizeList(action.children || [], depth + 1, ` in ${name}`);
+      const children = normalizeList(action.children || [], depth + 1, ` in ${name}`, isOff);
 
       if (!children.length) {
         warn(`${name} has nothing filled in, so it isn't in your export yet. Put a spell in a step inside it, or delete it with the trash can.`);
@@ -257,23 +254,13 @@ function createActionNormalizer(
     }
 
     if (type === "pause") {
-      const clicks = Number(action.clicks);
-      if (Number.isFinite(clicks) && clicks > 0) {
-        return attachNodeMetadata({ type: "pause", clicks: Math.floor(clicks) }, action);
-      }
-
-      const ms = Number(action.ms);
-      if (Number.isFinite(ms) && ms > 0) {
-        return attachNodeMetadata({ type: "pause", clicks: Math.max(1, Math.ceil(ms / 250)) }, action);
-      }
-
-      return attachNodeMetadata({ type: "pause", clicks: 1 }, action);
+      return attachNodeMetadata({ type: "pause", ...pauseLength(action) }, action);
     }
 
     if (type === "if") {
       assertDepthWithinLimit(depth + 1);
-      const thenBranch = normalizeList(action.then || action.children?.[0] || [], depth + 1, ` under Then in ${name}`);
-      const elseBranch = normalizeList(action.else || action.children?.[1] || [], depth + 1, ` under Else in ${name}`);
+      const thenBranch = normalizeList(action.then || action.children?.[0] || [], depth + 1, ` under Then in ${name}`, isOff);
+      const elseBranch = normalizeList(action.else || action.children?.[1] || [], depth + 1, ` under Else in ${name}`, isOff);
 
       if (!thenBranch.length && !elseBranch.length) {
         warn(`${name} has nothing filled in under Then or Else, so it isn't in your export yet. Put a spell in a step there, or delete it with the trash can.`);
@@ -334,16 +321,13 @@ function buildVersionPayload(
 ): LooseRecord {
   const normalizeList = createActionNormalizer(warnings, contextLabel, flavour);
   const sourceActions = version.actions || [];
-  const actions = normalizeList(sourceActions, 0, "");
+  const actions = normalizeList(sourceActions, 0, "", false);
 
   if (!actions.length) {
     throw new Error(prefixWarning(contextLabel, "Add at least one block with macro text."));
   }
 
   const steps = buildGripFlatSteps(sourceActions, budget, flavour);
-  if (!steps.length) {
-    warnings.push(prefixWarning(contextLabel, "No exportable steps were found in this version."));
-  }
 
   return {
     ...versionNameField(version.name),
@@ -372,6 +356,23 @@ function buildVersionPayload(
 // the build page starts a new collection on the retail patch.
 function modelCatalogFlavour(model: BuilderModel): CatalogFlavour {
   return catalogFlavourForPatch(model.exportMeta?.wowPatch);
+}
+
+// What GRIP-EMS does with a version that has no steps. Its import of a collection leaves a
+// sequence out when the version it would play has none, and that version can be the default
+// or one picked by content type, spec or level. A sequence on its own is always imported.
+function noStepsWarning(payload: LooseRecord, number: number, isCollection: boolean): string {
+  const isDefault = payload.defaultVersion === number;
+  const isPicked = isDefault
+    || Object.values(payload.contextOverrides || {}).includes(number)
+    || Array.from(payload.specVersions?.values() || []).includes(number)
+    || (payload.levelVersions || []).some((row: LooseRecord) => row.version === number);
+  const effect = isCollection && isPicked
+    ? "GRIP-EMS leaves a sequence out of a collection import when the version it would play has no steps, so switch a block on."
+    : isDefault
+      ? "GRIP-EMS still imports it, but the key does nothing until you switch a block on."
+      : "The key does nothing while this version plays.";
+  return `Nothing here plays, because every filled block is switched off or waits for nothing. ${effect}`;
 }
 
 function buildSequencePayload(sequence: LooseRecord, model: BuilderModel, warnings: string[], budget: StepBudget): LooseRecord {
@@ -403,19 +404,23 @@ function buildSequencePayload(sequence: LooseRecord, model: BuilderModel, warnin
 
   const exportMeta = model.exportMeta || {};
 
-  return {
-    name,
-    payload: {
-      icon: DEFAULT_ICON,
-      description: String(sequence.description || "").trim(),
-      classID: Number(sequence.classId) || 0,
-      specID: sequence.specId ? Number(sequence.specId) : null,
-      defaultVersion,
-      versions,
-      ...enrichSequencePayload(sequence, model, versions),
-      ...(sequencePatch ? { wowPatch: sequencePatch } : {})
-    } as LooseRecord
+  const payload: LooseRecord = {
+    icon: DEFAULT_ICON,
+    description: String(sequence.description || "").trim(),
+    classID: Number(sequence.classId) || 0,
+    specID: sequence.specId ? Number(sequence.specId) : null,
+    defaultVersion,
+    versions,
+    ...enrichSequencePayload(sequence, model, versions),
+    ...(sequencePatch ? { wowPatch: sequencePatch } : {})
   };
+  versions.forEach((version: LooseRecord, index: number) => {
+    if (!version.steps.length) {
+      const label = buildVersionContextLabel(model, sequence, sequence.versions[index], index);
+      warnings.push(prefixWarning(label, noStepsWarning(payload, index + 1, model.sequences.length > 1)));
+    }
+  });
+  return { name, payload };
 }
 
 function buildGripFromModel(model: BuilderModel): BuildResult {

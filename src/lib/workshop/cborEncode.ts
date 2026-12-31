@@ -4,6 +4,7 @@ type CborEncodable =
   | number
   | string
   | CborEncodable[]
+  | Map<number, CborEncodable>
   | { [key: string]: CborEncodable };
 
 export function encodeCbor(value: CborEncodable): Buffer {
@@ -15,8 +16,16 @@ export function encodeCbor(value: CborEncodable): Buffer {
     return Buffer.from([value ? 0xf5 : 0xf4]);
   }
 
-  if (typeof value === "number" && Number.isInteger(value) && value >= 0) {
+  if (typeof value === "number" && Number.isInteger(value) && value >= 0 && value <= 0xffffffff) {
     return encodeUnsignedInteger(value);
+  }
+
+  // A fraction, such as a pause of 1.5 global cooldowns, and a number too large for four bytes.
+  if (typeof value === "number" && Number.isFinite(value)) {
+    const buffer = Buffer.alloc(9);
+    buffer[0] = 0xfb;
+    buffer.writeDoubleBE(value, 1);
+    return buffer;
   }
 
   if (typeof value === "string") {
@@ -27,6 +36,12 @@ export function encodeCbor(value: CborEncodable): Buffer {
   if (Array.isArray(value)) {
     const chunks = value.map(encodeCbor);
     return Buffer.concat([encodeLength(4, value.length), ...chunks]);
+  }
+
+  // The keys of a Map stay numbers. Those of a plain object are text, which Lua does not find under a number.
+  if (value instanceof Map) {
+    const chunks = [...value].flatMap(([key, child]) => [encodeCbor(key), encodeCbor(child)]);
+    return Buffer.concat([encodeLength(5, value.size), ...chunks]);
   }
 
   if (typeof value === "object") {
