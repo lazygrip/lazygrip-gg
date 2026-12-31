@@ -659,6 +659,16 @@ function getCatalogCandidates(flavour: CatalogFlavour): Array<{ label: string; p
       path: bundledJsonPath,
       loader: loadJsonCatalogFile
     });
+  } else if (process.env.LG_HOST === "cloudflare") {
+    // A Cloudflare Worker has no project files on disk, so there the same JSON
+    // comes out of the bundle. Vercel, local dev and npm test never get here.
+    candidates.push({
+      label: `bundled ${files.json}`,
+      path: bundledJsonPath,
+      loader: () => parseJsonCatalog(flavour === "forever"
+        ? require("../data/spell-catalog-forever.json")
+        : require("../data/spell-catalog.json"))
+    });
   }
 
   if (flavour === "retail" && process.env.SPELL_CATALOG_PATH) {
@@ -694,7 +704,10 @@ function getCatalogCandidates(flavour: CatalogFlavour): Array<{ label: string; p
 }
 
 function loadJsonCatalogFile(filePath: string) {
-  const payload = JSON.parse(fs.readFileSync(filePath, "utf8"));
+  return parseJsonCatalog(JSON.parse(fs.readFileSync(filePath, "utf8")));
+}
+
+function parseJsonCatalog(payload: any) {
   const spells = new Map<number, string>();
 
   for (const [spellId, spellName] of Object.entries(payload.spells || {})) {
