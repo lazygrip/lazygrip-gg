@@ -6,6 +6,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { ArrowLeft, Ban, Flag, MessageCircle, Send } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { sanitizeAvatarUrl } from '@/lib/url-safety'
+import { pictureSrc } from '@/lib/picture-url'
 
 const MAX_LENGTH = 2000
 const POLL_MS = 10_000
@@ -47,7 +48,7 @@ function Avatar({ person, size }: { person: Pick<Person, 'username' | 'avatar_ur
         // Avatars are served from the Supabase storage host, which is not in
         // next.config.js images.remotePatterns, so next/image would refuse them.
         // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-        ? <img src={url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        ? <img src={pictureSrc(url)} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
         : (person.username?.[0]?.toUpperCase() ?? '?')}
     </div>
   )

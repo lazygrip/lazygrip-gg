@@ -4,6 +4,7 @@ import { formatDistanceToNow } from 'date-fns'
 import { WOW_CLASSES, CONTENT_TYPES, getClassColor } from '@/lib/wow-data'
 import { TOP_SEQUENCES_PER_AUTHOR, fetchHomeStats, fetchTrendingSequences, fetchRecentSequences, fetchCurrentPatchTicker, fetchTopCreators } from '@/lib/home-stats'
 import { sanitizeAvatarUrl } from '@/lib/url-safety'
+import { pictureSrc } from '@/lib/picture-url'
 import Card from '@/components/ui/Card'
 import Badge from '@/components/ui/Badge'
 import StatBlock from '@/components/ui/StatBlock'
@@ -466,7 +467,7 @@ export default async function HomePage() {
                             // Avatars are served from the Supabase storage host, which is not in
                             // next.config.js images.remotePatterns, so next/image would refuse them.
                             // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-                            ? <img src={safeAvatarUrl} alt={creator.username} className="home-lb-avatar-img" />
+                            ? <img src={pictureSrc(safeAvatarUrl)} alt={creator.username} className="home-lb-avatar-img" />
                             : initial
                           }
                         </div>

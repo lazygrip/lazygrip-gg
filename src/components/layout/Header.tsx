@@ -6,6 +6,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useEffect, useState, useRef } from 'react'
 import { useTheme } from '@/components/ThemeProvider'
 import { sanitizeAvatarUrl } from '@/lib/url-safety'
+import { pictureSrc } from '@/lib/picture-url'
 import SequenceMark from '@/components/ui/SequenceMark'
 
 // Every Link here is prefetch={false}, for the same reason the homepage's are. The targets
@@ -400,7 +401,7 @@ export default function Header() {
                       // Avatars are served from the Supabase storage host, which is not in
                       // next.config.js images.remotePatterns, so next/image would refuse them.
                       // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-                      ? <img src={safeAvatarUrl} alt={username ?? 'avatar'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ? <img src={pictureSrc(safeAvatarUrl)} alt={username ?? 'avatar'} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       : initial
                     }
                   </div>

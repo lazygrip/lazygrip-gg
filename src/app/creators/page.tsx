@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { Users, Eye } from 'lucide-react'
 import { fetchTopCreators } from '@/lib/home-stats'
 import { sanitizeAvatarUrl } from '@/lib/url-safety'
+import { pictureSrc } from '@/lib/picture-url'
 import Card from '@/components/ui/Card'
 
 // Public directory, no auth/cookies touched (fetchTopCreators runs through the
@@ -93,7 +94,7 @@ export default async function CreatorsPage() {
                       // Avatars are served from the Supabase storage host, which is not in
                       // next.config.js images.remotePatterns, so next/image would refuse them.
                       // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-                      ? <img src={safeAvatarUrl} alt={creator.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                      ? <img src={pictureSrc(safeAvatarUrl)} alt={creator.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                       : initial
                     }
                   </div>

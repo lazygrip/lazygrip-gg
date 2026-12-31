@@ -3,6 +3,7 @@ import Link from 'next/link'
 import { createClient } from '@/lib/supabase/server'
 import { notFound, permanentRedirect } from 'next/navigation'
 import { cssUrl, sanitizeAvatarUrl, sanitizeBannerUrl } from '@/lib/url-safety'
+import { pictureSrc } from '@/lib/picture-url'
 import { getClassColor, CONTENT_TYPES } from '@/lib/wow-data'
 import StatBlock from '@/components/ui/StatBlock'
 import ProfileTabs, { type SequenceRowData } from './ProfileTabs'
@@ -156,7 +157,7 @@ export default async function UserProfilePage(props: Props) {
   // `url("...")` so there is no shape in which the value reaches a stylesheet
   // unquoted -- which is what audit F7.1 was. Null here falls through to the
   // gradient below exactly as a null banner_url always has.
-  const bannerCss = cssUrl(safeBannerUrl)
+  const bannerCss = cssUrl(safeBannerUrl ? pictureSrc(safeBannerUrl) : null)
   const joinDate = new Date(profile.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long' })
 
   // Owner's own dashboard data -- both reads are RLS-gated to "the
@@ -327,7 +328,7 @@ export default async function UserProfilePage(props: Props) {
               // Avatars are served from the Supabase storage host, which is not in
               // next.config.js images.remotePatterns, so next/image would refuse them.
               // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-              ? <img src={safeAvatarUrl} alt={profile.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <img src={pictureSrc(safeAvatarUrl)} alt={profile.username} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : initial
             }
           </div>

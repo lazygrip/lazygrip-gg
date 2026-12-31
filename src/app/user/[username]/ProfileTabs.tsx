@@ -17,6 +17,8 @@ import {
   sanitizeBannerUrl,
   UPLOAD_EXTENSION_REJECTED_MESSAGE,
 } from '@/lib/url-safety'
+import { shrinkImage } from '@/lib/shrink-image'
+import { pictureSrc } from '@/lib/picture-url'
 import { getClassColor, CONTENT_TYPES } from '@/lib/wow-data'
 import type { ViewTrendPoint, ActivityItem } from '@/lib/creator-dashboard'
 
@@ -983,7 +985,7 @@ function SettingsTab({ profile, publishedSequences }: {
   // was self-inflicted rather than reachable by a visitor -- fixed anyway,
   // because leaving one of two identical sinks quoted and the other not is how
   // the unquoted shape gets copied forward into a third.
-  const bannerCss = cssUrl(safeBannerUrl)
+  const bannerCss = cssUrl(safeBannerUrl ? pictureSrc(safeBannerUrl) : null)
   const [uploadingBanner, setUploadingBanner] = useState(false)
   const [bannerSaved, setBannerSaved] = useState(false)
 
@@ -1086,11 +1088,13 @@ function SettingsTab({ profile, publishedSequences }: {
 
     setUploadingAvatar(true)
 
-    const path = `${profile.id}.${ext}`
+    const picture = await shrinkImage(file, 'avatar')
+    const path = `${profile.id}.${allowedUploadExtension(picture.name, picture.type) ?? ext}`
 
+    // A year of caching is safe: the ?t= below changes with every upload.
     const { error: uploadError } = await supabase.storage
       .from('avatars')
-      .upload(path, file, { upsert: true })
+      .upload(path, picture, { upsert: true, cacheControl: '31536000' })
 
     if (uploadError) {
       alert('Upload failed: ' + uploadError.message)
@@ -1120,11 +1124,13 @@ function SettingsTab({ profile, publishedSequences }: {
 
     setUploadingBanner(true)
 
-    const path = `${profile.id}.${ext}`
+    const picture = await shrinkImage(file, 'banner')
+    const path = `${profile.id}.${allowedUploadExtension(picture.name, picture.type) ?? ext}`
 
+    // A year of caching is safe: the ?t= below changes with every upload.
     const { error: uploadError } = await supabase.storage
       .from('banners')
-      .upload(path, file, { upsert: true })
+      .upload(path, picture, { upsert: true, cacheControl: '31536000' })
 
     if (uploadError) {
       alert('Upload failed: ' + uploadError.message)
@@ -1481,7 +1487,7 @@ function SettingsTab({ profile, publishedSequences }: {
               // Avatars are served from the Supabase storage host, which is not in
               // next.config.js images.remotePatterns, so next/image would refuse them.
               // eslint-disable-next-line @next/next/no-img-element -- avatar host is not an allowed next/image host
-              ? <img src={safeAvatarUrl} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+              ? <img src={pictureSrc(safeAvatarUrl)} alt="avatar" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
               : initial
             }
           </div>

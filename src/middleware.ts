@@ -130,6 +130,6 @@ export const config = {
   matcher: [
     // Static files and server-to-server endpoints need no nonce and carry no
     // session, so they never reach this function.
-    '/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|sitemap.xml|api/relay|api/csp-report|api/cron|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|txt)$).*)',
+    '/((?!_next/static|_next/image|favicon.ico|icon.png|apple-icon.png|sitemap.xml|api/relay|api/csp-report|api/cron|pic/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|woff2|txt)$).*)',
   ],
 }
