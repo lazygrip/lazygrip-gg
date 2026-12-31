@@ -52,7 +52,7 @@ export default function WowForeverPage() {
         }}
       >
         <AlertTriangle size={11} />
-        The newest GRIP-EMS release (v2.6.0) was last checked December 29, 2026 and the game builds December 28, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and nothing in v2.6.0 has been run in game by us.
+        The newest GRIP-EMS release (v2.7.0) was last checked December 31, 2026 and the game builds December 28, and a lot of what&apos;s further down is older than that. The launch-night readings from November 4 rest on Sataana alone (we couldn&apos;t find them backed up anywhere public), and all we know of v2.7.0 in the game is what Sataana tried in the last build before it: on a level 39 Mage it loaded with no Lua errors and added its three ready Mage sequences. None of them has been played in a fight.
       </div>
 
       <GuideSection title="What is confirmed">
@@ -60,7 +60,7 @@ export default function WowForeverPage() {
           Yes, it runs. On launch night, November 4, Sataana put a development build (the one after v2.4.22) on a fresh level 1 Mage on the live client, and it loaded with no Lua errors, imported a Fire Mage string as three sequences and still had all three after a UI reload. He hadn&apos;t run one of them in a fight, and nobody has told us they&apos;ve confirmed a sequence plays correctly on Forever, so loading and saving are confirmed and playing isn&apos;t.
         </p>
         <p style={{ marginBottom: 12 }}>
-          Install the newest release (v2.6.0 as of December 29) the same way you would on retail. Forever has had its own spell list since v2.4.26, and where you know more than one rank of a spell EMS takes the highest one, the way the game does. From v2.5.0 on the spell lists show the rank of each row, and Repair points out a rank you haven&apos;t learned yet. Once you have a second talent group, Keybinds for each talent group in the General settings gives each group its own keys. If you&apos;re still on v2.4.20 or v2.4.20-hotfix, update, because v2.4.20 stopped with a Lua error at every Forever login (v2.4.21 fixed it).
+          Install the newest release (v2.7.0 as of December 31) the same way you would on retail. It comes with ready sequences for 25 Forever specs, tried in a simulator only, and you choose which ones to add. Forever has had its own spell list since v2.4.26, and where you know more than one rank of a spell EMS takes the highest one, the way the game does. From v2.5.0 on the spell lists show the rank of each row, and Repair points out a rank you haven&apos;t learned yet. Once you have a second talent group, Keybinds for each talent group in the General settings gives each group its own keys. If you&apos;re still on v2.4.20 or v2.4.20-hotfix, update, because v2.4.20 stopped with a Lua error at every Forever login (v2.4.21 fixed it).
         </p>
         <p>
           The addon declares interface <code style={guideCodeStyle}>16001</code>, which is what the live 1.60.1 client uses (the newest build we&apos;ve seen is 71619 from December 22). A 1.60.2 test realm is up with <code style={guideCodeStyle}>16002</code>, which GRIP-EMS doesn&apos;t declare yet, so if that goes live before an update the game may mark the addon out of date, and ticking Load out of date AddOns should get you through (that&apos;s our reading, not something we&apos;ve tested).
