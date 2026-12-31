@@ -23,7 +23,7 @@ export const WOW_CLASSES: WowClass[] = [
       { id: 102, name: 'Balance', role: 'dps', heroTalents: ['Elune\'s Chosen', 'Keeper of the Grove'] },
       { id: 103, name: 'Feral', role: 'dps', heroTalents: ['Wildstalker', 'Druid of the Claw'] },
       { id: 104, name: 'Guardian', role: 'tank', heroTalents: ['Elune\'s Chosen', 'Druid of the Claw'] },
-      { id: 105, name: 'Restoration', role: 'healer', heroTalents: ['Elune\'s Chosen', 'Keeper of the Grove'] },
+      { id: 105, name: 'Restoration', role: 'healer', heroTalents: ['Keeper of the Grove', 'Wildstalker'] },
     ]
   },
   {
@@ -37,9 +37,9 @@ export const WOW_CLASSES: WowClass[] = [
   {
     id: 3, name: 'Hunter', slug: 'hunter', color: '#AAD372',
     specs: [
-      { id: 253, name: 'Beast Mastery', role: 'dps', heroTalents: ['Pack Leader', 'Sentinel'] },
+      { id: 253, name: 'Beast Mastery', role: 'dps', heroTalents: ['Pack Leader', 'Dark Ranger'] },
       { id: 254, name: 'Marksmanship', role: 'dps', heroTalents: ['Sentinel', 'Dark Ranger'] },
-      { id: 255, name: 'Survival', role: 'dps', heroTalents: ['Pack Leader', 'Dark Ranger'] },
+      { id: 255, name: 'Survival', role: 'dps', heroTalents: ['Pack Leader', 'Sentinel'] },
     ]
   },
   {
@@ -94,8 +94,8 @@ export const WOW_CLASSES: WowClass[] = [
     id: 9, name: 'Warlock', slug: 'warlock', color: '#8788EE',
     specs: [
       { id: 265, name: 'Affliction', role: 'dps', heroTalents: ['Soul Harvester', 'Hellcaller'] },
-      { id: 266, name: 'Demonology', role: 'dps', heroTalents: ['Hellcaller', 'Diabolist'] },
-      { id: 267, name: 'Destruction', role: 'dps', heroTalents: ['Soul Harvester', 'Diabolist'] },
+      { id: 266, name: 'Demonology', role: 'dps', heroTalents: ['Diabolist', 'Soul Harvester'] },
+      { id: 267, name: 'Destruction', role: 'dps', heroTalents: ['Hellcaller', 'Diabolist'] },
     ]
   },
   {

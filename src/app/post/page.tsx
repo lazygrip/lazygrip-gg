@@ -2001,6 +2001,10 @@ async function runDecode(exportString: string) {
                   <option value="">
                     {heroTalentOptions.length === 0 ? 'Select a spec first...' : 'Select hero talent...'}
                   </option>
+                  {/* A save writes the stored value even when the spec does not list it, so the author has to see it. */}
+                  {form.hero_talent && !heroTalentOptions.includes(form.hero_talent) && (
+                    <option value={form.hero_talent}>{form.hero_talent}</option>
+                  )}
                   {heroTalentOptions.map(ht => (
                     <option key={ht} value={ht}>{ht}</option>
                   ))}

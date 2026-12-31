@@ -11,9 +11,15 @@ on:
 permissions:
   contents: read
 
+# A pull request has one group, so a new push stops its older run; each push to main has its own, so none loses its result.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     env:
       # Build-only placeholders. These are NOT real credentials. next build
       # constructs the Supabase client and evaluates the author-lock secret
@@ -58,6 +64,7 @@ jobs:
   # and issue #78.
   schema-from-scratch:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     services:
       postgres:
         image: postgres:15

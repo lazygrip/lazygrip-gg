@@ -5,7 +5,7 @@
 // tests its route. The title is what a search result shows, so the test goes
 // through the query and the metadata object rather than an extracted helper.
 
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface SeqRow {
   title: string;
@@ -80,6 +80,12 @@ async function metadataFor(slug: string) {
   return mod.generateMetadata({ params: Promise.resolve({ slug }) });
 }
 
+// The first import compiles the page. On a busy PC that took longer than the five seconds
+// a case gets, so it happens here and not in the first case.
+beforeAll(async () => {
+  await import("./page");
+}, 60_000);
+
 beforeEach(() => {
   vi.resetModules();
   sequenceRow = null;
@@ -89,9 +95,18 @@ beforeEach(() => {
 
 describe("generateMetadata, found sequence", () => {
   it("titles the page with the spec, class, one-button macro, patch and author title", async () => {
+    sequenceRow = row({ title: "mfdoom for keys" });
+    const md = await metadataFor("mfdoom-for-keys");
+    const expected = "Affliction Warlock one-button macro, 12.1.5: mfdoom for keys";
+    expect(md.title).toBe(expected);
+    expect(md.openGraph?.title).toBe(expected);
+    expect(md.twitter?.title).toBe(expected);
+  });
+
+  it("leaves out of the title what the author's title already says", async () => {
     sequenceRow = row();
     const md = await metadataFor("mfdoom-affliction-warlock");
-    const expected = "Affliction Warlock one-button macro, 12.1.5: mfdoom affliction warlock";
+    const expected = "One-button macro, 12.1.5: mfdoom affliction warlock";
     expect(md.title).toBe(expected);
     expect(md.openGraph?.title).toBe(expected);
     expect(md.twitter?.title).toBe(expected);
