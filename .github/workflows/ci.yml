@@ -11,9 +11,9 @@ on:
 permissions:
   contents: read
 
-# A new push to a pull request stops the run of the push before it. On main a run that has started always finishes.
+# A pull request has one group, so a new push stops its older run; each push to main has its own, so none loses its result.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:

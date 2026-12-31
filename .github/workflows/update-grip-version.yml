@@ -212,7 +212,7 @@ jobs:
           commit-message: "Auto-update GRIP-EMS version to ${{ steps.fetch_version.outputs.version }}"
           title: "Auto-update GRIP-EMS version to ${{ steps.fetch_version.outputs.version }}"
           body: |
-            Automated update triggered by the daily version-check workflow.
+            Automated update triggered by the version-check workflow.
 
             - Detected version: `${{ steps.fetch_version.outputs.version }}`
             - Previous version: `${{ steps.current_version.outputs.current }}`
