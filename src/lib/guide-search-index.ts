@@ -52,6 +52,13 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
   {
     "page": "/guide/installation",
     "pageTitle": "Installation",
+    "section": "Ready sequences",
+    "href": "/guide/installation#ready-sequences",
+    "body": "If you'd rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a Ready sequences button and so does the import window, Add puts one in your list (Undo Last Import takes it back out), Talents gives you the talent string it was made for and you bind the key yourself. They've only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again."
+  },
+  {
+    "page": "/guide/installation",
+    "pageTitle": "Installation",
     "section": "Binding a key",
     "href": "/guide/installation#binding-a-key",
     "body": "To bind a key to a sequence, open the sequence in the GRIP-EMS editor, go to the Keybind tab and assign a key. Binds are stored per spec, and since v2.4.22 a sequence can have more than one, say a mouse button and a keyboard key. From chat it's /gems bind <sequence> <key> --add to add a key and /gems unbind <sequence> <key> to remove one. ⤢ The Keybind tab with a key already bound. This is where a sequence gets its key, and there is no separate WoW keybind menu entry to hunt for. If you'd rather put a sequence straight onto an action bar slot, Daxomault's GRIP-EMS Actionbutton Override plugin does that, by right-click menu or by dragging from the sequence list. It's optional. On WoW Forever, drag the sequence onto a visible button with override editing switched on, and do it out of combat."
@@ -89,7 +96,7 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Settings",
     "section": "Hold While Channeling",
     "href": "/guide/settings#hold-while-channeling",
-    "body": "Added in v2.4.0 · Works on any channel as of v2.4.14 · Set per sequence version This decides what happens when you press during a channel. Without it that press casts nothing and still uses up a step. With Hold cursor on, the sequence stays on the same step until the channel is done. Hold + release at max also ends an empowered spell like Fire Breath or Upheaval as soon as it hits full rank, so try it first for those. Known issue, still listed in v2.5.1: on some clients Release at max ends the spell at the first rank, with nothing on screen to tell you. If your empowered casts end early, set that version back to Hold cursor. With this set you don't need to write [channeling] or [nochanneling] guards into your steps, which saves characters. [combat] still matters."
+    "body": "Added in v2.4.0 · Works on any channel as of v2.4.14 · Set per sequence version This decides what happens when you press during a channel. Without it that press casts nothing and still uses up a step. With Hold cursor on, the sequence stays on the same step until the channel is done. Hold + release at max also ends an empowered spell like Fire Breath or Upheaval as soon as it hits full rank, so try it first for those. Known issue, still listed in v2.8.0: on some clients Release at max ends the spell at the first rank, with nothing on screen to tell you. If your empowered casts end early, set that version back to Hold cursor. With this set you don't need to write [channeling] or [nochanneling] guards into your steps, which saves characters. [combat] still matters."
   },
   {
     "page": "/guide/settings",
@@ -138,7 +145,7 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Settings",
     "section": "Health Check",
     "href": "/guide/settings#health-check",
-    "body": "/gems health /gems health (v2.4.29 and later) lists what's stopping your sequences from running and what to do about each, things like dead keys, steps the game refuses in combat and settings that matter. It only checks out of combat. From v2.5.0 it also opens Refused Casts ( /gems refused ), which shows what the game turned down in your last 10 fights and why. That list clears when you log out or reload. Since v2.4.31 it's also worth knowing that the game hides most auras from addons in combat, so a HasBuff or HasDebuff check can read no while the buff is up. If a conditional buff step never fires in a fight, check that first. The Variables tab warns you about it. Copy Report gives you one block of text for a bug report with names swapped out. Read it once before you post it."
+    "body": "/gems health /gems health (v2.4.29 and later) lists what's stopping your sequences from running and what to do about each, things like dead keys, steps the game refuses in combat and settings that matter. It only checks out of combat. From v2.5.0 it also opens Refused Casts ( /gems refused ), which shows what the game turned down in your last 10 fights and why. That list clears when you log out or reload. From v2.8.0 EMS also tells you in chat after a fight when your presses went round the whole sequence between casts, so the same few steps met every cast and the rest sat waiting. It takes a round of ten presses or more, Refused Casts shows it per fight, and you can turn the chat line off in the settings below the warning about talents. Since v2.4.31 it's also worth knowing that the game hides most auras from addons in combat, so a HasBuff or HasDebuff check can read no while the buff is up. If a conditional buff step never fires in a fight, check that first. The Variables tab warns you about it. Copy Report gives you one block of text for a bug report with names swapped out. Read it once before you post it."
   },
   {
     "page": "/guide/settings",
@@ -297,9 +304,16 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
   {
     "page": "/guide/features-and-behavior",
     "pageTitle": "Features and behavior",
+    "section": "Discord messages in guild chat",
+    "href": "/guide/features-and-behavior#discord-messages-in-guild-chat",
+    "body": "This one isn't about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. It's off until you turn it on under Discord in Guild Chat in the settings, and the release notes say it had only been tried with test messages."
+  },
+  {
+    "page": "/guide/features-and-behavior",
+    "pageTitle": "Features and behavior",
     "section": "Sharing sequences and authorship",
     "href": "/guide/features-and-behavior#sharing-sequences-and-authorship",
-    "body": "If you send a sequence somebody else wrote, or run /gems export on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again. An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn't understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn't touched read as changed, so import that one again. Sequences built on LazyGrip show the author as unverified, because the site can't sign them. Back: How it works Next: Building sequences"
+    "body": "If you send a sequence somebody else wrote, or run /gems export on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again. An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn't understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn't touched read as changed, so import that one again. Up to v2.5.2 an untouched import could also read as modified simply because importing it counted as a change, which v2.6.0 fixed, and the copies you already have don't need importing again. Sequences built on LazyGrip show the author as unverified, because the site can't sign them. Back: How it works Next: Building sequences"
   },
   {
     "page": "/guide/building-sequences",
@@ -453,7 +467,7 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Blizzard and addons",
     "section": "The rule everyone cites: one keypress, one action",
     "href": "/guide/blizzard-and-addons#the-rule-everyone-cites-one-keypress-one-action",
-    "body": "In 2008 Blizzard posters wrote that one hardware function equals one action, that you can't use hardware or software to auto-spam a rotation or chain one behind a single key with delays, and that a keyboard repeating an ability while you hold a key isn't permitted either. It's old and it was about macro keyboards, not addons, but it's the plainest thing Blizzard has written and it's what the community goes by. GRIP-EMS advances one step each time you press the key. A step can hold several lines, like any macro, and the game still decides what goes out. Our searches of the addon's code, the last one against v2.5.1, found nothing that clicks a sequence on a timer. There's an experimental hold-to-repeat mode in the code, and it was still switched off and hidden in that version. Sataana's position is that GRIP-EMS isn't a bot because you do the pressing, which is his position and not Blizzard's. A macro keyboard, mouse software or key repeat tool that presses for you falls under the 2008 language no matter which addon you run."
+    "body": "In 2008 Blizzard posters wrote that one hardware function equals one action, that you can't use hardware or software to auto-spam a rotation or chain one behind a single key with delays, and that a keyboard repeating an ability while you hold a key isn't permitted either. It's old and it was about macro keyboards, not addons, but it's the plainest thing Blizzard has written and it's what the community goes by. GRIP-EMS advances one step each time you press the key. A step can hold several lines, like any macro, and the game still decides what goes out. Our searches of the addon's code, the last one against v2.8.0, found nothing that clicks a sequence on a timer. There's an experimental hold-to-repeat mode in the code, and it was still switched off and hidden in that version. Sataana's position is that GRIP-EMS isn't a bot because you do the pressing, which is his position and not Blizzard's. A macro keyboard, mouse software or key repeat tool that presses for you falls under the 2008 language no matter which addon you run."
   },
   {
     "page": "/guide/blizzard-and-addons",
@@ -481,7 +495,7 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Blizzard and addons",
     "section": "What Midnight changed",
     "href": "/guide/blizzard-and-addons#what-midnight-changed",
-    "body": "With Midnight, Blizzard cut back what addons can know in combat . A lot of combat information can be shown on screen but not read by an addon. For sequences that means a step can use the macro conditionals the game checks itself, and Variables can only answer true or false, never numbers like stacks or time remaining. The article says nothing about macros or sequencers. Blizzard also added its own One-Button Rotation on retail, which tells you nothing about whether a third-party addon may do the same. We found no new macro or combat restriction for sequences in the notes for 12.1.5 or 12.1.7, and GRIP-EMS v2.4.24 loaded and ran on live 12.1.7 when we tried it on December 4. The 12.2.0 test notes tighten a few things around spell alerts and cooldown frames, with no new macro restriction as of December 28."
+    "body": "With Midnight, Blizzard cut back what addons can know in combat . A lot of combat information can be shown on screen but not read by an addon. For sequences that means a step can use the macro conditionals the game checks itself, and Variables can only answer true or false, never numbers like stacks or time remaining. The article says nothing about macros or sequencers. Blizzard also added its own One-Button Rotation on retail, which tells you nothing about whether a third-party addon may do the same. We found no new macro or combat restriction for sequences in the notes for 12.1.5 or 12.1.7, and GRIP-EMS v2.4.24 loaded and ran on live 12.1.7 when we tried it on December 4. The 12.2.0 test notes tighten a few things around spell alerts and cooldown frames, with no new macro restriction as of December 31."
   },
   {
     "page": "/guide/blizzard-and-addons",

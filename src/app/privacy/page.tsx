@@ -27,7 +27,8 @@ const SECTIONS = [
     title: 'What We Collect',
     body: (
       <>
-        <p>When you create an account we collect your email address and the username you pick. We store whatever you post to the site, sequences, comments, and ratings. We also collect basic usage data like page views and sequence view counts to understand how the site is being used.</p>
+        <p>When you create an account with email we collect your email address and the username you pick. If you sign in with Discord, Discord passes us your Discord ID, email, name and picture, and if you sign in with Battle.net we get an account ID from Blizzard and no email or name. We store whatever you post to the site, sequences, comments, and ratings, along with anything you choose to put on your profile (a picture, a banner, a bio, links, a BattleTag). We also collect basic usage data like page views and sequence view counts to understand how the site is being used.</p>
+        <p style={{ marginTop: 12 }}>When you view a sequence or copy its import string we keep your IP address next to that sequence so the counts can&apos;t be padded, and it gets cleared out after about two days.</p>
         <p style={{ marginTop: 12 }}>We do not collect payment information. The site is free and there is nothing to pay for.</p>
       </>
     ),
@@ -38,7 +39,16 @@ const SECTIONS = [
   },
   {
     title: 'Third-Party Services',
-    body: <p>Supabase handles the database and authentication. Your account data and content live there. Cloudflare handles hosting and may collect anonymized request logs. Google Analytics counts visits to the site and receives the visit data described under Cookies below. When a private message is reported, an alert goes to a private Discord channel that only the site owner can see. The alert has the usernames involved and the reason the reporter gave, and it does not include the text of the message.</p>,
+    body: <p>Supabase handles the database and authentication. Your account data and content live there. Cloudflare handles hosting, sees each request on its way through and may keep request logs. Google Analytics counts visits to the site and receives the visit data described under Cookies below. When a private message is reported, an alert goes to a private Discord channel that only the site owner can see. The alert has the usernames involved and the reason the reporter gave, and it does not include the text of the message.</p>,
+  },
+  {
+    title: 'Discord',
+    body: (
+      <>
+        <p>Discord is part of how the site works. When you publish or update a sequence it gets posted to a forum channel on the GRIP-EMS Discord with its title, details, import string, link and your public name, and comments travel both ways between the sequence page and that thread (your display name and picture go along with yours). The bot over there, which the author of GRIP-EMS runs, is told when a sequence is published, changed or deleted, gets your site account ID and your Discord ID if you&apos;ve linked one, and can look up which site account goes with which Discord account.</p>
+        <p style={{ marginTop: 12 }}>You can switch off comment syncing for your sequences in your profile settings, but that doesn&apos;t stop a published sequence from being posted, and deleting something here doesn&apos;t pull back what&apos;s already on Discord.</p>
+      </>
+    ),
   },
   {
     title: 'Private Messages',
@@ -70,7 +80,7 @@ const SECTIONS = [
   },
   {
     title: 'Data Retention',
-    body: <p>We keep your account data and content as long as your account is open. When your account is deleted your personal information goes with it. Some anonymized usage data may stick around for analytics.</p>,
+    body: <p>We keep your account data and content as long as your account is open. When your account is deleted your personal information goes from the site with it, though anything already posted to Discord stays there unless it gets removed over there. Some anonymized usage data may stick around for analytics.</p>,
   },
   {
     title: 'Children',
@@ -95,7 +105,7 @@ const SECTIONS = [
 export default function PrivacyPage() {
   return (
     <div style={{ maxWidth: 720, margin: '0 auto', padding: '40px 24px' }}>
-      <PageHeader title="Privacy Policy" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: December 30, 2026</span>} />
+      <PageHeader title="Privacy Policy" description={<span style={{ color: 'var(--text-muted)' }}>Last updated: December 31, 2026</span>} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16, fontSize: 'var(--text-sm)', color: 'var(--text-secondary)', lineHeight: 1.8 }}>
         {SECTIONS.map(section => (

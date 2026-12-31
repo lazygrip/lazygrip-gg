@@ -170,12 +170,18 @@ export default function FeaturesAndBehaviorPage() {
         </p>
       </GuideSection>
 
+      <GuideSection title="Discord messages in guild chat">
+        <p>
+          This one isn&apos;t about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. It&apos;s off until you turn it on under <strong>Discord in Guild Chat</strong> in the settings, and the release notes say it had only been tried with test messages.
+        </p>
+      </GuideSection>
+
       <GuideSection title="Sharing sequences and authorship">
         <p style={{ marginBottom: 12 }}>
           If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again.
         </p>
         <p style={{ marginBottom: 12 }}>
-          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn&apos;t touched read as changed, so import that one again. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
+          An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn&apos;t understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn&apos;t touched read as changed, so import that one again. Up to v2.5.2 an untouched import could also read as modified simply because importing it counted as a change, which v2.6.0 fixed, and the copies you already have don&apos;t need importing again. Sequences built on LazyGrip show the author as unverified, because the site can&apos;t sign them.
         </p>
       </GuideSection>
 

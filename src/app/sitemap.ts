@@ -14,10 +14,12 @@ const CONTENT_UPDATED = new Date('2026-11-29')
 const DEC26_UPDATED = new Date('2026-12-26')
 // The guide pages the December 28 audit changed (GRIP-EMS v2.5.1 and v2.5.2, Migrate keys, the 2019 support reply).
 const DEC28_UPDATED = new Date('2026-12-28')
+// The pages the December 31 audit changed (GRIP-EMS v2.6.0 to v2.8.0, Discord and IP addresses on the privacy page).
+const DEC31_UPDATED = new Date('2026-12-31')
 const ABOUT_UPDATED = new Date('2026-11-09')
-const FAQ_UPDATED = new Date('2026-12-26')
+const FAQ_UPDATED = new Date('2026-12-31')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-12-08')
+const FOREVER_UPDATED = new Date('2026-12-31')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
@@ -113,7 +115,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/installation',
-      lastModified: DEC28_UPDATED,
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -125,7 +127,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/features-and-behavior',
-      lastModified: DEC28_UPDATED,
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
@@ -161,13 +163,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/tos',
-      lastModified: new Date('2026-05-03'),
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'yearly',
       priority: 0.3,
     },
     {
       url: 'https://lazygrip.net/privacy',
-      lastModified: new Date('2026-05-03'),
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'yearly',
       priority: 0.3,
     },
@@ -211,19 +213,19 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const additionalStaticPages: MetadataRoute.Sitemap = [
     {
       url: 'https://lazygrip.net/guide/settings',
-      lastModified: DEC28_UPDATED,
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.8,
     },
     {
       url: 'https://lazygrip.net/guide/blizzard-and-addons',
-      lastModified: DEC28_UPDATED,
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'monthly',
       priority: 0.7,
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC28_UPDATED,
+      lastModified: DEC31_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
