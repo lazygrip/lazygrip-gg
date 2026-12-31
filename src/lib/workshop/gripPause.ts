@@ -18,11 +18,21 @@ function readAmount(value: unknown): number | null {
   return text && Number.isFinite(amount) ? amount : null;
 }
 
+/** The mark of a block that keeps the order or timing of its GSE string. As in EMS, only true itself is the mark. */
+export function legacyMark(node: Record<string, unknown>): { legacyOrder?: true } {
+  return node.legacyOrder === true ? { legacyOrder: true } : {};
+}
+
+/** True for a Random loop with that mark, which EMS plays once whatever its repeat says. */
+export function playsOnce(loop: { legacyOrder?: unknown; stepFunction?: unknown }): boolean {
+  return loop.legacyOrder === true && String(loop.stepFunction || "").trim().toLowerCase() === "random";
+}
+
 // EMS takes the global cooldowns first, then the milliseconds, then the presses. A time of
 // zero or less waits one press there, so it is one press here. With the mark it waits nothing
 // there, so it stays a time here.
 export function pauseLength(node: Record<string, unknown>): PauseLength {
-  const mark = node.legacyOrder === true ? { legacyOrder: true as const } : {};
+  const mark = legacyMark(node);
   const gcd = readAmount(node.gcd);
   const ms = readAmount(node.ms);
   if (gcd !== null) {

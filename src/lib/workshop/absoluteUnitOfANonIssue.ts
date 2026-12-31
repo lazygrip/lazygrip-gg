@@ -4,7 +4,8 @@ import { stepsFromActions } from "./emsDecoder";
 import type { ConvertResult, DecodeResult } from "./types";
 import { catalogFlavourForPatch, formatMacroForGripExport } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
-import { pauseLength, pausePresses } from "./gripPause";
+import { pauseLength } from "./gripPause";
+import { CONTEXTS } from "./gseDecoder";
 import { mergeKeyPress, extractKeyPressFromVersion } from "./keyPressExtract";
 
 type LooseRecord = Record<string, any>;
@@ -22,10 +23,6 @@ const INTERLEAVE_MIN = 1;
 const INTERLEAVE_DEFAULT = 2;
 const INTERLEAVE_MAX = 50;
 const LOOP_REPEAT_MAX = 50;
-// The settings of a sequence that name the version it plays in one kind of content.
-const CONTEXTS = [
-  "Normal", "Raid", "Arena", "PVP", "Mythic", "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party", "Scenario"
-];
 
 // Builds a GRIP export payload from an already-decoded block/sequence structure.
 // Used by GRIP Forge (!FRG1!) import, whose version 1 envelope wraps its inner
@@ -197,6 +194,9 @@ function buildSequencePayload(
   };
 
   // Source metadata is carried through only when the source actually had a value.
+  if (typeof sequenceMeta.Talents === "string" && sequenceMeta.Talents.trim()) {
+    payload.talentString = sequenceMeta.Talents;
+  }
   if (helpUrl) {
     payload.helpUrl = helpUrl;
   }
@@ -213,13 +213,19 @@ function buildSequencePayload(
   return payload;
 }
 
+function holdsEmbed(blocks: LooseRecord[]): boolean {
+  return blocks.some(block => block.kind === "Embed" || holdsEmbed(block.children || []));
+}
+
 function buildVersionPayload(
   version: LooseRecord,
   warnings: string[],
   label: string,
   flavour: CatalogFlavour = "retail"
 ): LooseRecord | null {
-  const extracted = extractKeyPressFromVersion(version.blocks || []);
+  const blocks: LooseRecord[] = version.blocks || [];
+  // Key Press also runs in front of the steps of an embedded sequence, so beside an Embed no line may move there.
+  const extracted = holdsEmbed(blocks) ? { blocks, keyPress: "" } : extractKeyPressFromVersion(blocks);
   const actions = mapBlocksToActions(extracted.blocks, warnings, label, flavour);
 
   if (!actions.length) {
@@ -234,7 +240,7 @@ function buildVersionPayload(
 
   return {
     ...versionNameField(version.name),
-    stepFunction: mapVersionStepFunction(version.stepFunction, actions),
+    stepFunction: normalizeStepFunction(version.stepFunction),
     actions,
     steps,
     keyPress: formatMacroForGripExport(mergeKeyPress(version.keyPress, extracted.keyPress), flavour),
@@ -247,33 +253,15 @@ function buildVersionPayload(
   };
 }
 
-/** Without an interval of its own, a Repeat block weaves in at every second press, but only between other steps. */
-function mapBlockInPlace(block: LooseRecord, warnings: string[], label: string, flavour: CatalogFlavour): LooseRecord | null {
-  const action = mapBlockToAction(block, warnings, label, flavour);
-  if (action?.interval !== undefined && !(Number(block.interval) > 0)) {
-    delete action.interval;
-  }
-  return action;
-}
-
 function mapBlocksToActions(
   blocks: LooseRecord[],
   warnings: string[],
   label: string,
   flavour: CatalogFlavour = "retail"
 ): LooseRecord[] {
-  const last = blocks.length - 1;
-  const actions = blocks
-    .map((block, index) => (index === 0 || index === last ? mapBlockInPlace : mapBlockToAction)(block, warnings, label, flavour))
+  return blocks
+    .map(block => mapBlockToAction(block, warnings, label, flavour))
     .filter((action): action is LooseRecord => Boolean(action));
-
-  // A Repeat block runs between the steps beside it. With no step beside them, the Repeat blocks are the steps, in order.
-  // A Pause that waits nothing is no step.
-  const live = actions.filter(action => !action.disabled && (action.type !== "pause" || pausePresses(action) > 0));
-  if (live.every(action => action.interval !== undefined)) {
-    live.forEach(action => delete action.interval);
-  }
-  return actions;
 }
 
 function mapBlockToAction(
@@ -296,7 +284,7 @@ function mapEnabledBlock(
   flavour: CatalogFlavour
 ): LooseRecord | null {
   const mapChildren = (children: LooseRecord[] | undefined) =>
-    (children || []).map(child => mapBlockInPlace(child, warnings, label, flavour)).filter(Boolean);
+    mapBlocksToActions(children || [], warnings, label, flavour);
 
   switch (block.kind) {
     case "Action":
@@ -306,10 +294,12 @@ function mapEnabledBlock(
       if (!block.text) {
         return null;
       }
+      // legacyOrder is the addon's mark for a block that keeps the order or the timing of its source.
       return {
         type: "action",
         macro: formatMacroForGripExport(block.text, flavour),
-        interval: clampInterval(block.interval)
+        interval: clampInterval(block.interval),
+        legacyOrder: true
       };
 
     case "Loop": {
@@ -320,10 +310,12 @@ function mapEnabledBlock(
         return null;
       }
 
+      const stepFunction = normalizeStepFunction(block.stepFunction);
       return {
         type: "loop",
-        stepFunction: mapLoopStepFunction(block.stepFunction),
+        stepFunction,
         repeat: clampLoopRepeat(block.repeat),
+        ...(loopKeepsSourceOrder(stepFunction, children) ? { legacyOrder: true } : {}),
         children
       };
     }
@@ -349,8 +341,11 @@ function mapEnabledBlock(
     }
 
     case "Embed":
-      warnings.push(`${label}: embed blocks are not supported in GRIP; skipped.`);
-      return null;
+      if (!block.sequence) {
+        warnings.push(`${label}: skipped an Embed block that names no sequence.`);
+        return null;
+      }
+      return { type: "embed", sequence: block.sequence };
 
     default:
       warnings.push(`${label}: skipped unsupported block type "${block.kind}".`);
@@ -360,7 +355,6 @@ function mapEnabledBlock(
 
 // As the addon's own import reads a Pause: a time wins over clicks, and text that is no number is 1000 milliseconds.
 // The time goes on as a time, because the addon works out its presses from the player's haste and click rate.
-// legacyOrder is the addon's mark for a block that keeps the timing of its source.
 function mapPauseBlock(block: LooseRecord): LooseRecord {
   const pause = { type: "pause", legacyOrder: true };
   const ms = String(block.ms ?? "").trim();
@@ -377,24 +371,17 @@ function mapPauseBlock(block: LooseRecord): LooseRecord {
   return { ...pause, gcd: 1, disabled: true };
 }
 
-/**
- * A version without a step function of its own plays its blocks in order, and each loop keeps its own function. Only
- * Random passes from a loop to its version, as in the addon's own import, because a loop there has no random order.
- */
-function mapVersionStepFunction(stepFunction: unknown, actions: LooseRecord[]): string {
-  const loop = actions.findLast(action => action.type === "loop" && ["Sequential", "Random"].includes(action.stepFunction));
-  return normalizeStepFunction(stepFunction) || loop?.stepFunction || "Sequential";
+/** isMarked of LI._MapActionToNodeInner: a Priority loop of plain steps alone plays the same with and without the mark. */
+function loopKeepsSourceOrder(stepFunction: string, children: LooseRecord[]): boolean {
+  return stepFunction === "ReversePriority" || stepFunction === "Random"
+    || (stepFunction === "Priority" && children.some(child => child.disabled || child.type !== "action"));
 }
 
-function mapLoopStepFunction(stepFunction: unknown): string {
-  const normalized = normalizeStepFunction(stepFunction);
-  return normalized || "Sequential";
-}
-
+/** A version or a loop that names no step function plays its blocks in order. */
 function normalizeStepFunction(stepFunction: unknown): string {
   const value = String(stepFunction || "").trim();
   if (!value) {
-    return "";
+    return "Sequential";
   }
 
   const match = [...STEP_FUNCTIONS].find(name => name.toLowerCase() === value.toLowerCase());

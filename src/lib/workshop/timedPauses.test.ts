@@ -94,7 +94,7 @@ describe("a pause in a source string", () => {
       ] } }
     } } }));
     const version = versionOf(convertDecodedGseToGripExport(decoded).export);
-    expect(version.actions[0]).toEqual({ type: "action", macro: "/say a" });
+    expect(version.actions[0]).toEqual({ type: "action", macro: "/say a", interval: 3, legacyOrder: true });
     expect(version.steps).toEqual(["/say a"]);
   });
 

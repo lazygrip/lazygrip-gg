@@ -1,5 +1,5 @@
 import { conditionEmsCannotRead, isVarCondition } from "./conditionCheck";
-import { pausePresses } from "./gripPause";
+import { pausePresses, playsOnce } from "./gripPause";
 import { macroLength } from "./macroLength";
 
 // How long each step box really is once GRIP-EMS has written the If conditions
@@ -19,6 +19,7 @@ export interface LengthNode {
   gcd?: number;
   legacyOrder?: boolean;
   repeat?: number;
+  stepFunction?: string;
   variable?: string;
   children?: LengthNode[];
   then?: LengthNode[];
@@ -187,7 +188,7 @@ function compileNode(node: LengthNode): Compiled[] {
   }
   if (node.type === "loop") {
     const inner = compileList(node.children || []);
-    const rounds = Math.min(Math.max(1, Math.floor(Number(node.repeat) || 1)), 50);
+    const rounds = playsOnce(node) ? 1 : Math.min(Math.max(1, Math.floor(Number(node.repeat) || 1)), 50);
     const out: Compiled[] = [];
     for (let i = 0; i < rounds && out.length < MAX_PER_BRANCH; i++) out.push(...inner);
     return out;

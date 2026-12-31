@@ -52,9 +52,18 @@ function adjustLevelVersionsAfterVersionDelete(levelVersions: unknown, deletedIn
     .map(row => row.version > deletedIndex ? { ...row, version: row.version - 1 } : row);
 }
 
+/** The rows in one line, for example "from level 10: Leveling, from level 40: Version 2". Empty when there are none. */
+function summarizeLevelVersions(levelVersions: unknown, versionNames: string[]): string {
+  return normalizeLevelVersions(levelVersions, versionNames.length)
+    .map(({ min, version, spell }) =>
+      `from level ${min}${spell ? `, once spell ${spell} is known` : ""}: ${versionNames[version - 1] || `Version ${version}`}`)
+    .join(", ");
+}
+
 export {
   LEVEL_VERSION_MAX,
   normalizeLevelVersions,
   exportLevelVersions,
-  adjustLevelVersionsAfterVersionDelete
+  adjustLevelVersionsAfterVersionDelete,
+  summarizeLevelVersions
 };

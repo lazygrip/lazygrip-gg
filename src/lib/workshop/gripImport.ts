@@ -21,7 +21,7 @@ import { normalizeResetModifiers } from "./gripResetModifiers";
 import { normalizeContextOverrides } from "./gripContextOverrides";
 import { normalizeLevelVersions } from "./gripLevelVersions";
 import { normalizeSpecVersions } from "./gripVersionNumbers";
-import { pauseLength } from "./gripPause";
+import { legacyMark, pauseLength } from "./gripPause";
 
 type LooseRecord = Record<string, any>;
 
@@ -152,7 +152,7 @@ function mapRawAction(action: unknown, warnings: string[]): LooseRecord | null {
     const step = attachImportedMetadata({ id: newNodeId(), type: "action", macro }, node);
     const interval = Number(node.interval || node.Interval);
     if (Number.isFinite(interval) && interval >= 1) {
-      step.interval = Math.min(50, Math.floor(interval));
+      Object.assign(step, { interval: Math.min(50, Math.floor(interval)), ...legacyMark(node) });
     }
     return step;
   }
@@ -169,6 +169,7 @@ function mapRawAction(action: unknown, warnings: string[]): LooseRecord | null {
       type: "loop",
       stepFunction: normalizeStepFunction(node.stepFunction || node.StepFunction),
       repeat: clampLoopRepeat(node.repeat ?? node.Repeat ?? 1),
+      ...legacyMark(node),
       children
     }, node);
   }

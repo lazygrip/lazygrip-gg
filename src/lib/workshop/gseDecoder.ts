@@ -11,11 +11,18 @@ import { detectExportFormat, FORMAT_ERRORS } from "./serialization";
 import type { DecodeResult } from "./types";
 import { catalogFlavourForPatch, translateSpellTokensKeepingIds } from "./spellCatalog";
 import type { CatalogFlavour } from "./spellCatalog";
+import { macroLength } from "./macroLength";
 
 type LooseRecord = Record<string, any>;
 
 const EXPORT_PREFIX = /^!GSE3!/i;
 const BLOCK_TYPES = new Set(["Action", "Loop", "Repeat", "Pause", "If", "Embed"]);
+// The settings of a sequence that name the version it plays in one kind of content.
+const CONTEXTS = [
+  "Normal", "Raid", "Arena", "PVP", "Mythic", "MythicPlus", "Heroic", "Dungeon", "Timewalking", "Party", "Scenario"
+];
+// The most characters of a macro that the game takes.
+const MAX_MACRO_LENGTH = 255;
 
 const CLASS_BY_ID: Record<number, string> = {
   1: "Warrior",
@@ -206,7 +213,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
   if (Array.isArray(container)) {
     if (container.length >= 2 && typeof container[1] === "object" && container[1] !== null) {
       return [{
-        name: typeof container[0] === "string" ? container[0] : normalizeRecord(container[1]).MetaData?.Name || "Sequence",
+        name: typeof container[0] === "string" ? container[0] : nameInMetadata(container[1]) || "Sequence",
         value: container[1]
       }];
     }
@@ -214,7 +221,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
     return container
       .filter((item: unknown) => item && typeof item === "object")
       .map((item: LooseRecord, index: number) => ({
-        name: normalizeRecord(item).MetaData?.Name || normalizeRecord(item).metaData?.name || `Sequence ${index + 1}`,
+        name: nameInMetadata(item) || `Sequence ${index + 1}`,
         value: item
       }));
   }
@@ -233,7 +240,7 @@ function collectSequenceEntries(container: unknown): Array<{ name: string; value
 
   if (record.MetaData || record.metaData || record.Versions || record.Macros || record.MacroVersions || record.Actions || record.actions) {
     return [{
-      name: record.MetaData?.Name || record.metaData?.name || "Sequence",
+      name: nameInMetadata(record) || "Sequence",
       value: record
     }];
   }
@@ -253,9 +260,56 @@ function collectionMember(value: unknown): unknown {
   return Array.isArray(member) && typeof member[1] === "object" ? member[1] : member;
 }
 
+/**
+ * The metadata of a sequence. The oldest strings have no table for it and hold its fields beside MacroVersions, so
+ * there it is made of those (movedMetadata in GRIP-EMS). A name with a small first letter is a field of EMS itself.
+ * Each field that names a version gets the number that version has here.
+ */
+function sequenceMetadata(sequence: unknown): LooseRecord {
+  const record = normalizeRecord(sequence);
+  const entries = findVersionEntries(record);
+  const own = [record.MetaData, record.metaData].find(isTable);
+  const beside = entries && entries === record.MacroVersions
+    ? Object.fromEntries(Object.entries(record).filter(([key, value]) => /^[A-Z]/.test(key) && !isTable(value)))
+    : {};
+  const metaData = own ? normalizeRecord(own) : beside;
+
+  const moved = ["Default", "default", ...CONTEXTS]
+    .filter(field => field in metaData)
+    .map(field => [field, movedIndex(metaData[field], entries)]);
+  return { ...metaData, ...Object.fromEntries(moved) };
+}
+
+/**
+ * The number a version has after its list is closed up (LI.MovedIndex in GRIP-EMS): 0 is version 1, and a number in a
+ * gap is the last version. A number past the end stays as it is.
+ */
+function movedIndex(value: unknown, entries: unknown): unknown {
+  const number = readNumber(value);
+  if (number === null) {
+    return value;
+  }
+  if (number === 0) {
+    return 1;
+  }
+  const numbers = getChildEntries(entries).map(entry => Number(entry.key));
+  const last = numbers[numbers.length - 1] ?? 0;
+  const isInGap = number > 0 && number < last && Number.isInteger(number);
+  return numbers.indexOf(number) + 1 || (isInGap ? numbers.length : number);
+}
+
+function isTable(value: unknown): boolean {
+  return typeof value === "object" && value !== null;
+}
+
+function nameInMetadata(sequence: unknown): string {
+  const metaData = sequenceMetadata(sequence);
+  return metaData.Name || metaData.name || "";
+}
+
 function normalizeSequence(name: string, sequence: unknown): LooseRecord {
   const record = normalizeRecord(sequence);
-  const metaData = normalizeRecord(record.MetaData || record.metaData || {});
+  const metaData = sequenceMetadata(record);
   const profile = readClassInfo(metaData);
   const wowPatch = readForeverPatch(metaData);
   const versions = normalizeVersions(record, catalogFlavourForPatch(wowPatch));
@@ -295,19 +349,20 @@ function readForeverPatch(metaData: LooseRecord): string {
   return major === 1 && minor >= 60 ? `${major}.${minor}.${Math.floor(toc) % 100}` : "";
 }
 
+// The order of LI.RepairSequence in GRIP-EMS, which passes over one that is empty.
+function findVersionEntries(record: LooseRecord): LooseRecord | undefined {
+  return [record.Versions, record.Macros, record.MacroVersions, record.versions, record.macros]
+    .find(entries => entries && typeof entries === "object" && Object.keys(entries).length > 0);
+}
+
 function normalizeVersions(sequence: unknown, flavour: CatalogFlavour): LooseRecord[] {
   const record = normalizeRecord(sequence);
-  // The order of LI.RepairSequence in GRIP-EMS, which passes over one that is empty.
-  const versionEntries = [record.Versions, record.Macros, record.MacroVersions, record.versions, record.macros]
-    .find(entries => entries && typeof entries === "object" && Object.keys(entries).length > 0);
+  const versionEntries = findVersionEntries(record);
 
   let versions: LooseRecord[] = [];
   if (versionEntries) {
-    versions = Array.isArray(versionEntries)
-      ? versionEntries.map((version: unknown, index: number) => normalizeVersion(version, index + 1, flavour))
-      : Object.entries(versionEntries)
-        .sort(([left], [right]) => Number(left) - Number(right))
-        .map(([, version], index) => normalizeVersion(version, index + 1, flavour));
+    // Closed up in the order of their numbers, as movedIndex counts them.
+    versions = getChildEntries(versionEntries).map(({ value }, index) => normalizeVersion(value, index + 1, flavour));
   } else if (record.Actions || record.actions) {
     versions = [normalizeVersion(record, 1, flavour)];
   }
@@ -316,16 +371,121 @@ function normalizeVersions(sequence: unknown, flavour: CatalogFlavour): LooseRec
   return versions;
 }
 
-function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavour): LooseRecord {
+/** Text without the colours, links and icons that the editor of the source put in it (LI.PlainText in GRIP-EMS). */
+function plainText(value: string, isCode = false): string {
+  if (!value.includes("|")) {
+    return value;
+  }
+  const text = value.replace(/\|\|/g, "|");
+  const withoutColours = (part: string) => part.replace(/\|c[0-9a-fA-F]{8}/g, "").replace(/\|cn\w+:/g, "").replace(/\|r/g, "");
+  if (isCode || /^\s*=/.test(text)) {
+    return withoutColours(text);
+  }
+  // The colours go first, so that no bar is left inside a link or an icon.
+  return withoutColours(text.replace(/^([^\S\n]*)\|cast/gm, "$1/cast"))
+    .replace(/\|T[^|]*\|t/g, "")
+    .replace(/\|A[^|]*\|a/g, "")
+    .replace(/\|H[^|]*\|h([^|]*)\|h/g, "$1");
+}
+
+/** Text, or a list of lines or blocks, with plainText done for every text in it. */
+function plainTexts(value: unknown, isCode = false): unknown {
+  if (typeof value === "string") {
+    return plainText(value, isCode);
+  }
+  if (Array.isArray(value)) {
+    return value.map(item => plainTexts(item));
+  }
+  return isTable(value)
+    ? Object.fromEntries(Object.entries(value as LooseRecord)
+      .map(([key, item]) => [key, plainTexts(item, key === "Variable" || key === "Condition")]))
+    : value;
+}
+
+/** A step with the comments before it on top, the nearest first, as far as they fit (withNotes in GRIP-EMS). */
+function withNotes(notes: string[], text: string, flavour: CatalogFlavour): string {
+  const trimmed = text.trim();
+  // The name of a macro, and an expression over several lines, are read as such only without a comment on top.
+  const isMacroName = !/\n|^[/#=]|^--|^~\w+~$/.test(trimmed);
+  if (isMacroName || /^\s*=[^]*\n/.test(text)) {
+    return text;
+  }
+  let size = macroLength(translateSpellTokensKeepingIds(text, flavour));
+  let result = text;
+  for (const note of [...notes].reverse()) {
+    size += macroLength(note) + 1;
+    if (size > MAX_MACRO_LENGTH) {
+      break;
+    }
+    result = `${note}\n${result}`;
+  }
+  return result;
+}
+
+/** One macro block for each line that holds text. A line of comment joins the next one (addLineBlocks in GRIP-EMS). */
+function lineBlocks(lines: unknown, flavour: CatalogFlavour): LooseRecord[] {
+  const blocks: LooseRecord[] = [];
+  let notes: string[] = [];
+  const entries = typeof lines === "string"
+    ? [lines]
+    : getChildEntries(lines).filter(({ key }) => Number(key) >= 1).map(({ value }) => value);
+  for (const line of entries) {
+    if (typeof line !== "string" || !line.trim()) {
+      continue;
+    }
+    if (line.split(/[\r\n]+/).every(part => !part.trim() || /^\s*--/.test(part))) {
+      notes.push(line);
+    } else {
+      blocks.push({ Type: "Action", type: "macro", macro: withNotes(notes, line, flavour) });
+      notes = [];
+    }
+  }
+  return blocks;
+}
+
+/**
+ * A version with its blocks in Actions. One from before 2021 holds its steps as lines in its own list, and gets the
+ * blocks that Preparation:ListToBlocks in GRIP-EMS makes of them.
+ */
+function versionWithBlocks(version: unknown, flavour: CatalogFlavour): LooseRecord {
   const record = normalizeRecord(version);
+  const own = getChildEntries(version).map(({ value }) => value);
+  const holdsText = own.some(value => typeof value === "string" && value.trim());
+  if (isTable(record.Actions) || isTable(record.actions) || (own.some(isTable) && !holdsText)) {
+    return record;
+  }
+
+  const steps = lineBlocks(version, flavour);
+  if (!steps.length) {
+    return { ...record, Actions: [] };
+  }
+
+  const limit = Math.floor(readNumber(record.LoopLimit) ?? 0);
+  const loop = { Type: "Loop", StepFunction: record.StepFunction, Repeat: Math.max(limit, 1), Actions: steps };
+  return {
+    ...record,
+    Actions: [
+      ...lineBlocks(record.PreMacro, flavour),
+      loop,
+      ...(limit >= 1 ? lineBlocks(record.PostMacro, flavour) : [])
+    ],
+    // The loop orders the steps now. A step function of the version too would order them a second time.
+    StepFunction: undefined,
+    InbuiltVariables: { ...normalizeRecord(record.InbuiltVariables), Combat: record.InbuiltVariables?.Combat || record.Combat }
+  };
+}
+
+function normalizeVersion(version: unknown, index: number, flavour: CatalogFlavour): LooseRecord {
+  const given = normalizeRecord(version);
+  const record = versionWithBlocks(plainTexts(version), flavour);
   const actions = record.Actions || record.actions || record;
   const blocks = normalizeBlocks(actions, flavour);
   const flatSteps = flattenBlocks(blocks);
 
   return {
     index,
-    name: record.Label || record.label || record.Name || record.name || `Version ${index}`,
-    stepFunction: record.StepFunction || record.stepFunction || "",
+    name: given.Label || given.label || given.Name || given.name || `Version ${index}`,
+    stepFunction: record.Step || record.StepFunction || record.stepFunction || "",
     resetOnCombat: Boolean(record.InbuiltVariables?.Combat),
     keyPress: joinKeyLines(record.KeyPress || record.keyPress),
     keyRelease: joinKeyLines(record.KeyRelease || record.keyRelease),
@@ -403,7 +563,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       depth,
       label: buildBlockLabel(kind, record),
       stepFunction: record.StepFunction || record.stepFunction || "Sequential",
-      repeat: readNumber(record.Repeat || record.repeat),
+      repeat: loopRepeats(record),
       variable: record.Variable || record.variable || "",
       children,
       text: ""
@@ -417,7 +577,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      interval: readNumber(record.Interval || record.interval || record.Repeat || record.repeat),
+      interval: repeatInterval(record),
       text,
       children: []
     };
@@ -442,7 +602,7 @@ function normalizeEnabledBlock(record: LooseRecord, index: number, depth: number
       kind,
       depth,
       label: buildBlockLabel(kind, record),
-      sequence: record.Sequence || record.sequence || "",
+      sequence: embeddedName(record),
       text: "",
       children: []
     };
@@ -555,22 +715,35 @@ function extractBlockText(block: LooseRecord): string {
   return inlineValues.join("\n");
 }
 
+/** How often a Loop plays its blocks: the first of the two fields that is a number, and at least once. */
+function loopRepeats(block: LooseRecord): number {
+  return Math.max(1, Math.floor(readNumber(block.Repeat, block.repeat, block.Count, block.count) ?? 1));
+}
+
+/** After how many steps a Repeat block comes back: the first of the two fields that is a number, 0 too, else null. */
+function repeatInterval(block: LooseRecord): number | null {
+  return readNumber(block.Interval, block.interval, block.Repeat, block.repeat);
+}
+
+/** The name an Embed block gives its sequence, in the order of LI.EmbeddedName in GRIP-EMS. */
+function embeddedName(block: LooseRecord): string {
+  const name = [block.Sequence, block.sequence, block.Spell].find(value => typeof value === "string" && value.trim());
+  return String(name || block.SequenceID || "").trim();
+}
+
 function buildBlockLabel(kind: string, block: LooseRecord): string {
   if (kind === "Loop") {
     const parts = ["Loop"];
     const stepFunction = block.StepFunction || block.stepFunction;
-    const repeat = block.Repeat || block.repeat;
     if (stepFunction) {
       parts.push(stepFunction);
     }
-    if (repeat !== undefined && repeat !== null && repeat !== "") {
-      parts.push(`×${repeat}`);
-    }
+    parts.push(`×${loopRepeats(block)}`);
     return parts.join(" · ");
   }
 
   if (kind === "Repeat") {
-    const interval = block.Interval || block.interval;
+    const interval = repeatInterval(block);
     return interval ? `Repeat · every ${interval}` : "Repeat";
   }
 
@@ -590,7 +763,7 @@ function buildBlockLabel(kind: string, block: LooseRecord): string {
   }
 
   if (kind === "Embed") {
-    const sequence = block.Sequence || block.sequence;
+    const sequence = embeddedName(block);
     return sequence ? `Embed · ${sequence}` : "Embed";
   }
 
@@ -600,8 +773,8 @@ function buildBlockLabel(kind: string, block: LooseRecord): string {
 function getChildEntries(container: unknown): Array<{ key: string; value: unknown }> {
   if (Array.isArray(container)) {
     return container
-      .filter((value: unknown) => value !== undefined && value !== null)
-      .map((value: unknown, index: number) => ({ key: String(index + 1), value }));
+      .map((value: unknown, index: number) => ({ key: String(index + 1), value }))
+      .filter(({ value }) => value !== undefined && value !== null);
   }
 
   if (!container || typeof container !== "object") {
@@ -609,7 +782,7 @@ function getChildEntries(container: unknown): Array<{ key: string; value: unknow
   }
 
   return Object.entries(container)
-    .filter(([key]) => /^\d+$/.test(key))
+    .filter(([key, value]) => /^\d+$/.test(key) && value !== undefined && value !== null)
     .sort(([left], [right]) => Number(left) - Number(right))
     .map(([key, value]) => ({ key, value }));
 }
@@ -617,6 +790,11 @@ function getChildEntries(container: unknown): Array<{ key: string; value: unknow
 function extractNestedContainer(record: LooseRecord): unknown {
   if (Array.isArray(record)) {
     return record;
+  }
+
+  // Some strings hold the blocks of a loop in a field of their own, and GRIP-EMS reads that one first (loopBlocks).
+  if (isTable(record.Actions)) {
+    return record.Actions;
   }
 
   const nestedKeys = new Set([
@@ -735,12 +913,14 @@ function readClassInfo(record: unknown): LooseRecord {
     source.ClassId,
     source.classId
   );
-  const specId = readNumber(
+  const givenSpec = readNumber(
     source.SpecID,
     source.specID,
     source.SpecId,
     source.specId
   );
+  // A client without specializations wrote the number of the class here, 1 to 13, and 0 stood for none.
+  const specId = givenSpec !== null && givenSpec > 13 ? givenSpec : null;
   const specInfo = specId ? SPEC_BY_ID[specId] : null;
   const resolvedClassId = classId || specInfo?.classId || CLASS_BY_FOREVER_SPEC[Number(specId)] || null;
 
@@ -748,25 +928,27 @@ function readClassInfo(record: unknown): LooseRecord {
     class: source.Class || source.class || (resolvedClassId != null ? CLASS_BY_ID[resolvedClassId] : "") || "",
     classId: resolvedClassId,
     spec: source.Spec || source.spec || (specInfo ? specInfo.name : ""),
-    specId: specId || null
+    specId
   };
 }
 
 function readDefaultVersion(sequence: unknown, versions: LooseRecord[]): number {
   const record = normalizeRecord(sequence);
-  const metaData = normalizeRecord(record.MetaData || record.metaData || {});
+  const metaData = sequenceMetadata(record);
   const value = readNumber(
-    record.DefaultVersion,
-    record.defaultVersion,
+    movedIndex(readNumber(record.DefaultVersion, record.defaultVersion), findVersionEntries(record)),
     metaData.Default,
-    metaData.default
+    metaData.default,
+    // A sequence without a default plays the version it names for normal content (LI.DefaultPlace in GRIP-EMS).
+    metaData.Normal
   );
   return value && versions.some(version => version.index === value) ? value : 1;
 }
 
 function readNumber(...values: unknown[]): number | null {
   for (const value of values) {
-    if (value === undefined || value === null || value === "") {
+    // Number() would read true as 1 and blank text as 0.
+    if (typeof value !== "number" && !(typeof value === "string" && value.trim())) {
       continue;
     }
     const parsed = Number(value);
@@ -791,6 +973,7 @@ function encodeGSEExport(payload: unknown): string {
 }
 
 export {
+  CONTEXTS,
   decodeGSEExport,
   normalizeDecodedGSE,
   encodeGSEExport,
