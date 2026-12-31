@@ -125,6 +125,211 @@ describe('the edit form of a published sequence', () => {
   })
 })
 
+describe('one changed letter in a box with steps of several lines', () => {
+  const stored = row.raw_steps
+  const lines = [
+    { index: 1, text: '#showtooltip\n/use 13\n/say one', char_count: 29 },
+    { index: 2, text: '/say off', char_count: 8, disabled: true },
+    { index: 3, text: '/say two', char_count: 8 },
+  ]
+  const open = async () => {
+    hooks.reset()
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    rpc.mockClear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    row.raw_steps = stored
+    address.query = 'edit=s&mode=edit'
+  })
+
+  const changeOneLetter = async (save: () => unknown) => {
+    expect(stepsBox().props.value).toBe('#showtooltip\n+ /use 13\n+ /say one\n/say two')
+    stepsBox().props.onChange({ target: { value: stepsBox().props.value.replace('two', 'twa') } })
+    form()
+    await save()
+    const { steps, actions, count } = written()
+    expect({ steps, actions, count }).toEqual({
+      steps: [lines[0], { index: 2, text: '/say twa', char_count: 8 }],
+      actions: null,
+      count: 2,
+    })
+  }
+
+  it.each([['autosave', autosave], ['Save changes', saveChanges]])('keeps the steps of a decoded string: %s', async (_name, save) => {
+    await open()
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({
+      sequences: [{ name: 'Bear', steps: lines.map(({ index, char_count, ...step }) => ({ ...step, number: index, chars: char_count })) }],
+    }) }))
+    find(form(), element => element.type === 'textarea' && element.props.placeholder.startsWith('Paste your GRIP1')).props.onChange({ target: { value: '!GRIP1!y' } })
+    form()
+    await vi.advanceTimersByTimeAsync(800)
+    await changeOneLetter(save)
+  })
+
+  it.each([['autosave', autosave], ['Save changes', saveChanges]])('stores the decoded steps when nobody types in the box: %s', async (_name, save) => {
+    await open()
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({
+      sequences: [{ name: 'Bear', steps: lines.map(({ index, char_count, ...step }) => ({ ...step, number: index, chars: char_count })) }],
+    }) }))
+    find(form(), element => element.type === 'textarea' && element.props.placeholder.startsWith('Paste your GRIP1')).props.onChange({ target: { value: '!GRIP1!y' } })
+    form()
+    await vi.advanceTimersByTimeAsync(800)
+    form()
+    rpc.mockClear()
+    await save()
+    expect(written().steps).toEqual(lines)
+  })
+
+  it.each([['autosave', autosave], ['Save changes', saveChanges]])('keeps the steps of a post that is opened for an edit: %s', async (_name, save) => {
+    row.raw_steps = lines
+    await open()
+    await changeOneLetter(save)
+  })
+
+  it('keeps the steps of a draft that is opened again', async () => {
+    row.raw_steps = lines
+    address.query = ''
+    await open()
+    await changeOneLetter(autosave)
+  })
+})
+
+describe('steps that hold a line --- from an earlier edit', () => {
+  const stored = row.raw_steps
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hooks.reset()
+    rpc.mockClear()
+    row.raw_steps = [
+      { index: 1, text: '/use 13\n---', char_count: 11 },
+      { index: 2, text: '/say two', char_count: 8 },
+    ]
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    row.raw_steps = stored
+    address.query = 'edit=s&mode=edit'
+  })
+
+  it.each([
+    ['a post, autosave', 'edit=s&mode=edit', autosave],
+    ['a post, Save changes', 'edit=s&mode=edit', saveChanges],
+    ['a draft, autosave', '', autosave],
+  ])('lose it with the next change in the box: %s', async (_name, query, save) => {
+    address.query = query
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+    expect(stepsBox().props.value).toBe('/use 13\n+ ---\n/say two')
+    stepsBox().props.onChange({ target: { value: stepsBox().props.value.replace('two', 'twa') } })
+    form()
+    await save()
+    const { steps, count } = written()
+    expect({ steps, count }).toEqual({
+      steps: [{ index: 1, text: '/use 13', char_count: 7 }, { index: 2, text: '/say twa', char_count: 8 }],
+      count: 2,
+    })
+  })
+})
+
+describe('a line typed below steps of one line', () => {
+  const stored = row.raw_steps
+  const open = async (query: string) => {
+    address.query = query
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hooks.reset()
+    rpc.mockClear()
+    row.raw_steps = [...stored, { index: 3, text: '/say two', char_count: 8 }]
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    row.raw_steps = stored
+    address.query = 'edit=s&mode=edit'
+  })
+
+  it.each([
+    ['a post, autosave', 'edit=s&mode=edit', autosave, 'update_sequence_metadata'],
+    ['a post, Save changes', 'edit=s&mode=edit', saveChanges, 'update_sequence_metadata'],
+    ['a draft, autosave', '', autosave, 'update_draft_sequence'],
+  ])('is saved as one more step: %s', async (_name, query, save, name) => {
+    await open(query)
+    expect(stepsBox().props.value).toBe('/say one\n/say two')
+    stepsBox().props.onChange({ target: { value: `${stepsBox().props.value}\n/say three` } })
+    form()
+    await save()
+    expect(written()).toEqual({
+      name,
+      steps: [
+        { index: 1, text: '/say one', char_count: 8 },
+        { index: 2, text: '/say two', char_count: 8 },
+        { index: 3, text: '/say three', char_count: 10 },
+      ],
+      actions: null,
+      count: 3,
+    })
+  })
+})
+
+describe('a line typed below steps of which one has several lines', () => {
+  const stored = row.raw_steps
+  const middle = [
+    { index: 1, text: '/say one', char_count: 8 },
+    { index: 2, text: '/use 13\n/say two', char_count: 16 },
+    { index: 3, text: '/say three', char_count: 10 },
+  ]
+  const open = async (query: string) => {
+    address.query = query
+    row.raw_steps = middle
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+  }
+  const decode = async () => {
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({
+      sequences: [{ name: 'Bear', steps: middle.map(({ index, text, char_count }) => ({ number: index, text, chars: char_count })) }],
+    }) }))
+    find(form(), element => element.type === 'textarea' && element.props.placeholder.startsWith('Paste your GRIP1')).props.onChange({ target: { value: '!GRIP1!y' } })
+    form()
+    await vi.advanceTimersByTimeAsync(800)
+  }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hooks.reset()
+    rpc.mockClear()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+    row.raw_steps = stored
+    address.query = 'edit=s&mode=edit'
+  })
+
+  it.each([
+    ['a post, autosave', () => open('edit=s&mode=edit'), autosave, 'update_sequence_metadata'],
+    ['a post, Save changes', () => open('edit=s&mode=edit'), saveChanges, 'update_sequence_metadata'],
+    ['a draft, autosave', () => open(''), autosave, 'update_draft_sequence'],
+    ['a decoded string, autosave', decode, autosave, 'update_sequence_metadata'],
+    ['a decoded string, Save changes', decode, saveChanges, 'update_sequence_metadata'],
+  ])('is saved as one more step: %s', async (_name, fill, save, name) => {
+    await fill()
+    expect(stepsBox().props.value).toBe('/say one\n/use 13\n+ /say two\n/say three')
+    stepsBox().props.onChange({ target: { value: `${stepsBox().props.value}\n/say new` } })
+    form()
+    await save()
+    expect(written()).toEqual({ name, steps: [...middle, { index: 4, text: '/say new', char_count: 8 }], actions: null, count: 4 })
+  })
+})
+
 describe('a draft that is opened again', () => {
   beforeEach(async () => {
     vi.useFakeTimers()

@@ -14,7 +14,7 @@ import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklis
 import MacroCheckHeadsUp from '@/components/post/MacroCheckHeadsUp'
 import { LATEST_PATCH, PATCH_VERSIONS } from '@/lib/patches'
 import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
-import { playedSteps, toSequenceStep } from '@/lib/sequence-steps'
+import { playedSteps, stepsToText, textToSteps, toSequenceStep } from '@/lib/sequence-steps'
 
 const EMPTY_FORM = {
   title: '',
@@ -303,9 +303,7 @@ function PostForm() {
     // that play. The list that is saved keeps the others with their mark.
     let raw_steps_text = ''
     if (Array.isArray(data.raw_steps)) {
-      raw_steps_text = playedSteps<SequenceStep>(data.raw_steps).map(s =>
-        typeof s === 'string' ? s : s.text || ''
-      ).join('\n')
+      raw_steps_text = stepsToText(data.raw_steps)
       setDecodedSteps(data.raw_steps)
       setDecodedActions(Array.isArray(data.actions) ? data.actions : null)
       // Until the steps text is edited. handleStepsChange clears the two above then.
@@ -477,9 +475,7 @@ function PostForm() {
 
       let raw_steps_text = ''
       if (Array.isArray(data.raw_steps)) {
-        raw_steps_text = playedSteps<SequenceStep>(data.raw_steps).map(s =>
-          typeof s === 'string' ? s : s.text || ''
-        ).join('\n')
+        raw_steps_text = stepsToText(data.raw_steps)
         // The stored list and its tree are what a save writes back, with their marks,
         // until the steps text is edited. handleStepsChange clears them then.
         setDecodedSteps(data.raw_steps)
@@ -666,8 +662,7 @@ async function runDecode(exportString: string) {
     // seq.steps (flat) was ever read here.
     const firstVersionActions = seq?.versions?.[0]?.actions
     setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
-    const stepsText = playedSteps(steps).map(s => s.text).join('\n---\n')
-    setField('raw_steps_text', stepsText)
+    setField('raw_steps_text', stepsToText(steps))
     setStepsAutoPopulated(true)
 
     // exportMeta.author is whatever the export blob declares as the original
@@ -756,19 +751,10 @@ async function runDecode(exportString: string) {
     scheduleAutosave()
   }
 
-  function parseSteps(text: string) {
-    if (!text.trim()) return null
-    return text.split(/\n(?=\/|\d+\.)/).map((block, i) => ({
-      index: i + 1,
-      text: block.replace(/^\d+\.\s*/, '').trim(),
-      char_count: block.trim().length,
-    }))
-  }
-
   // Pairs raw_steps with its matching actions tree, or null. The tree is
   // only trustworthy alongside decodedSteps -- it describes THAT exact
   // decode's structure. The moment raw_steps instead comes from
-  // parseSteps(freeform textarea text), any previously-decoded tree no
+  // textToSteps(freeform textarea text), any previously-decoded tree no
   // longer corresponds to what's actually being submitted (handleStepsChange
   // already clears decodedActions when this happens, but resolving both
   // together here means a future call site can't reintroduce the mismatch by
@@ -778,7 +764,7 @@ async function runDecode(exportString: string) {
     if (steps) {
       return { raw_steps: steps, actions }
     }
-    return { raw_steps: parseSteps(rawStepsText), actions: null as ActionNode[] | null }
+    return { raw_steps: textToSteps(rawStepsText), actions: null as ActionNode[] | null }
   }
 
   function descriptionIsEmpty(html: string) {
@@ -1762,7 +1748,7 @@ async function runDecode(exportString: string) {
                   style={{ fontFamily: 'var(--font-mono)', fontSize: 'var(--text-xs)', resize: 'vertical' }}
                 />
                 <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', marginTop: 4 }}>
-                  Paste steps one per line, or decode from your export string above. Users can read these without importing.
+                  One step per line, or decode from your export string above. To add a line to the step above it, start that line with +. Users can read these without importing.
                 </p>
               </div>
             )}
