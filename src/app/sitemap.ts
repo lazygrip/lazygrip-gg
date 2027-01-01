@@ -16,10 +16,12 @@ const DEC26_UPDATED = new Date('2026-12-26')
 const DEC28_UPDATED = new Date('2026-12-28')
 // The pages the December 31 audit changed (GRIP-EMS v2.6.0 to v2.8.0, Discord and IP addresses on the privacy page).
 const DEC31_UPDATED = new Date('2026-12-31')
+// The WoW: Forever guide page, for GRIP-EMS v2.8.1.
+const JAN1_UPDATED = new Date('2027-01-01')
 const ABOUT_UPDATED = new Date('2026-11-09')
 const FAQ_UPDATED = new Date('2026-12-31')
 const WORKSHOP_UPDATED = new Date('2026-12-01')
-const FOREVER_UPDATED = new Date('2026-12-31')
+const FOREVER_UPDATED = new Date('2027-01-01')
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const supabase = await createClient()
@@ -225,7 +227,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
     {
       url: 'https://lazygrip.net/guide/wow-forever',
-      lastModified: DEC31_UPDATED,
+      lastModified: JAN1_UPDATED,
       changeFrequency: 'weekly',
       priority: 0.7,
     },
