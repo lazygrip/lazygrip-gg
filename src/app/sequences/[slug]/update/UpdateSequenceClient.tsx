@@ -7,7 +7,7 @@ import { Wand2, X } from 'lucide-react'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { notifyDiscord } from '@/lib/notify-discord'
 import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
-import { playedSteps, stepsToText, textToSteps } from '@/lib/sequence-steps'
+import { playedSteps, stepsToText, textToSteps, toSequenceStep } from '@/lib/sequence-steps'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import type { EditableCollectionEntry, UpdateFormDefaults, UpdatePageData } from '@/lib/sequence-update'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
@@ -106,11 +106,11 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
       }
 
       setCollectionEntries(
-        sequences.map((s: { name: string; steps?: SequenceStep[]; versions?: { stepFunction?: string; actions?: ActionNode[] }[] }) => {
+        sequences.map((s: { name: string; steps?: Parameters<typeof toSequenceStep>[0][]; versions?: { stepFunction?: string; actions?: ActionNode[] }[] }) => {
           const version = s.versions?.[0]
           return {
             name: s.name,
-            steps: s.steps ?? [],
+            steps: (s.steps ?? []).map(toSequenceStep),
             actions: Array.isArray(version?.actions) ? version.actions : null,
             stepFunction: version?.stepFunction ?? stepFunction,
             talent_string: '',

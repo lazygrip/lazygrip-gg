@@ -13,7 +13,7 @@ import { sequenceTagline } from '@/lib/sequence-seo'
 import RenderedContent from '@/components/editor/RenderedContent'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { normalizeCollectionEntries } from '@/lib/collection-entries'
-import { playedSteps } from '@/lib/sequence-steps'
+import { playedSteps, stepLength } from '@/lib/sequence-steps'
 import type { SequencePageResult } from '@/lib/sequence-server'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import { trackEvent } from '@/lib/analytics'
@@ -1562,7 +1562,7 @@ export default function SequencePageClient({ initial }: { initial?: SequencePage
                           ))}
                         </div>
                         <span style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', alignSelf: 'flex-start', paddingTop: 2 }}>
-                          {typeof step === 'object' && step.char_count ? `${step.char_count}/255` : ''}
+                          {stepLength(step) ? `${stepLength(step)}/255` : ''}
                         </span>
                         <CopyButton text={typeof step === 'string' ? step : step.text || ''} label={`Copy step ${i + 1}`} size={12} style={{ alignSelf: 'flex-start' }} />
                       </div>

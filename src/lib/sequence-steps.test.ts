@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stepsToText, textToSteps } from './sequence-steps'
+import { stepsToText, textToSteps, stepLength } from './sequence-steps'
 
 const list = (...texts: string[]) => texts.map((text, i) => ({ index: i + 1, text, char_count: text.length }))
 
@@ -136,5 +136,11 @@ describe('the steps of a typed text', () => {
 
   it.each(['', ' \r\n\t\n', '---', '---\n---', '+', '+\n---'])('gives null when no step is in it: %j', text => {
     expect(textToSteps(text)).toBeNull()
+  })
+})
+
+describe('stepLength', () => {
+  it('reads the length of a stored step, also of a collection with the names of the decoder', () => {
+    expect([{ index: 1, text: '/cast One', char_count: 9 }, { number: 1, text: '/cast One', chars: 9 }, '/cast One', null].map(stepLength)).toEqual([9, 9, 0, 0])
   })
 })
