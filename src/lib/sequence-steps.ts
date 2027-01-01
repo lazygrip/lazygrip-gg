@@ -19,6 +19,12 @@ export function toSequenceStep(step: { number: number; text: string; chars: numb
   }
 }
 
+/** The length of a stored step. A collection posted before January 2027 has it under the decoder's own name, chars. */
+export function stepLength(step: unknown): number {
+  const { char_count, chars } = (step ?? {}) as { char_count?: number; chars?: number }
+  return char_count ?? chars ?? 0
+}
+
 /**
  * The text of the steps box: the steps that play, one below the other. The first line of a step
  * stands as it is and each further line gets a + in front. So every line says for itself where

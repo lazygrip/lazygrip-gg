@@ -633,7 +633,7 @@ async function runDecode(exportString: string) {
             name: s.name,
             title: s.name,
             talent_string: '',
-            steps: s.steps ?? [],
+            steps: (s.steps ?? []).map(toSequenceStep),
             // Previously never read here at all -- version.actions carries
             // the same hierarchical Loop/If/Action tree as the single-
             // sequence path below, and was being discarded on the collection

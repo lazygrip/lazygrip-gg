@@ -178,3 +178,30 @@ describe('the steps box of the update form', () => {
     ])
   })
 })
+
+describe('a new version of a collection', () => {
+  const before = { ...defaults }
+  beforeEach(() => {
+    vi.useFakeTimers()
+    hooks.reset()
+    rpc.mockClear()
+    Object.assign(defaults, { isCollection: true, collectionEntries: [{ name: 'Old', steps: [], actions: null, stepFunction: 'Sequential', talent_string: '', checked: true }] })
+  })
+  afterEach(() => {
+    Object.assign(defaults, before)
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('stores the steps of each tab with the names that the sequence page reads', async () => {
+    answer([decoded, { ...decoded, name: 'Cat' }])
+    type(box('Paste'), '!GRIP1!x')
+    await vi.advanceTimersByTimeAsync(800)
+    await publish()
+    expect(JSON.parse(rpc.mock.lastCall![1].p_collection_sequences).map((s: any) => [s.name, s.steps])).toEqual(['Bear', 'Cat'].map(name => [name, [
+      { index: 1, text: '#showtooltip\n/use 13\n/cast One', char_count: 30 },
+      { index: 2, text: '/cast Off', char_count: 9, disabled: true },
+      { index: 3, text: '/cast Two', char_count: 9 },
+    ]]))
+  })
+})

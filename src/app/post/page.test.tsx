@@ -125,6 +125,26 @@ describe('the edit form of a published sequence', () => {
   })
 })
 
+describe('a collection that is decoded in the edit form', () => {
+  it('stores the steps of each tab with the names that the sequence page reads', async () => {
+    vi.useFakeTimers()
+    hooks.reset()
+    rpc.mockClear()
+    form()
+    await vi.advanceTimersByTimeAsync(0)
+    const steps = [{ number: 1, text: '/cast One', chars: 9 }, { number: 2, text: '/cast Off', chars: 9, disabled: true }]
+    vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => ({ sequences: [{ name: 'Bear', steps }, { name: 'Cat', steps }] }) }))
+    find(form(), element => element.type === 'textarea' && element.props.placeholder.startsWith('Paste your GRIP1')).props.onChange({ target: { value: '!GRIP1!new' } })
+    form()
+    await vi.advanceTimersByTimeAsync(800)
+    await saveChanges()
+    const stored = [{ index: 1, text: '/cast One', char_count: 9 }, { index: 2, text: '/cast Off', char_count: 9, disabled: true }]
+    expect(JSON.parse(rpc.mock.lastCall![1].p_collection_sequences).map((s: any) => [s.name, s.steps])).toEqual([['Bear', stored], ['Cat', stored]])
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+})
+
 describe('one changed letter in a box with steps of several lines', () => {
   const stored = row.raw_steps
   const lines = [
