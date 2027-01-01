@@ -21,15 +21,15 @@ import { buildGripFromModel } from "./gripBuilder";
 // A Forever sequence has to be read with the Forever catalog, because the two
 // clients give different ids to the same spell and each has spells the other
 // lacks. These fixtures were measured against the two catalogs EMS ships
-// (retail 12.1.7.71423, Forever 1.60.1.71346), and the first block below checks
+// (retail 12.1.7.71586, Forever 1.60.1.71619), and the first block below checks
 // that they still hold, so a catalog refresh that moves them turns this file red
 // instead of letting it pass while it measures nothing.
 
 // Only in Forever, with one id there and none in retail. A name with one id is
 // tagged with it on export; a name with several ids stays plain (see
 // plainNameExport.test.ts).
-const FOREVER_ONLY_ID = 130;
-const FOREVER_ONLY_NAME = "Slow Fall";
+const FOREVER_ONLY_ID = 19752;
+const FOREVER_ONLY_NAME = "Divine Intervention";
 // Only in retail.
 const RETAIL_ONLY_ID = 193455;
 const RETAIL_ONLY_NAME = "Cobra Shot";
@@ -98,9 +98,9 @@ describe("a lookup answers from the catalog of the flavour it is given", () => {
   });
 
   it("search reads the asked catalog", () => {
-    const forever = searchSpells({ query: "slow fall", flavour: "forever" });
+    const forever = searchSpells({ query: FOREVER_ONLY_NAME.toLowerCase(), flavour: "forever" });
     expect(forever.map(spell => spell.name)).toContain(FOREVER_ONLY_NAME);
-    expect(searchSpells({ query: "slow fall" }).map(spell => spell.name)).not.toContain(FOREVER_ONLY_NAME);
+    expect(searchSpells({ query: FOREVER_ONLY_NAME.toLowerCase() }).map(spell => spell.name)).not.toContain(FOREVER_ONLY_NAME);
     // classId 3 is hunter; Cobra Shot is a retail hunter spell.
     expect(searchSpells({ query: "cobra", classId: 3 }).map(spell => spell.id)).toContain(RETAIL_ONLY_ID);
     expect(searchSpells({ query: "cobra", classId: 3, flavour: "forever" }).map(spell => spell.id)).not.toContain(RETAIL_ONLY_ID);
