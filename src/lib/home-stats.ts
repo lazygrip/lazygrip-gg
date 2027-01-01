@@ -284,7 +284,7 @@ export async function fetchTopCreators(limit = 15): Promise<TopCreator[]> {
 }
 
 // How many cards one creator can hold in each homepage ticker row.
-export const TICKER_PER_AUTHOR = 2
+export const TICKER_PER_AUTHOR = 3
 
 // How many rows a ticker reads before the cap is applied. It has to be well past one creator's
 // bulk upload of a few dozen, or everyone else never makes it into the candidates.
@@ -348,6 +348,21 @@ export async function fetchRecentSequences(
   }
 }
 
+// A retail patch number written in a title, e.g. "12.2" or "12.0.7". A leading letter or digit rules
+// it out, so a sequence's own version ("V12.1") is not read as a patch.
+const TITLE_PATCH = /(?<![\w.])1\d\.\d{1,2}(?:\.\d{1,2})?(?!\d)/g
+
+/**
+ * False when a title contradicts the row's patch, whatever the sequence is tagged: it says PTR, or it
+ * names patches and none of them is in the row's patch family. Authors pick the tag by hand, and a
+ * "12.2 PTR" build tagged 12.1.7 showed up under Current Patch 12.1.7.
+ */
+export function titleFitsPatch(title: string, patch: string): boolean {
+  if (/\bPTR\b/i.test(title)) return false
+  const named = title.match(TITLE_PATCH) ?? []
+  return named.length === 0 || named.some(version => patchFamily(version) === patchFamily(patch))
+}
+
 // Powers the homepage "current patch" ticker row — reads the live current_patch out of
 // site_config (same source of truth the browse page and sequence-detail staleness check
 // use) rather than hardcoding a patch string, so this never drifts when an admin bumps it.
@@ -384,10 +399,13 @@ export async function fetchCurrentPatchTicker(
         .order('created_at', { ascending: false })
         .limit(TICKER_CANDIDATES)
 
+    const onPatch = (rows: unknown, p: string) =>
+      ((rows ?? []) as Sequence[]).filter(row => titleFitsPatch(row.title, p))
+
     const { data, error } = await fetchForPatch(patch)
     if (error) return { patch, sequences: [], isCurrent: true }
     // The threshold below counts tagged sequences before the cap. The cap only trims what is shown.
-    const currentRows = (data ?? []) as unknown as Sequence[]
+    const currentRows = onPatch(data, patch)
     if (currentRows.length >= Math.min(TICKER_MIN_CURRENT, limit)) {
       return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
     }
@@ -408,7 +426,7 @@ export async function fetchCurrentPatchTicker(
     if (!newest) return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
     const fallback = await fetchForPatch(newest)
     if (fallback.error) return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
-    return { patch: newest, sequences: capTicker((fallback.data ?? []) as unknown as Sequence[], limit), isCurrent: false }
+    return { patch: newest, sequences: capTicker(onPatch(fallback.data, newest), limit), isCurrent: false }
   } catch {
     return { patch: null, sequences: [], isCurrent: false }
   }

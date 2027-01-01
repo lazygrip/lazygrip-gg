@@ -51,7 +51,7 @@ export default async function HomePage() {
   const [stats, { family: trendingFamily, sequences: trending }, currentPatchTicker, topCreators] = await Promise.all([
     fetchHomeStats(),
     fetchTrendingSequences(6),
-    fetchCurrentPatchTicker(10),
+    fetchCurrentPatchTicker(12),
     fetchTopCreators(5),
   ])
   // The second ticker row is Previous Patch Sequences until WoW: Forever launches. From launch day

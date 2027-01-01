@@ -50,9 +50,9 @@ vi.mock("@/lib/supabase/public", () => ({
 
 const rows = (n: number, prefix: string) => Array.from({ length: n }, (_, i) => ({ id: `${prefix}-${i}`, title: `${prefix} ${i}` }));
 
-async function ticker() {
+async function ticker(limit = 10) {
   const mod = await import("./home-stats");
-  return mod.fetchCurrentPatchTicker(10);
+  return mod.fetchCurrentPatchTicker(limit);
 }
 
 beforeEach(() => {
@@ -101,13 +101,13 @@ describe("fetchCurrentPatchTicker", () => {
 });
 
 describe("ticker per-creator cap", () => {
-  const by = (author_id: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${author_id}-${i}`, author_id }));
+  const by = (author_id: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${author_id}-${i}`, title: `Build ${i}`, author_id }));
 
-  it("holds each creator to two, even when one uploaded far more than the row holds", async () => {
+  it("holds each creator to three, even when one uploaded far more than the row holds", async () => {
     rowsByPatch = { "12.1.7": [...by("bulk", 35), ...by("second", 2), ...by("third", 9), ...by("fourth", 25)] as never };
-    const result = await ticker();
+    const result = await ticker(12);
     expect(result.sequences.map(s => s.id)).toEqual([
-      "bulk-0", "bulk-1", "second-0", "second-1", "third-0", "third-1", "fourth-0", "fourth-1",
+      "bulk-0", "bulk-1", "bulk-2", "second-0", "second-1", "third-0", "third-1", "third-2", "fourth-0", "fourth-1", "fourth-2",
     ]);
   });
 
@@ -122,5 +122,31 @@ describe("ticker per-creator cap", () => {
     expect(repeatToFill([1, 2, 3, 4, 5, 6, 7])).toHaveLength(14);
     expect(repeatToFill(Array.from({ length: 14 }, (_, i) => i))).toHaveLength(14);
     expect(repeatToFill([])).toEqual([]);
+  });
+});
+
+describe("ticker patch check", () => {
+  it("drops a title that says PTR or names only another patch", async () => {
+    const { titleFitsPatch } = await import("./home-stats");
+    expect(titleFitsPatch("12.2 PTR Affliction Warlock AOE/ST & MT", "12.1.7")).toBe(false);
+    expect(titleFitsPatch("Arms ptr build", "12.1.7")).toBe(false);
+    expect(titleFitsPatch("12.0.7 Fire Mage", "12.1.7")).toBe(false);
+  });
+
+  it("keeps titles on the patch family, and version numbers that are not patches", async () => {
+    const { titleFitsPatch } = await import("./home-stats");
+    expect(titleFitsPatch("GRIP's Fury Warrior | 12.1.7 | ST", "12.1.7")).toBe(true);
+    expect(titleFitsPatch("Season 2 (12.1) Guardian", "12.1.7")).toBe(true);
+    expect(titleFitsPatch("12.1.7, updated from 12.0.7", "12.1.7")).toBe(true);
+    expect(titleFitsPatch("Unholy DK S2 M+ ST V3 / MT V2", "12.1.7")).toBe(true);
+    expect(titleFitsPatch("Farseer V12.0 and 1.5", "12.1.7")).toBe(true);
+    expect(titleFitsPatch("Raptor Strike Survival", "12.1.7")).toBe(true);
+  });
+
+  it("keeps an off-patch title out of the current row", async () => {
+    rowsByPatch = { "12.1.7": [...rows(6, "new"), { id: "ptr", title: "12.2 PTR build" }] };
+    const result = await ticker();
+    expect(result.sequences.map(s => s.id)).not.toContain("ptr");
+    expect(result.sequences).toHaveLength(6);
   });
 });
