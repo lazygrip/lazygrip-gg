@@ -87,7 +87,7 @@ export default function InstallationPage() {
 
       <GuideSection title="Ready sequences" layout="stack">
         <p style={{ fontSize: 'var(--text-base)', color: 'var(--text-secondary)', lineHeight: 1.7 }}>
-          If you&apos;d rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a <strong>Ready sequences</strong> button and so does the import window, <strong>Add</strong> puts one in your list (Undo Last Import takes it back out), <strong>Talents</strong> gives you the talent string it was made for and you bind the key yourself. They&apos;ve only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again.
+          If you&apos;d rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a <strong>Ready sequences</strong> button and so does the import window, <strong>Add</strong> puts one in your list (Undo Last Import takes it back out), <strong>Talents</strong> gives you the talent string it was made for and you bind the key yourself. They&apos;ve only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again. The same goes for an Enhancement Shaman or Subtlety Rogue one on Retail added before v2.8.1.
         </p>
       </GuideSection>
 

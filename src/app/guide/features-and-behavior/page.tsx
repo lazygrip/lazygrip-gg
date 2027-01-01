@@ -172,11 +172,17 @@ export default function FeaturesAndBehaviorPage() {
 
       <GuideSection title="Discord messages in guild chat">
         <p>
-          This one isn&apos;t about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. It&apos;s off until you turn it on under <strong>Discord in Guild Chat</strong> in the settings, and the release notes say it had only been tried with test messages.
+          This one isn&apos;t about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. From v2.8.1 mute and highlight follow the character that person last played, so pick anyone you muted earlier again. It&apos;s off until you turn it on under <strong>Discord in Guild Chat</strong> in the settings, and the release notes say it had only been tried with test messages.
         </p>
       </GuideSection>
 
       <GuideSection title="Sharing sequences and authorship">
+        <p style={{ marginBottom: 12 }}>
+          Besides export strings, <GuideCommand>/gems send &lt;name&gt; &lt;player&gt;</GuideCommand> sends a sequence straight to another player who runs EMS. Sharing is on by default, and the settings let you turn it off, accept automatically from friends or block somebody.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          Check <strong>Authorship Privacy</strong> before you share. New sequences default to Public, and an export then carries your identity with your character&apos;s name and realm. Pseudonymous sends a name you choose instead (people can still tell two of your sequences share an author), and Private leaves your identity out.
+        </p>
         <p style={{ marginBottom: 12 }}>
           If you send a sequence somebody else wrote, or run <GuideCommand>/gems export</GuideCommand> on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again.
         </p>
