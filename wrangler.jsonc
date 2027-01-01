@@ -1,11 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "lazygrip",
-  "main": ".open-next/worker.js",
+  "main": "custom-worker.js",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "keep_vars": true,
-  "vars": { "LG_HOST": "cloudflare" },
+  // The Supabase URL is public (the browser bundle carries it). The scheduled handler
+  // needs it at run time, where Next's build has not written it in.
+  "vars": { "LG_HOST": "cloudflare", "NEXT_PUBLIC_SUPABASE_URL": "https://csldntgdalzlwxozlmgv.supabase.co" },
+  // The patch check-in, 15:00 UTC on the 1st, 15th and 29th.
+  "triggers": { "crons": ["0 15 1,15,29 * *"] },
   "observability": { "enabled": true }
 }
