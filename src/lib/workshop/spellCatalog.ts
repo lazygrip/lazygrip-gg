@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import spellExtras from "../data/spell-extras.json";
 
 interface SpellEntry { id: number; name: string; }
 interface CatalogInfo {
@@ -620,10 +621,46 @@ function loadSpellCatalog(flavour: CatalogFlavour = "retail"): CatalogState {
     }
   }
 
+  // Extras fill gaps in a list. With no list there is nothing to fill.
+  if (catalog.size) {
+    mergeExtraSpells(key, catalog, info);
+  }
+
   info.spellCount = catalog.size;
   const state: CatalogState = { catalog, nameIndex: null, info, ...buildSpellSearchIndexes(catalog, info) };
   catalogStates.set(key, state);
   return state;
+}
+
+// Spells the GRIP-EMS lists lack, racials and pet abilities for example. They
+// live in their own file so that a fresh copy of an EMS list cannot drop them.
+// The EMS list wins: once it has a name, the extra entry for that name does
+// nothing. An entry for "any" is offered with every class.
+function mergeExtraSpells(flavour: CatalogFlavour, catalog: Map<number, string>, info: CatalogInfo) {
+  const known = new Set([...catalog.values()].map(name => name.toLowerCase()));
+  const byClass: Record<string, Record<string, string>> = {};
+  for (const [classKey, spells] of Object.entries(info.byClass || {})) {
+    byClass[classKey] = { ...spells };
+  }
+
+  for (const [name, classKey, ids] of spellExtras[flavour] as Array<[string, string, number[]]>) {
+    if (known.has(name.toLowerCase())) {
+      continue;
+    }
+    for (const id of ids) {
+      if (catalog.has(id)) {
+        continue;
+      }
+      catalog.set(id, name);
+      for (const key of classKey === "any" ? Object.keys(byClass) : [classKey]) {
+        if (byClass[key]) {
+          byClass[key][String(id)] = name;
+        }
+      }
+    }
+  }
+
+  info.byClass = byClass;
 }
 
 function buildSpellSearchIndexes(catalog: Map<number, string>, info: CatalogInfo) {
