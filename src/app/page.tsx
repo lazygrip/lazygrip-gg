@@ -2,7 +2,7 @@ import Link from 'next/link'
 import { ArrowRight, Wrench, Trophy, Crown, Eye, HelpCircle, PlusCircle } from 'lucide-react'
 import { formatDistanceToNow } from 'date-fns'
 import { WOW_CLASSES, CONTENT_TYPES, getClassColor } from '@/lib/wow-data'
-import { TOP_SEQUENCES_PER_AUTHOR, fetchHomeStats, fetchTrendingSequences, fetchRecentSequences, fetchCurrentPatchTicker, fetchTopCreators } from '@/lib/home-stats'
+import { TOP_SEQUENCES_PER_AUTHOR, fetchHomeStats, fetchTrendingSequences, fetchRecentSequences, fetchCurrentPatchTicker, fetchTopCreators, repeatToFill } from '@/lib/home-stats'
 import { sanitizeAvatarUrl } from '@/lib/url-safety'
 import { pictureSrc } from '@/lib/picture-url'
 import Card from '@/components/ui/Card'
@@ -65,7 +65,7 @@ export default async function HomePage() {
   // Each ticker's cards are built once, and that one array is rendered into both batches of
   // the seamless loop. The HTML still carries both copies, which the loop's -50% scroll
   // needs, but Flight writes the array once and the second batch as a back-reference (#107).
-  const currentPatchCards = withLabelCards(currentPatchTicker.sequences, 8).map((item, i) => {
+  const currentPatchCards = withLabelCards(repeatToFill(currentPatchTicker.sequences), 8).map((item, i) => {
     if (item === TICKER_LABEL) {
       return (
         <div key={`cp-label-${i}`} className="home-cp-label">
@@ -104,7 +104,7 @@ export default async function HomePage() {
     )
   })
 
-  const recentCards = withLabelCards(recent, 10).map((item, i) => {
+  const recentCards = withLabelCards(repeatToFill(recent), 10).map((item, i) => {
     if (item === TICKER_LABEL) {
       return (
         <div key={`pp-label-${i}`} className="home-pp-label">
@@ -402,7 +402,7 @@ export default async function HomePage() {
         <section className="home-ticker" style={{ borderBottom: '0.5px solid var(--border)', background: 'var(--bg-secondary)' }}>
           {currentPatchTicker.sequences.length > 0 && (
             <div style={{ overflow: 'hidden', borderBottom: recent.length > 0 ? '0.5px solid var(--border)' : 'none' }}>
-              <div style={{ display: 'flex', width: 'max-content', padding: '10px 0' }} className="marquee-track">
+              <div style={{ display: 'flex', width: 'max-content', padding: '10px 0', animationDuration: `${currentPatchCards.length * 3.5}s` }} className="marquee-track">
                 {[0, 1].map(batchIdx => (
                   <div key={batchIdx} className="home-tick-batch">
                     {currentPatchCards}
@@ -414,7 +414,7 @@ export default async function HomePage() {
 
           {recent.length > 0 && (
             <div style={{ overflow: 'hidden' }}>
-              <div style={{ display: 'flex', width: 'max-content', padding: '9px 0' }} className="marquee-track-reverse">
+              <div style={{ display: 'flex', width: 'max-content', padding: '9px 0', animationDuration: `${recentCards.length * 3.125}s` }} className="marquee-track-reverse">
                 {[0, 1].map(batchIdx => (
                   <div key={batchIdx} className="home-tick-batch">
                     {recentCards}

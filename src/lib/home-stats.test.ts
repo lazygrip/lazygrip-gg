@@ -75,7 +75,7 @@ describe("fetchCurrentPatchTicker", () => {
     const result = await ticker();
     expect(result.patch).toBe("12.1.5");
     expect(result.isCurrent).toBe(false);
-    expect(result.sequences).toHaveLength(23);
+    expect(result.sequences).toHaveLength(10);
   });
 
   it("falls back the same way on the day nothing is tagged with the new patch", async () => {
@@ -97,5 +97,30 @@ describe("fetchCurrentPatchTicker", () => {
     currentPatch = null;
     const result = await ticker();
     expect(result).toEqual({ patch: null, sequences: [], isCurrent: false });
+  });
+});
+
+describe("ticker per-creator cap", () => {
+  const by = (author_id: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${author_id}-${i}`, author_id }));
+
+  it("holds each creator to two, even when one uploaded far more than the row holds", async () => {
+    rowsByPatch = { "12.1.7": [...by("bulk", 35), ...by("second", 2), ...by("third", 9), ...by("fourth", 25)] as never };
+    const result = await ticker();
+    expect(result.sequences.map(s => s.id)).toEqual([
+      "bulk-0", "bulk-1", "second-0", "second-1", "third-0", "third-1", "fourth-0", "fourth-1",
+    ]);
+  });
+
+  it("does not cap when only one creator has anything to show", async () => {
+    const { capTicker } = await import("./home-stats");
+    expect(capTicker(by("bulk", 35), 10)).toHaveLength(10);
+  });
+
+  it("repeats a short row in whole passes so the loop has no blank stretch", async () => {
+    const { repeatToFill } = await import("./home-stats");
+    expect(repeatToFill([1, 2, 3, 4, 5, 6, 7, 8])).toHaveLength(16);
+    expect(repeatToFill([1, 2, 3, 4, 5, 6, 7])).toHaveLength(14);
+    expect(repeatToFill(Array.from({ length: 14 }, (_, i) => i))).toHaveLength(14);
+    expect(repeatToFill([])).toEqual([]);
   });
 });

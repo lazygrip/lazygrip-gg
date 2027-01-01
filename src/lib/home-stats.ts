@@ -283,8 +283,44 @@ export async function fetchTopCreators(limit = 15): Promise<TopCreator[]> {
   }
 }
 
-// Powers the homepage activity ticker — most recently posted sequences, oldest-first
-// within the batch so the scroll reads left-to-right as "newest arrives from the right."
+// How many cards one creator can hold in each homepage ticker row.
+export const TICKER_PER_AUTHOR = 2
+
+// How many rows a ticker reads before the cap is applied. It has to be well past one creator's
+// bulk upload of a few dozen, or everyone else never makes it into the candidates.
+const TICKER_CANDIDATES = 500
+
+// Fewest cards in one pass of a ticker. The loop shows a blank stretch when a pass is narrower
+// than the screen, which a capped row with only a few creators would be.
+export const TICKER_MIN_CARDS = 12
+
+/**
+ * Keeps newest-first rows to `perAuthor` per creator, then trims to `limit`. Unlike capPerAuthor
+ * there is no backfill, so a short row stays short rather than filling back up with one person.
+ * When only one creator has anything to show, the cap does not apply.
+ */
+export function capTicker<T extends { author_id?: string | null }>(rows: T[], limit: number, perAuthor = TICKER_PER_AUTHOR): T[] {
+  if (new Set(rows.map(row => row.author_id)).size <= 1) return rows.slice(0, limit)
+  const counts = new Map<string | null | undefined, number>()
+  return rows
+    .filter(row => {
+      const n = counts.get(row.author_id) ?? 0
+      counts.set(row.author_id, n + 1)
+      return n < perAuthor
+    })
+    .slice(0, limit)
+}
+
+/** Repeats a ticker's cards, whole passes only, until there are at least `min` of them. */
+export function repeatToFill<T>(items: T[], min = TICKER_MIN_CARDS): T[] {
+  if (items.length === 0) return []
+  const out = [...items]
+  while (out.length < min) out.push(...items)
+  return out
+}
+
+// Powers the homepage activity ticker — most recently posted sequences, newest first, capped per
+// creator (see capTicker).
 // excludePatch lets the "previous patches" row skip whatever the "current patch" row is
 // already showing, so the two tickers never duplicate the same sequence.
 export async function fetchRecentSequences(
@@ -296,17 +332,17 @@ export async function fetchRecentSequences(
     const supabase = createPublicClient()
     let query = supabase
       .from('sequences')
-      .select('id, title, slug, class_id, class_name, created_at')
+      .select('id, title, slug, class_id, class_name, created_at, author_id')
       .eq('status', 'published')
       // One client per row. Without this, a Forever sequence posted through the form (which carries
       // the current retail patch by default) would show up in the retail rows.
       .eq('game_version', gameVersion)
       .order('created_at', { ascending: false })
-      .limit(limit)
+      .limit(TICKER_CANDIDATES)
     if (excludePatch) query = query.neq('patch_version', excludePatch)
     const { data, error } = await query
     if (error) return []
-    return (data ?? []) as Sequence[]
+    return capTicker((data ?? []) as Sequence[], limit)
   } catch {
     return []
   }
@@ -341,18 +377,19 @@ export async function fetchCurrentPatchTicker(
         // !sequences_author_id_fkey: see browse-query.ts's buildBrowseQuery for why this
         // hint is required as of migration 030 (two FKs now exist between sequences and
         // profiles, so an unqualified embed is ambiguous to PostgREST).
-        .select('id, title, slug, class_id, class_name, view_count, created_at, author:profiles!sequences_author_id_fkey(username, display_name)')
+        .select('id, title, slug, class_id, class_name, view_count, created_at, author_id, author:profiles!sequences_author_id_fkey(username, display_name)')
         .eq('status', 'published')
         .eq('patch_version', p)
         .eq('game_version', DEFAULT_GAME_VERSION)
         .order('created_at', { ascending: false })
-        .limit(limit)
+        .limit(TICKER_CANDIDATES)
 
     const { data, error } = await fetchForPatch(patch)
     if (error) return { patch, sequences: [], isCurrent: true }
+    // The threshold below counts tagged sequences before the cap. The cap only trims what is shown.
     const currentRows = (data ?? []) as unknown as Sequence[]
     if (currentRows.length >= Math.min(TICKER_MIN_CURRENT, limit)) {
-      return { patch, sequences: currentRows, isCurrent: true }
+      return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
     }
 
     // Too few sequences are tagged with the current patch yet (the day a new patch is set,
@@ -368,10 +405,10 @@ export async function fetchCurrentPatchTicker(
       .filter(v => v && v !== patch)
       .sort((a, b) => collator.compare(b, a))[0]
     // With nowhere better to fall back to, a short current-patch row still beats an empty one.
-    if (!newest) return { patch, sequences: currentRows, isCurrent: true }
+    if (!newest) return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
     const fallback = await fetchForPatch(newest)
-    if (fallback.error) return { patch, sequences: currentRows, isCurrent: true }
-    return { patch: newest, sequences: (fallback.data ?? []) as unknown as Sequence[], isCurrent: false }
+    if (fallback.error) return { patch, sequences: capTicker(currentRows, limit), isCurrent: true }
+    return { patch: newest, sequences: capTicker((fallback.data ?? []) as unknown as Sequence[], limit), isCurrent: false }
   } catch {
     return { patch: null, sequences: [], isCurrent: false }
   }
