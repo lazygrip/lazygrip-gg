@@ -25,11 +25,11 @@ export const FOREVER_OBSERVATIONS: ForeverObservation[] = [
     source: 'Blizzard US forums and Blue Tracker, read November 7',
   },
   {
-    id: 'v280-current',
-    date: '2026-12-31',
+    id: 'v281-current',
+    date: '2027-01-01',
     status: 'reported',
-    text: 'v2.8.0, released December 31, is the current release, and CurseForge, Wago and WoWInterface all carried it that day. v2.7.0 added ready sequences for 25 Forever specs, tried in a simulator only. Our Retail and Forever installs both report v2.8.0 and every file matches, and we have not run it on the live Forever client.',
-    source: 'GRIP-EMS changelog, the store listings and the installed files, read December 31',
+    text: 'v2.8.1, released January 1, is the current release, and CurseForge, Wago and WoWInterface all carried it that day. Its spell list for Forever has 15 more names, like Evocation and Sniper Shot. v2.7.0 added ready sequences for 25 Forever specs, tried in a simulator only. The last build before v2.8.1 ran on a level 39 Mage on the live Forever client and knew every spell in its three ready sequences. We have not run v2.8.1 itself there.',
+    source: 'GRIP-EMS changelog and the store listings, read January 1, and Sataana, on the live client on December 31',
   },
   {
     id: 'realm-name-blank',
