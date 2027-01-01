@@ -7,7 +7,7 @@ import { Wand2, X } from 'lucide-react'
 import { sanitizeWarcraftLogsUrl } from '@/lib/url-safety'
 import { notifyDiscord } from '@/lib/notify-discord'
 import { isAutoDecodedExport } from '@/lib/auto-decoded-export'
-import { playedSteps } from '@/lib/sequence-steps'
+import { playedSteps, stepsToText, textToSteps } from '@/lib/sequence-steps'
 import { useUsernameGate } from '@/lib/useUsernameGate'
 import type { EditableCollectionEntry, UpdateFormDefaults, UpdatePageData } from '@/lib/sequence-update'
 import PostingEligibilityChecklist from '@/components/PostingEligibilityChecklist'
@@ -56,7 +56,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
   const [sequenceOptions, setSequenceOptions] = useState<SequenceOption[] | null>(null)
   const [pendingExportString, setPendingExportString] = useState<string | null>(null)
   // Stores the structured steps from the decoder so submit uses them directly
-  // rather than re-parsing the textarea text, which would split multiline steps.
+  // rather than re-parsing the textarea text, which holds no switched-off step.
   const [decodedSteps, setDecodedSteps] = useState<SequenceStep[] | null>(null)
   // Mirrors decodedSteps -- the hierarchical Loop/If/Action tree for whichever
   // decode populated decodedSteps. Was missing entirely before this fix: this
@@ -159,10 +159,10 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
       setDecodedSteps(steps)
       const firstVersionActions = data.sequences?.[0]?.versions?.[0]?.actions
       setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
-      // Display in textarea with step separators so multiline steps are readable.
+      // Display in textarea. Every line there says for itself where it belongs, so a line that
+      // is added, moved or taken away never changes the steps further down.
       // Plain text cannot say that a step is switched off, so it holds the steps that play.
-      const stepsText = playedSteps(steps).map(s => s.text).join('\n---\n')
-      setRawSteps(stepsText)
+      setRawSteps(stepsToText(steps))
       setStepsAutoPopulated(true)
       setSequenceOptions(null)
       setPendingExportString(null)
@@ -223,7 +223,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
         setDecodedSteps(steps)
         const firstVersionActions = seq.versions?.[0]?.actions
         setDecodedActions(Array.isArray(firstVersionActions) ? firstVersionActions : null)
-        setRawSteps(playedSteps(steps).map((s: SequenceStep) => s.text).join('\n---\n'))
+        setRawSteps(stepsToText(steps))
         setStepsAutoPopulated(true)
         // Keep the full export string so the complete bundle is stored
         setGripString(pendingExportString)
@@ -269,18 +269,10 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
     setError(null)
 
     // Use the structured decoded steps if available, otherwise fall back to
-    // parsing the textarea text line by line. Collections never use this --
+    // the steps that the textarea text shows. Collections never use this --
     // their steps only ever come from a decoded export, same as /post's
     // collection branch (see CollectionSequence's comment in that file).
-    const parsedSteps = isCollection ? null : (decodedSteps ?? (
-      rawSteps.trim()
-        ? rawSteps.trim().split('\n').map((line, i) => ({
-            index: i,
-            text: line,
-            char_count: line.length,
-          }))
-        : null
-    ))
+    const parsedSteps = isCollection ? null : (decodedSteps ?? textToSteps(rawSteps))
     // Paired with parsedSteps the same way resolveStepsAndActions pairs them
     // in /post: the actions tree is only trustworthy alongside decodedSteps.
     // If parsedSteps fell back to the hand-typed textarea parse instead, any
@@ -691,7 +683,7 @@ export default function UpdateSequenceClient({ initial, user, defaults }: {
                   }}
                 />
                 <p style={{ fontSize: 'var(--text-xs)', color: 'var(--text-muted)', fontFamily: 'var(--font-sans)', marginTop: 6 }}>
-                  Paste steps one per line, or decode from your export string above. Users can read these without importing.
+                  One step per line, or decode from your export string above. To add a line to the step above it, start that line with +. Users can read these without importing.
                 </p>
               </div>
             )}
