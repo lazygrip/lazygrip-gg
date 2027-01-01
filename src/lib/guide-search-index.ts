@@ -54,7 +54,7 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Installation",
     "section": "Ready sequences",
     "href": "/guide/installation#ready-sequences",
-    "body": "If you'd rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a Ready sequences button and so does the import window, Add puts one in your list (Undo Last Import takes it back out), Talents gives you the talent string it was made for and you bind the key yourself. They've only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again."
+    "body": "If you'd rather not start from a blank list, GRIP-EMS comes with ready sequences from v2.7.0, for most specs on Retail and WoW Forever but not all of them. An empty sequence list has a Ready sequences button and so does the import window, Add puts one in your list (Undo Last Import takes it back out), Talents gives you the talent string it was made for and you bind the key yourself. They've only been tried in a simulator, and if you added a Feral Druid or Shadow Priest one on Retail, or a Balance Druid or Protection Warrior one on Forever, before v2.8.0, click Add again. The same goes for an Enhancement Shaman or Subtlety Rogue one on Retail added before v2.8.1."
   },
   {
     "page": "/guide/installation",
@@ -167,6 +167,20 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "section": "Spell Cache Viewer",
     "href": "/guide/settings#spell-cache-viewer",
     "body": "/gems spellcache /gems spellcache shows what spell ID and icon EMS has for a name. Look here when an icon is missing or the Tempo Advisor calls a spell unknown, which usually means a patch renamed it. /gems revalidate re-tags every sequence. ⤢ The Spell Cache Viewer. It's a lookup of name-to-icon-and-ID, not a tooltip, so there's no cast time, cooldown, or spell school breakdown here."
+  },
+  {
+    "page": "/guide/settings",
+    "pageTitle": "Settings",
+    "section": "Trackers, freeze and other switches",
+    "href": "/guide/settings#trackers-freeze-and-other-switches",
+    "body": "The Tracker HUD shows an icon for each sequence on screen, always, only in combat, only while you have a target or never, and /gems tracker turns it on and off. The Floating Menu is a small button you can put on screen for quick access. Both can be resized and locked in place. Hold to Freeze pauses the active sequence on its current step for as long as you hold the modifier you pick, and it carries on from there when you let go. Auto-refresh macro-reference steps under General updates a step built from one of your macros after you edit the macro. It's off by default."
+  },
+  {
+    "page": "/guide/settings",
+    "pageTitle": "Settings",
+    "section": "Accessibility",
+    "href": "/guide/settings#accessibility",
+    "body": "Turn on Accessibility Mode does it all in one step: a simpler editor, speech, high contrast colours, less motion, sound cues, a ring around your cursor and bigger text and click areas. Each of those also has its own setting under Accessibility, along with colour vision correction, a flicker safe mode and an easier to read font for Latin alphabets (Atkinson Hyperlegible). EMS can also say out loud when a sequence stops or is held, when another version takes over and when a key runs no sequence. Those three are off until you turn them on, and they're silent while the game's Dialog sound is off. For a screen reader, EMS can write what it announces to a chat window only you see."
   },
   {
     "page": "/guide/settings",
@@ -306,14 +320,14 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "pageTitle": "Features and behavior",
     "section": "Discord messages in guild chat",
     "href": "/guide/features-and-behavior#discord-messages-in-guild-chat",
-    "body": "This one isn't about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. It's off until you turn it on under Discord in Guild Chat in the settings, and the release notes say it had only been tried with test messages."
+    "body": "This one isn't about sequences, but from v2.6.0 EMS can sort the messages a linked Discord channel drops into your guild chat, leaving them as the guild has it, keeping them to one chat window or hiding them, with mute, highlight and alert words. From v2.8.1 mute and highlight follow the character that person last played, so pick anyone you muted earlier again. It's off until you turn it on under Discord in Guild Chat in the settings, and the release notes say it had only been tried with test messages."
   },
   {
     "page": "/guide/features-and-behavior",
     "pageTitle": "Features and behavior",
     "section": "Sharing sequences and authorship",
     "href": "/guide/features-and-behavior#sharing-sequences-and-authorship",
-    "body": "If you send a sequence somebody else wrote, or run /gems export on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again. An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn't understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn't touched read as changed, so import that one again. Up to v2.5.2 an untouched import could also read as modified simply because importing it counted as a change, which v2.6.0 fixed, and the copies you already have don't need importing again. Sequences built on LazyGrip show the author as unverified, because the site can't sign them. Back: How it works Next: Building sequences"
+    "body": "Besides export strings, /gems send <name> <player> sends a sequence straight to another player who runs EMS. Sharing is on by default, and the settings let you turn it off, accept automatically from friends or block somebody. Check Authorship Privacy before you share. New sequences default to Public, and an export then carries your identity with your character's name and realm. Pseudonymous sends a name you choose instead (people can still tell two of your sequences share an author), and Private leaves your identity out. If you send a sequence somebody else wrote, or run /gems export on it, EMS names the author and asks you to confirm. A sequence marked do not share stays that way in copies. Your own work goes out without a prompt. If a sequence with modifier variants shared before v2.4.29 reads Modified, its author needs to save and share it again. An import that says Tampered has been changed since its author signed it, or uses something your older version of EMS doesn't understand, so update first. Before v2.5.2 an import, a login or a save could also swap a spell for another one with the same name, which made a sequence you hadn't touched read as changed, so import that one again. Up to v2.5.2 an untouched import could also read as modified simply because importing it counted as a change, which v2.6.0 fixed, and the copies you already have don't need importing again. Sequences built on LazyGrip show the author as unverified, because the site can't sign them. Back: How it works Next: Building sequences"
   },
   {
     "page": "/guide/building-sequences",
@@ -363,6 +377,13 @@ export const GUIDE_SEARCH_INDEX: GuideSearchEntry[] = [
     "section": "Charged and empower spells",
     "href": "/guide/building-sequences#charged-and-empower-spells",
     "body": "Empowered spells like Fire Breath charge and release, and your next press can land in the middle. Set Hold While Channeling on the version: Hold cursor keeps the sequence on its step, and Hold + release at max also ends the spell at full rank. More on the Settings page . A [channeling] guard in the step text doesn't do the same job, so use the setting. Known issue: on some clients Release at max ends the spell at the first rank. If your empowered casts end early, set that version back to Hold cursor."
+  },
+  {
+    "page": "/guide/building-sequences",
+    "pageTitle": "Building sequences",
+    "section": "Or record it instead of typing it",
+    "href": "/guide/building-sequences#or-record-it-instead-of-typing-it",
+    "body": "/gems record starts the macro recorder, you cast by hand in the order you want, and running it again stops it and offers to make a sequence from what it caught. There's a setting under Recorder that folds back to back casts of one spell into a single step. Treat what comes out as a first draft."
   },
   {
     "page": "/guide/building-sequences",

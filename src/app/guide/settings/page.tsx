@@ -235,6 +235,27 @@ export default function SettingsPage() {
         />
       </GuideSection>
 
+      <GuideSection title="Trackers, freeze and other switches">
+        <p style={{ marginBottom: 12 }}>
+          The <strong>Tracker HUD</strong> shows an icon for each sequence on screen, always, only in combat, only while you have a target or never, and <GuideCommand>/gems tracker</GuideCommand> turns it on and off. The <strong>Floating Menu</strong> is a small button you can put on screen for quick access. Both can be resized and locked in place.
+        </p>
+        <p style={{ marginBottom: 12 }}>
+          <strong>Hold to Freeze</strong> pauses the active sequence on its current step for as long as you hold the modifier you pick, and it carries on from there when you let go.
+        </p>
+        <p>
+          <strong>Auto-refresh macro-reference steps</strong> under General updates a step built from one of your macros after you edit the macro. It&apos;s off by default.
+        </p>
+      </GuideSection>
+
+      <GuideSection title="Accessibility">
+        <p style={{ marginBottom: 12 }}>
+          <strong>Turn on Accessibility Mode</strong> does it all in one step: a simpler editor, speech, high contrast colours, less motion, sound cues, a ring around your cursor and bigger text and click areas. Each of those also has its own setting under Accessibility, along with colour vision correction, a flicker safe mode and an easier to read font for Latin alphabets (Atkinson Hyperlegible).
+        </p>
+        <p>
+          EMS can also say out loud when a sequence stops or is held, when another version takes over and when a key runs no sequence. Those three are off until you turn them on, and they&apos;re silent while the game&apos;s Dialog sound is off. For a screen reader, EMS can write what it announces to a chat window only you see.
+        </p>
+      </GuideSection>
+
       <GuideSection title="How these settings connect">
         <p style={{ marginBottom: 12 }}>
           Each press runs one step, the global cooldown caps how fast spells land, the queue window decides when your next press counts, and the Tempo Advisor tells you the pace that suits the sequence.

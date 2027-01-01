@@ -262,6 +262,12 @@ export default function BuildingSequencesPage() {
         </GuideCallout>
       </GuideSection>
 
+      <GuideSection title="Or record it instead of typing it">
+        <p>
+          <GuideCommand>/gems record</GuideCommand> starts the macro recorder, you cast by hand in the order you want, and running it again stops it and offers to make a sequence from what it caught. There&apos;s a setting under Recorder that folds back to back casts of one spell into a single step. Treat what comes out as a first draft.
+        </p>
+      </GuideSection>
+
       <GuideSection title="Before you trust it">
         <p>
           There&apos;s no combat log for V7.5 here, so we don&apos;t quote damage numbers. Log it yourself and read it against <Link href="/guide/validating" style={{ color: 'var(--accent)', textDecoration: 'none', fontWeight: 500 }}>Validating a sequence</Link>.
